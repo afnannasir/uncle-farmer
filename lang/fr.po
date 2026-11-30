@@ -4837,6 +4837,9 @@ msgstr ""
 msgid "Send respawn crystal, respawn map or respawn city."
 msgstr "Envoyez respawn crystal, respawn map ou respawn city."
 
+msgid "Send the &whole report, up to 1000 characters"
+msgstr ""
+
 msgid ""
 "Send this to the whole gang as: {where}?\n"
 "\n"
