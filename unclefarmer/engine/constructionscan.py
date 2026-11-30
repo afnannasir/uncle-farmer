@@ -21,6 +21,11 @@ the announcement box keeps a pasted line break (agent 80's `typepaste`; typing o
 Shift+Enter is no line break there), while a broadcast and a system message turn it into a space (seen
 live 2026-11-25), so only an announcement is laid out that way.
 
+A report stops at MOST_TEXT characters with "and N more", or at the game's own limit (LONG_TEXT) when the
+player asks for the whole report (setting construction_long). All three boxes take typed text past 300
+characters (they are the game's mode 3 box, which its typing limit leaves out), and the server sent a
+644-character broadcast and system message and a 629-character announcement in full (live 2026-11-30).
+
 A schedule (or `construction_scan auto=<kind>`) scans and publishes at once. It stays quiet when
 everything is at 100% and when the line is the one this character last sent that way.
 """
@@ -41,7 +46,8 @@ TITLE = "Gang constructions, least complete first"
 OLD_TITLES = (TITLE, "Highland components most damaged to least")     # our earlier reports too
 ALL_FINE = "All scanned constructions are at 100%."
 FILE = "_construction_scan.json"
-MOST_TEXT = 180               # characters sent: no limit is known, and the least complete come first
+MOST_TEXT = 180               # characters sent by default: the least complete come first, then "and N more"
+LONG_TEXT = 1000              # with construction_long: the game's own limit for the three (sent in full, live 2026-11-30)
 OLD_REPORTS_MOST = 5          # old reports of ours removed in one go
 SHORT = {"Crystal Turret": "turret", "Wall barricade": "wall"}
 ENTRIES = {"announcement": r"^\s*send an announcement\s*$", "broadcast": r"^\s*send broadcast\s*$",
@@ -72,27 +78,36 @@ def _least_first(report: dict[str, Any]) -> list[tuple[str, float]]:
     return sorted(rows, key=lambda r: (r[1], r[0]))
 
 
-def message(report: dict[str, Any]) -> str:
-    """The one line to publish: what isn't finished, the least complete first, within MOST_TEXT."""
+def most_text(long: bool | None = None) -> int:
+    """How many characters a report may take. `long` None: the app setting decides (construction_long)."""
+    if long is None:
+        long = bool(settings.load_app().get("construction_long", False))
+    return LONG_TEXT if long else MOST_TEXT
+
+
+def message(report: dict[str, Any], long: bool | None = None) -> str:
+    """The one line to publish: what isn't finished, the least complete first, within most_text(long)."""
     open_rows = [r for r in _least_first(report) if r[1] < 100]
     if not open_rows:
         return ALL_FINE
+    most = most_text(long)
     text = TITLE + ":"
     for i, (what, percent) in enumerate(open_rows):
         part = "%s %s %.1f%%" % ("" if i == 0 else ";", what, percent)
-        if len(text) + len(part) + len(" and %d more" % len(open_rows)) > MOST_TEXT:
+        if len(text) + len(part) + len(" and %d more" % len(open_rows)) > most:
             return text + " and %d more" % (len(open_rows) - i)
         text += part
     return text
 
 
-def message_lines(report: dict[str, Any]) -> list[str]:
+def message_lines(report: dict[str, Any], long: bool | None = None) -> list[str]:
     """The same report a line to a place, for an announcement (the game keeps a pasted line break there):
     the title, then each camp, and each highland with its open turret and wall together, the least
-    complete first, within MOST_TEXT counting the line breaks. No line ends in a space."""
+    complete first, within most_text(long) counting the line breaks. No line ends in a space."""
     open_rows = [r for r in _least_first(report) if r[1] < 100]
     if not open_rows:
         return [ALL_FINE]
+    most = most_text(long)
     places: dict[str, list[tuple[str, float]]] = {}      # in order of the least complete part of each
     for what, percent in open_rows:
         m = re.match(r"^(highland \d+) (\w+)$", what)
@@ -105,7 +120,7 @@ def message_lines(report: dict[str, Any]) -> list[str]:
             line = "%s: %s" % (place, ", ".join("%s %.1f%%" % (name, percent) for name, percent in ordered))
         else:
             line = "%s %.1f%%" % (place, parts[0][1])
-        if used + 1 + len(line) + len(" and %d more" % (len(places) - i)) > MOST_TEXT:
+        if used + 1 + len(line) + len(" and %d more" % (len(places) - i)) > most:
             lines.append("and %d more" % (len(places) - i))
             break
         lines.append(line)
