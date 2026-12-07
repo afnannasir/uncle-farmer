@@ -41,7 +41,25 @@ public final class AgentTests {
         theExperienceCardIsReadAndToggledOnlyFromAFreshSheet();
         everyCastSaysWhomItStruck(contract);
         aTickToZeroIsADeath();
+        theShortFormIsADeath();
+        onlyTheFirstSectionOfACastSaysWhoDied();
+        theServersOwnNamesAreKept();
+        onlyPlayersAreLearntForPrivateMessages();
+        whoSaysSomethingIsLearnt();
+        aNameBelongsToTheLastPlayerSeenWithIt();
+        anotherServersNamesAreForgotten();
+        aChannelThatRefusesTheTapIsTriedLessOften();
+        theFriendsListNamesOfflineFriends();
+        aNameColourIsTheOneTheGameSays();
+        whatLiesOnTheGroundIsReadLikeItsBagRow();
+        ourSpeedAndWalkAreRead();
+        theMenusTheClientDropsAreTold();
+        theConnectionIsLookedForWhereItIsKept();
         aClosedConnectionMeansOurCharacterIsGone();
+        theServersReasonForEndingTheConnectionIsKept();
+        theServersSilenceIsMeasured();
+        theServerIsAskedForBeforeTheGameConnects();
+        aReconnectStartsFromTheSignInFormAndAlone();
         theDungeonReportIsReadAsTheGameReadsIt();
         professionRanksAreKeptFromTheLoginList();
         corpseSkillsTakeOnlyAFreshCorpseInReach();
@@ -164,18 +182,398 @@ public final class AgentTests {
         eq(Protocol.mapName(map), "Wolf Prairie", "mapName");
         eq(Protocol.mapName(new byte[] {6, 0, 1, 0, 2, 0, 0}), null, "a 7-byte op=6 means the map was left");
 
-        // op=32: a positive id is a player, its name at 41 ("name,title,set,"); a monster's at 37
-        byte[] player = new byte[41];
-        player[0] = 32;
-        player[4] = 5;                                 // id 5
-        player = concat(player, "Hero,Knight,,".getBytes(Protocol.UTF8));
-        eq(Protocol.entityName(player), "Hero", "a player's name at 41");
-        byte[] monster = new byte[37];
-        monster[0] = 32;
-        monster[1] = (byte) 0xFF;                      // a negative id
-        monster = concat(monster, "Wolf".getBytes(Protocol.UTF8));
-        eq(Protocol.entityName(monster), "Wolf", "a monster's name at 37");
+        // op=32: where the name starts goes by what it is, as the client reads it (game.N.z)
+        eq(Protocol.entityName(appears(5, 3, 0, "Hero,Knight,,")), "Hero", "a player's name at 41");
+        eq(Protocol.entityName(appears(5, 3, 1, "Hero,Knight,,")), "Hero", "our own at 49");
+        eq(Protocol.entityName(appears(-5, 610, 0, "Wolf")), "Wolf", "a monster's name at 37");
+        eq(Protocol.entityName(appears(77, 610, 0, "Frog>><< Toad||| belongs to Hero")), "Frog Toad belongs to Hero",
+                "a pet's at 37 too, though its id is positive: four letters were cut off before");
+        eq(Protocol.entityName(appears(-5, 9001, 0, "Saviour ring, left")), "Saviour ring, left", "equipment on the ground at 16");
+        eq(Protocol.entityName(appears(-5, 20385, 0, "Level 1 Ruby Shard")), "Level 1 Ruby Shard", "another item at 20");
         eq(Protocol.entityName(new byte[20]), null, "a record too short has no name");
+        int[] at = Protocol.entityPosition(appears(-5, 20385, 0, "Level 1 Ruby Shard"));
+        check(at != null && at[0] == 12300 && at[1] == 4500, "a thing on the ground has its place earlier");
+        at = Protocol.entityPosition(appears(-5, 610, 0, "Wolf"));
+        check(at != null && at[0] == 12300 && at[1] == 4500, "a monster's at 33");
+    }
+
+    /** IN op=32 as the client reads it (game.N.z, javap of 2026-12-02), standing at 123,45. */
+    static byte[] appears(int id, int model, int flags, String name) {
+        byte[] text = name.getBytes(Names.GBK);
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(64 + text.length);
+        b.put((byte) 32).putInt(id).putShort((short) model);
+        if (model >= 16384) {
+            b.putInt(3).put((byte) 1).put((byte) ' ').put((byte) ' ');              // count, bound, its measure word
+            b.putShort((short) 12300).putShort((short) 4500).putShort((short) 0);   // place, sound
+        } else if (model >= 8192) {
+            b.put((byte) 1).put((byte) 4).put((byte) 0);                            // bound, quality, enhancement
+            b.putShort((short) 12300).putShort((short) 4500).putShort((short) 0);
+        } else {
+            b.put((byte) flags).putInt(900).putInt(1000).put((byte) 0).putShort((short) 0).putShort((short) 0);
+            b.put((byte) 0).putInt(0).putShort((short) -2).putShort((short) 0).putShort((short) 0).put((byte) 0);
+            b.putShort((short) 12300).putShort((short) 4500);
+            if ((flags & 1) != 0) b.putInt(7).putInt(8).putInt(5830);               // our own: two tokens, the speed
+            else if (model <= 20) b.putInt(99);                                     // another player's sequence
+        }
+        b.put(text);
+        return java.util.Arrays.copyOf(b.array(), b.position());
+    }
+
+    /** The client keeps only its language pack's word for a being; what the server sent is kept here. */
+    private static void theServersOwnNamesAreKept() throws Exception {
+        Names.forget();
+        World.inbound(appears(-40, 312, 0, "Shard Marketplace"));
+        eq(Names.other(-40, "Shard Broker"), "Shard Marketplace", "the pack shows another word");
+        eq(Names.other(-40, "Shard Marketplace "), null, "the same word: nothing to add");
+        eq(Names.other(-41, "Wolf"), null, "nothing known");
+        World.inbound(appears(-40, 610, 0, "Wolf"));
+        eq(Names.other(-40, "Lobo"), "Wolf", "the number given to another being");
+        World.inbound(appears(-42, 700, 0, "\u5168\u65e0\u58f0"));
+        eq(Names.other(-42, "Silent"), "\u5168\u65e0\u58f0", "a Chinese name, as the client decodes it");
+        World.inbound(appears(5, 3, 0, "Hero,Knight,,"));
+        eq(Names.other(5, "Hero"), null, "a player's name without the title");
+
+        // op=34: HP (1, four bytes), the side (15, two), the colour (23, one), then a new name (31)
+        World.inbound(concat(new byte[] {34, -1, -1, -1, (byte) -40, 1, 0, 0, 0, 9, 15, -1, -2, 23, 4, 31},
+                "Grey Wolf".getBytes(Names.GBK)));
+        eq(Names.other(-40, "Lobo"), "Grey Wolf", "renamed after other changes");
+        World.inbound(new byte[] {34, -1, -1, -1, (byte) -40, 1, 0, 0});
+        World.inbound(new byte[] {34, -1, -1, -1, (byte) -40, 31});
+        eq(Names.other(-40, "Lobo"), "Grey Wolf", "a message cut short changes nothing");
+
+        World.inbound(new byte[] {33, -1, -1, -1, (byte) -40, 0, 0, -1, -1, -1, (byte) -42, 0, 5});
+        check(Names.other(-40, "x") == null && Names.other(-42, "x") == null, "both gone");
+        World.inbound(appears(-40, 610, 0, "Wolf"));
+        World.inbound(new byte[] {6, 0, 1, 0, 2, 0, 0});
+        eq(Names.other(-40, "Lobo"), null, "another map: every number means something else");
+    }
+
+    private static String learntAfter(long after) {
+        String s = PrivateChat.players(after);
+        return s.substring(s.indexOf("\"players\":"));
+    }
+
+    private static long learntSoFar() {
+        String s = PrivateChat.players(Long.MAX_VALUE);
+        return Long.parseLong(s.substring(s.indexOf("\"last\":") + 7, s.indexOf(",\"server\"")));
+    }
+
+    private static void whoSaysSomethingIsLearnt() {
+        long n = learntSoFar();
+        GameChat.inbound(chatLine(0, 9101, "Talker", "hello"));
+        GameChat.inbound(chatLine(15, 9102, "Roomer", "salut"));             // a room's id before the sender's
+        GameChat.inbound(chatLine(0, 9101, "Talker", "again"));
+        eq(learntAfter(n), "\"players\":[[9101,\"Talker\"],[9102,\"Roomer\"]]}", "each once, in order");
+        eq(PrivateChat.idOf("talker"), "9101", "and can be written to");
+        GameChat.inbound(concat(chatLine(12 + Voice.FLAG, 9103, "Speaker", VOICE_NAME), new byte[] {1, 2, 10, 10}));
+        eq(PrivateChat.idOf("Speaker"), "9103", "a voice line too");
+        n = learntSoFar();
+        GameChat.inbound(chatLine(33, 9104, "Looter", "a gem"));             // a broadcast, not a player's line
+        GameChat.inbound(chatLine(0, 0, "Nobody", "x"));
+        GameChat.inbound(chatLine(0, -5, "Wolf", "x"));
+        GameChat.inbound(chatLine(0, 9105, "", "the server says"));
+        eq(learntAfter(n), "\"players\":[]}", "nothing that isn't a player's");
+        PrivateChat.outbound(concat(new byte[] {25, 11, 0, 0, 0x23, (byte) 0x8D}, "hi".getBytes(Protocol.UTF8)));
+        check(PrivateChat.since(0).contains("\"id\":9101,\"name\":\"Talker\",\"text\":\"hi\",\"mine\":true"),
+                "a first message to someone only heard has their name");
+    }
+
+    private static void aNameBelongsToTheLastPlayerSeenWithIt() {
+        long n = learntSoFar();
+        PrivateChat.learn(9201, "Oldname");
+        PrivateChat.learn(9201, "Newname");
+        eq(PrivateChat.idOf("Oldname"), "0", "a changed name is gone");
+        PrivateChat.learn(9202, "Newname");
+        eq(PrivateChat.idOf("Newname"), "9202", "taken by another player");
+        eq(learntAfter(n), "\"players\":[[9202,\"Newname\"]]}", "the first one has no name now");
+        PrivateChat.learn(9203, "NEWNAME");
+        eq(PrivateChat.idOf("Newname"), "9202", "the same letters before another case");
+        eq(PrivateChat.idOf("newname"), "9203", "else the last one learnt");
+        PrivateChat.learn(9204, "Bad\uFFFDname");
+        eq(PrivateChat.idOf("Bad\uFFFDname"), "0", "unreadable text is no name");
+    }
+
+    /** A menu entry as the server sends it: flags, command, seven to nine fields left empty, the options. */
+    static String entry(String cmd, String option) {
+        return "8\r" + cmd + "\r\r\r\r\r\r\r\r\r\r" + option;
+    }
+
+    /** The friends list in UTF-8 (mode 8) or GBK. */
+    static byte[] friendsList(boolean utf8, String... entries) {
+        StringBuilder text = new StringBuilder();
+        for (String e : entries) text.append(text.length() == 0 ? "" : "\n").append(e);
+        byte[] t = text.toString().getBytes(utf8 ? Protocol.UTF8 : Names.GBK);
+        return concat(new byte[] {62, 0, 0, (byte) (utf8 ? 8 : 0), 0, 0, 0, 0, 1, 19}, t);
+    }
+
+    private static void theFriendsListNamesOfflineFriends() {
+        long n = learntSoFar();
+        World.inbound(friendsList(true, entry("32,10,9401,0", "Offliner; Priest; female ; level 100"),
+                entry("32,10,9402,0", "|||Marked|||; Elf; male ; level 96") + "==" + entry("32,10,9403,0", "Beside; Orc; male ; level 4")));
+        World.inbound(friendsList(false, entry("32,10,9404,0", "Gbked; Mage; male ; level 71")));
+        eq(learntAfter(n), "\"players\":[[9401,\"Offliner\"],[9402,\"Marked\"],[9403,\"Beside\"],[9404,\"Gbked\"]]}", "each friend");
+        eq(PrivateChat.idOf("offliner"), "9401", "and can be written to");
+        n = learntSoFar();
+        World.inbound(friendsList(true, entry("1,9405,0", "Potion; unit price 60"), entry("32,10,x,0", "Broken; Elf"),
+                entry("32,10,-5,0", "Negative; Elf"), entry("32,10,9406", "Short; Elf"), entry("32,10,9407,0", "two words; Elf"),
+                entry("32,10,9408,0", ""), "8\r32,10,9409,0", "", "=="));
+        World.inbound(new byte[] {62, 0, 0, 8, 0, 0, 0, 0, 1, 19});
+        eq(learntAfter(n), "\"players\":[]}", "nothing that isn't a friend's entry");
+    }
+
+    private static void aChannelThatRefusesTheTapIsTriedLessOften() {
+        ChannelHunter.Tries t = new ChannelHunter.Tries();
+        Object refusing = new Object();
+        long now = 1000000L;
+        for (int i = 0; i < ChannelHunter.Tries.AT_ONCE; i++) {
+            check(t.due(refusing, now), "a pipeline still being built: at the next look");
+            t.failed(refusing, now);
+            now += 50;
+        }
+        check(!t.due(refusing, now), "then not at every look");
+        check(t.due(new Object(), now), "another connection isn't held back");
+        check(t.due(refusing, now + ChannelHunter.Tries.THEN_EVERY_MS), "but never given up");
+        t.failed(refusing, now + ChannelHunter.Tries.THEN_EVERY_MS);
+        check(!t.due(refusing, now + ChannelHunter.Tries.THEN_EVERY_MS + 50), "and waited for again");
+        t.forgetClosed();
+        check(t.due(refusing, now), "a closed one is forgotten");
+    }
+
+    private static void anotherServersNamesAreForgotten() {
+        PrivateChat.onServer(1);
+        PrivateChat.learn(9301, "Local");
+        PrivateChat.onServer(-1);
+        PrivateChat.onServer(1);
+        eq(PrivateChat.idOf("Local"), "9301", "the same server, or one that can't be read just now");
+        check(PrivateChat.players(0).contains("\"server\":1,"), "which server they are from");
+        PrivateChat.onServer(2);
+        eq(PrivateChat.idOf("Local"), "0", "another server's ids are other players");
+        check(PrivateChat.players(0).endsWith("\"server\":2,\"players\":[]}"), "nothing left of the first");
+    }
+
+    /** A pet's id is positive like a player's: its name must not become someone to write to. */
+    private static void onlyPlayersAreLearntForPrivateMessages() {
+        World.inbound(appears(9001, 610, 0, "Frog>><< Toadstool||| belongs to Writer"));
+        eq(PrivateChat.idOf("Frog Toadstool belongs to Writer"), "0", "a pet");
+        World.inbound(appears(9003, 610, 0, "Fuser,Knight,,"));
+        eq(PrivateChat.idOf("Fuser"), "9003", "a player who looks like a beast");
+        World.inbound(appears(9002, 4, 0, "Writer,,"));
+        eq(PrivateChat.idOf("Writer"), "9002", "a player");
+    }
+
+    private static void aNameColourIsTheOneTheGameSays() {
+        eq(Memory.nameColor(0), null, "none");
+        eq(Memory.nameColor(4), "black", "4");
+        eq(Memory.nameColor(8), "red", "8");
+        eq(Memory.nameColor(16), "yellow", "16");
+        eq(Memory.nameColor(4 + 8 + 16), "black", "the game says the first");
+        eq(Memory.nameColor(1 + 2), null, "other bits");
+    }
+
+    /** The fields of the game's beings and things, by its own names and types. */
+    static class Being {
+        int e;
+        int f;
+        short g;
+        String h;
+        int i = 12300;
+        int j = 4500;
+    }
+
+    static final class Living extends Being {
+        int r = 900;
+        int s = 1000;
+        int v = 77;
+        int w = 8;
+        short A;
+    }
+
+    /** game.I: r is when it expires, a long - no HP. */
+    static final class Gear extends Being {
+        int m;
+        int n = 1;
+        int o = 4;
+        int p = 7;
+        long q;
+        long r;
+    }
+
+    static final class Item extends Being {
+        int m = 3;
+        int n;
+        long o;
+        long p;
+    }
+
+    private static String read(Being b, int model, String name, int id) throws Exception {
+        b.g = (short) model;
+        b.h = name;
+        StringBuilder sb = new StringBuilder();
+        Memory.entity(b, id, sb);
+        return sb.toString();
+    }
+
+    /** One piece of equipment on the ground in sight made every reading of the world fail: its expiry
+     *  has the name of a being's HP. */
+    private static void whatLiesOnTheGroundIsReadLikeItsBagRow() throws Exception {
+        Names.forget();
+        String gear = read(new Gear(), 9010, "Saviour Bracers", -10);
+        check(gear.endsWith("\"facing\":9010,\"model\":9010,\"bound\":1,\"quality\":4,\"enhanced\":7}"), "equipment: " + gear);
+        String item = read(new Item(), 20385, "Level 1 Ruby Shard", -9);
+        check(item.endsWith("\"facing\":20385,\"model\":20385,\"count\":3,\"bound\":0}"), "an item: " + item);
+        String player = read(new Living(), 5, "Hero", 1234567);
+        check(player.endsWith("\"hp\":900,\"maxhp\":1000,\"class\":2,\"team\":77,\"name_color\":\"red\"}"), "a player: " + player);
+        Living beast = new Living();
+        beast.w = 0;
+        player = read(beast, 610, "Hero", 1234567);
+        check(!player.contains("class") && player.endsWith("\"team\":77}"), "fused, or a pet: no class to tell: " + player);
+        check(read(new Living(), 610, "Frog belongs to Hero", 77).endsWith("\"team\":77}"), "a pet has no name colour");
+        Living npc = new Living();
+        npc.A = -1;
+        World.inbound(appears(-40, 312, 0, "Shard Marketplace"));
+        String broker = read(npc, 312, "Shard Broker", -40);
+        check(broker.contains("\"kind\":\"npc\"") && broker.contains("\"server_name\":\"Shard Marketplace\"")
+                && !broker.contains("team"), "an NPC the pack renames: " + broker);
+        Names.forget();
+    }
+
+    static final class Me extends LivingBase {
+        int C = 4;
+        int L = 8;
+    }
+
+    static class LivingBase extends Being {
+        int r = 900;
+        int s = 1000;
+        int v;
+        int w;
+        short A;
+    }
+
+    /** What `mem self` reads of game.i. */
+    static class World85 {
+        int E = 1234567;
+        java.util.HashMap<Object, Object> i = new java.util.HashMap<Object, Object>();
+    }
+
+    static final class Walking extends World85 {
+        int T = 5830;
+    }
+
+    private static void ourSpeedAndWalkAreRead() throws Exception {
+        Memory.resetConnection();
+        Me me = new Me();
+        me.g = 5;
+        me.h = "Hero";
+        Walking world = new Walking();
+        world.i.put(Integer.valueOf(1234567), me);
+        StringBuilder sb = new StringBuilder();
+        Memory.self(world, sb);
+        check(sb.toString().contains(",\"compass\":4,\"speed\":5830,\"moves\":8") && sb.charAt(sb.length() - 1) == '}',
+                "our speed and what the walk is doing: " + sb);
+        World85 patched = new World85();              // a game update took the speed away
+        patched.i.put(Integer.valueOf(1234567), me);
+        sb = new StringBuilder();
+        Memory.self(patched, sb);
+        check(sb.toString().contains(",\"compass\":4,\"moves\":8") && !sb.toString().contains("speed"), "the rest still comes: " + sb);
+    }
+
+    private static int deaths(String casts, int id) {
+        int n = 0;
+        for (int at = casts.indexOf("[" + id + ",", casts.indexOf("\"deaths\"")); at >= 0;
+                at = casts.indexOf("[" + id + ",", at + 1)) n++;
+        return n;
+    }
+
+    /** game.i.b(int, short): an id and a sound alone set the being's HP to 0. */
+    private static void theShortFormIsADeath() {
+        long before = System.currentTimeMillis() - 1;
+        World.inbound(new byte[] {42, -1, -1, -1, (byte) -71, 0, 9});
+        eq(String.valueOf(deaths(World.casts(before), -71)), "1", "the short form is a death");
+        World.inbound(new byte[] {42, 0, 0, 0, 71, 0, 9});
+        eq(String.valueOf(deaths(World.casts(before), 71)), "0", "a player comes back: no kill");
+        World.inbound(new byte[] {42, -1, -1, -1, (byte) -72, 0});
+        eq(String.valueOf(deaths(World.casts(before), -72)), "0", "a message cut short says nothing");
+        World.inbound(op42(-73, 500, -10, 1, 0));
+        eq(String.valueOf(deaths(World.casts(before), -73)), "0", "HP left");
+    }
+
+    /** Only op=41's first section says HP (game.N.I); the fourth gives each target's sounds, the
+     *  fifth its result, and both begin with the target's id. */
+    private static void onlyTheFirstSectionOfACastSaysWhoDied() {
+        long before = System.currentTimeMillis() - 1;
+        World.inbound(op41("4152,12,Mind Whip\n4152,64200\n-81,300\n-82,0\r\n0,0,0,0\r\n\r\n-81,0\n-82,0\r\n-81,0\n-82,5,9000"));
+        String got = World.casts(before);
+        eq(String.valueOf(deaths(got, -81)), "0", "a target without a sound is alive: " + got);
+        eq(String.valueOf(deaths(got, -82)), "1", "the one at 0 HP died");
+        check(got.contains("\"targets\":[[-81,300],[-82,0]]"), "the targets as before: " + got);
+        check(got.contains("\"hits\":[[-82,5,9000]]"), "and the results: " + got);
+    }
+
+    /** IN op=62: sound (2), mode, npc (4), window flags, service, then text. */
+    private static byte[] menu(int mode, int npc, int flags, int service, String text) {
+        byte[] t = text.getBytes(Protocol.UTF8);
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(10 + t.length);
+        b.put((byte) 62).putShort((short) 0).put((byte) mode).putInt(npc).put((byte) flags).put((byte) service).put(t);
+        return b.array();
+    }
+
+    static final class Net {
+        static Net j;
+        static Object other;
+        Net own;
+    }
+
+    private static void theConnectionIsLookedForWhereItIsKept() {
+        ClassLoader here = AgentTests.class.getClassLoader();
+        String net = Net.class.getName();
+        check(ChannelHunter.knownRoot(here, net, "j") != null, "the class's own instance, static");
+        check(ChannelHunter.knownRoot(ChannelHunter.GAME, net, "j") != null, "by the loader the hunter asks");
+        check(ChannelHunter.knownRoot(null, net, "j") == null, "Java's own loader, netty's in the game, knows none of it");
+        check(ChannelHunter.knownRoot(here, net, "other") == null, "another type: not it");
+        check(ChannelHunter.knownRoot(here, net, "own") == null, "not static");
+        check(ChannelHunter.knownRoot(here, net, "gone") == null, "no such field: a patched client");
+        check(ChannelHunter.knownRoot(here, "game.None", "j") == null, "no such class");
+    }
+
+    /** The client's own rules for a menu that arrives (game.N.U and game.i.a(game.y, short)). */
+    private static void theMenusTheClientDropsAreTold() {
+        int[][] none = {};
+        int[][] plain = {{0, 13}};
+        eq(MenuLog.fate(8, 0, 13, 40, none), MenuLog.SHOWN, "nothing open");
+        eq(MenuLog.fate(8, 0, 21, 40, plain), MenuLog.SHOWN, "over a plain menu");
+        eq(MenuLog.fate(8, 0, 21, 11, plain), MenuLog.CLOSES, "no text: it closes the menus");
+        check(MenuLog.fate(12, 0, 21, 40, plain).startsWith("dropped"), "mode 4: only with nothing open");
+        eq(MenuLog.fate(12, 0, 21, 40, none), MenuLog.SHOWN, "and nothing is");
+        int[][] held = {{8, 21}};
+        eq(MenuLog.fate(10, 0, 13, 40, held), MenuLog.SHOWN, "mode 2 closes what is open first, then nothing holds it");
+        eq(MenuLog.fate(2, 0, 13, 40, new int[][] {{16, 13}}), MenuLog.SHOWN, "with the older text coding too");
+        check(MenuLog.fate(14, 0, 13, 40, held).startsWith("dropped"), "mode 4 comes before");
+        check(MenuLog.fate(8, 0, 13, 40, held).startsWith("dropped"), "flag 8 lets no other service over it");
+        eq(MenuLog.fate(8, 0, 21, 40, held), MenuLog.SHOWN, "its own service it does");
+        eq(MenuLog.fate(8, 16, 13, 40, held), MenuLog.SHOWN, "and a passing menu");
+        int[][] passing = {{8, 21}, {16, 13}};
+        check(MenuLog.fate(8, 0, 13, 40, passing).startsWith("dropped"), "flag 8 under a passing menu still holds");
+        eq(MenuLog.fate(8, 0, 21, 40, passing), MenuLog.SHOWN, "but not against its own service");
+        check(MenuLog.fate(8, 0, 13, 40, new int[][] {{16, 13}}).startsWith("dropped"), "a passing menu alone: the client fails");
+        check(MenuLog.fate(8, 0, 13, 40, new int[][] {{4, 13}, {0, 21}}).startsWith("dropped"), "flag 4: one of a service at a time");
+        eq(MenuLog.fate(8, 0, 13, 40, new int[][] {{4, 21}, {0, 13}}), MenuLog.SHOWN, "another service's flag 4 doesn't matter");
+        eq(MenuLog.fate(8, 0, 13, 40, new int[][] {{0, 13}, {4, 13}}), MenuLog.SHOWN,
+                "the client takes the first out and never looks at the next (seen on its own code)");
+        check(MenuLog.fate(8, 32, 13, 40, new int[][] {{0, 13}, {4, 13}}).startsWith("dropped"), "with flag 32 it takes none out");
+
+        long before = System.currentTimeMillis() - 1;
+        MenuLog.note(menu(8, -40, 0, 31, "Shard Market, some rows"), held, System.currentTimeMillis());
+        String got = MenuLog.since(before);
+        check(got.contains("\"npc\":-40,\"service\":31,\"kind\":0,\"open\":1,\"fate\":\"dropped"), "noted: " + got);
+        check(!got.contains("Market"), "no text of the menu is kept");
+        World.inbound(menu(8, -41, 0, 27, "not logged in yet"));
+        got = MenuLog.since(before);
+        check(got.contains("\"npc\":-41,\"service\":27,\"kind\":0,\"open\":-1,\"fate\":\"unknown\""), "no world to look at: " + got);
+        for (int i = 0; i < MenuLog.KEEP + 5; i++) MenuLog.note(menu(8, i, 0, 13, "a menu's text"), none, System.currentTimeMillis());
+        eq(String.valueOf(MenuLog.since(0L).split("\"npc\"").length - 1), String.valueOf(MenuLog.KEEP), "only the newest are kept");
+        eq(MenuLog.since(System.currentTimeMillis() + 1000L).replaceAll("\\d+", "N"), "{\"now\":N,\"menus\":[]}", "nothing newer");
+        World.inbound(new byte[] {62, 0, 0, 8});
     }
 
     private static void protocolFindsThePositionAfterTheTimestamp() {
@@ -1024,6 +1422,132 @@ public final class AgentTests {
         Memory.resetConnection();
     }
 
+    /** IN op=1, one signed byte: why the server ends the connection (-11: logged in elsewhere). */
+    private static void theServersReasonForEndingTheConnectionIsKept() throws Exception {
+        Kicked.forget();
+        check(Kicked.at() == 0L && Kicked.reason(false) == 0, "nothing said: no reason");
+        World.inbound(new byte[] {1, -11});
+        long at = Kicked.at();
+        check(at > 0L && Kicked.reason(false) == -11, "logged in elsewhere, however late it is asked");
+        check(Kicked.reason(true) == 0, "connected again: no reason");
+        Memory.resetConnection();
+        Memory.requireConnection(at + 1000L, true);
+        check(Kicked.reason(false) == -11, "the channel closes a moment after the word");
+        Memory.requireConnection(at + Kicked.OVER_MS + 1L, true);
+        check(Kicked.reason(false) == 0, "still up later: another connection, and the word is over");
+        Memory.resetConnection();
+        World.inbound(new byte[] {1, -11});
+        World.inbound(new byte[] {1, -12});
+        check(Kicked.reason(false) == -12, "the newest reason counts");
+        World.inbound(new byte[] {1, 'b', 'y', 'e'});
+        check(Kicked.reason(false) == 0, "a text of the server's is no reason");
+        World.inbound(new byte[] {1, -11});
+        World.inbound(new byte[] {6, 0, 1, 0, 1, 1, 1, 'M', 'a', 'p'});
+        check(Kicked.reason(false) == 0, "in a world again: forgotten");
+        check(Kicked.json().startsWith("{\"ok\":true,\"code\":"), "the answer to `kicked`: " + Kicked.json());
+    }
+
+    static final class Address {
+        final String a;
+        final int b;
+        Address(String host, int port) { a = host; b = port; }
+    }
+
+    static final class ServerList {
+        final java.util.ArrayList<Object> b = new java.util.ArrayList<Object>();
+        final java.util.HashMap<Object, Object> c = new java.util.HashMap<Object, Object>();
+        int d;
+    }
+
+    /** The chosen server's addresses, as the game takes them, and whether one answers. */
+    private static void theServerIsAskedForBeforeTheGameConnects() throws Exception {
+        java.net.ServerSocket open = new java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"));
+        java.net.InetSocketAddress there = java.net.InetSocketAddress.createUnresolved("127.0.0.1", open.getLocalPort());
+        check(AutomaticLogin.answers(there, 2000), "a server that listens");
+        open.close();
+        check(!AutomaticLogin.answers(there, 2000), "one that is away");
+        check(!AutomaticLogin.answers(java.net.InetSocketAddress.createUnresolved("no.such.host.invalid", 1), 500),
+                "no address for its name");
+        ServerList list = new ServerList();
+        for (int id = 1; id <= 2; id++) {
+            java.util.TreeMap<Object, Object> groups = new java.util.TreeMap<Object, Object>();
+            groups.put(1, new java.util.ArrayList<Object>(java.util.Arrays.asList(new Address("s" + id, 8760 + id))));
+            groups.put(2, new java.util.ArrayList<Object>(java.util.Arrays.asList(new Address("relay" + id, 9))));
+            list.c.put(id, groups);
+            list.b.add(new ServerRow(id, "server " + id));
+        }
+        list.d = 1;
+        eq(AutomaticLogin.addresses(list).toString().contains("s1") && AutomaticLogin.addresses(list).size() == 2, true,
+                "the chosen server's, the relays after it");
+        list.d = 99;
+        check(AutomaticLogin.addresses(list).get(0).getHostString().equals("s2"), "not chosen: the last one, as the game");
+        check(AutomaticLogin.addresses(null).isEmpty() && AutomaticLogin.addresses("x").isEmpty(), "unreadable: none");
+        check(!AutomaticLogin.isLeftBehind(null) && !AutomaticLogin.isLeftBehind("me"), "nobody left behind");
+    }
+
+    /** A connection, as DeadLinks asks it. */
+    public static final class Line {
+        boolean up = true;
+
+        public boolean isActive() {
+            return up;
+        }
+
+        public Object close() {
+            up = false;
+            return this;
+        }
+    }
+
+    /** How long since anything came from the server: its one-byte sign of life counts too. */
+    private static void theServersSilenceIsMeasured() throws Exception {
+        long before = System.currentTimeMillis();
+        World.inbound(new byte[] {101});
+        check(World.quiet(System.currentTimeMillis()) <= System.currentTimeMillis() - before, "just heard");
+        check(World.quiet(System.currentTimeMillis() + 90000L) >= 90000L, "then silent for a while");
+        check(World.quiet(before - 5000L) == 0L, "a clock set back is no negative silence");
+        World.inbound(new byte[] {101});
+        long unanswered = World.answered(System.currentTimeMillis() + 60000L);
+        check(unanswered == -1L || unanswered >= 60000L, "a sign of life is no answer");
+        World.inbound(new byte[] {51, 0, 0, 0, 9, 0, 0, 0, 9});
+        check(World.answered(System.currentTimeMillis()) < 5000L, "someone's HP and MP is one");
+        check(World.answered(System.currentTimeMillis() + 90000L) >= 90000L, "then none for a while");
+        eq(AutomaticLogin.endDead(), "refused: the server answers", "a live connection is never ended");
+        World.forgetAnswers();
+        eq(World.answered(System.currentTimeMillis()), -1L, "a new connection has answered nothing yet");
+        check(AutomaticLogin.endDead().startsWith("refused: the server hasn't"), "nor is that one ended");
+        Line mine = new Line(), forgotten = new Line(), shut = new Line();
+        shut.up = false;
+        java.util.List<Object> lines = new java.util.ArrayList<Object>(java.util.Arrays.asList(mine, forgotten, shut));
+        eq(ChannelHunter.closeForgotten(lines, mine), 1, "only the connection the game forgot");
+        check(mine.up && !forgotten.up, "never the one in use");
+        eq(AutomaticLogin.serverNumbered("s2") * 10 + AutomaticLogin.serverNumbered(""), 20, "the server by its name");
+        eq(Kicked.text("\001Server  is\r\nrestarting".getBytes("GBK")), "\"Server is restarting\"", "its own words");
+        check(Memory.notices().contains("error"), "no game: an error, never a throw");
+    }
+
+    /** What `reconnect` does to the sign-in screen, and the game's own reconnect it keeps out of. */
+    private static void aReconnectStartsFromTheSignInFormAndAlone() {
+        int[] message = {2, 0, -1, -1};
+        AutomaticLogin.signInForm(message);
+        check(java.util.Arrays.equals(message, new int[] {2, -1, -1, -1}), "the message over it closed, no Enter");
+        int[] playing = {3, 999, -1, -1};
+        AutomaticLogin.signInForm(playing);
+        check(playing[1] == -1 && playing[0] == 3, "or the dropped game left for the form");
+        StackTraceElement[] byHand = {new StackTraceElement("game.w", "<init>", null, 1),
+                new StackTraceElement("game.Win", "a", null, 1), new StackTraceElement("game.bU", "run", null, 1)};
+        check(AutomaticLogin.connecting("Thread-12", byHand), "the player's own login, the key thread waiting in it");
+        check(!AutomaticLogin.connecting("Uncle Farmer reconnect", byHand), "ours is none of theirs");
+        check(!AutomaticLogin.connecting("Thread-12", new StackTraceElement[] {
+                new StackTraceElement("game.w", "a", null, 1)}), "nor is anything else of that class");
+        check(AutomaticLogin.reconnecting(new StackTraceElement[] {
+                new StackTraceElement("game.w", "<init>", null, 1),
+                new StackTraceElement("game.o", "exceptionCaught", null, 1)}), "the game connects by itself");
+        check(!AutomaticLogin.reconnecting(new StackTraceElement[] {
+                new StackTraceElement("game.w", "<init>", null, 1),
+                new StackTraceElement("game.o", "decode", null, 1)}), "a login or a packet isn't that");
+    }
+
     /** IN op=42 sets an entity's HP outside a cast (damage over time): id, HP now, the change, a
      *  sound, one more short. A monster a tick takes to 0 has no "id,0" line in op=41, so this is
      *  the only word of its death (a packet of a live night: 2a ffffffde 00000000 fffffc8e 30e3 36c8). */
@@ -1038,10 +1562,9 @@ public final class AgentTests {
         check(!World.casts(before).contains("[4934,"), "a player at 0 HP is no kill");
         World.inbound(new byte[] {42, -1, -1, -4, 89, 0, 0, 0, 0});          // id -935, HP 0, nothing after
         check(World.casts(before).contains("[-935,"), "the short form with only the HP counts too");
-        World.inbound(new byte[] {42, -1, -1, -4, 88, 0, 0});                // id -936 and a short: not HP
         World.inbound(new byte[] {42, -1, -1, -4, 87});                      // cut off
         got = World.casts(before);
-        check(!got.contains("[-936,") && !got.contains("[-937,"), "the id-and-short message is no HP report: " + got);
+        check(!got.contains("[-937,"), "a message cut off says nothing: " + got);
     }
 
     private static void theDungeonReportIsReadAsTheGameReadsIt() {

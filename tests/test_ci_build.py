@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import struct
 import subprocess
 import zipfile
@@ -183,6 +184,15 @@ def test_the_self_test_fails_when_the_help_texts_are_gone(tmp_path: Path, monkey
     assert selftest.run(str(path)) == 1
     row = next(r for r in json.loads(path.read_text(encoding="utf-8"))["checks"] if r["check"] == "help texts")
     assert row["ok"] is False and "messages" in row["detail"]
+
+
+def test_the_self_test_fails_when_certifi_bundle_is_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import certifi
+    monkeypatch.setattr(certifi, "where", lambda: str(tmp_path / "missing-cacert.pem"))
+    path = tmp_path / "report.json"
+    assert selftest.run(str(path)) == 1
+    row = next(r for r in json.loads(path.read_text(encoding="utf-8"))["checks"] if r["check"] == "imports")
+    assert row["ok"] is False and "certifi" in row["detail"]
 
 
 def test_upx_comes_from_upx_dir_or_path_never_a_local_drive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -369,3 +379,17 @@ def test_the_workflow_publishes_dev_builds_only_from_dev_with_write_access_there
     # the master build is as it was: built and uploaded, never published by CI
     assert "github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master'" in others
     assert "release_version: ${{ steps.build.outputs.release_version }}" in others
+
+
+@pytest.mark.skipif(shutil.which("uv") is None, reason="needs uv to inspect the lock")
+def test_uv_lock_keeps_dev_and_build_tools_out_of_runtime_dependencies() -> None:
+    text = subprocess.check_output(
+        ["uv", "export", "--locked", "--no-default-groups", "--no-emit-project",
+         "--no-header", "--format", "requirements-txt"],
+        cwd=ci_build.ROOT, text=True, encoding="utf-8",
+    ).lower()
+    for runtime in ("wxpython==", "numpy==", "orjson==", "pydantic==", "certifi=="):
+        assert runtime in text
+    for tool in ("pytest==", "nuitka==", "pyright=="):
+        assert tool not in text
+    assert "--hash=sha256:" in text

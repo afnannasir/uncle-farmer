@@ -20,6 +20,7 @@ One command per line; `#` starts a comment. Blocks end with `end`.
     gem_maker [check]                run the Gem Maker as set in Tools, Gem Maker (check: only look)
     gem_breaker [check]              run the Gem Breaker as set in Tools, Gem Breaker (check: only look)
     potion_maker [check]             make and fuse potions as set in Tools, Potion Maker (check: only look)
+    craft_equipment [check]          craft the list in Tools, Craft equipment (check: only read the fees)
     buy_collection [check]           buy collection items at the market as set in Tools, Buy collection items
     transfer give | transfer take    one half of a lap of Tools, Arnebia transfer (the window runs both,
                                      one character after the other)
@@ -51,7 +52,8 @@ One command per line; `#` starts a comment. Blocks end with `end`.
                                      (only prices the menu shows and sends alike; the rest stay)
     store_items                      put into the storehouse what is on the bag manager's storage
                                      list (keeping what each rule keeps) - nothing else
-    survey [cities|all|everything|here|<map>]   learn NPCs and their menus from the game itself (only looks)
+    survey [cities|all|everything|here|<map>] [brief]   learn NPCs and their menus from the game itself (only looks;
+                         brief: each NPC's first menu alone, nothing in it pressed)
     follow <player>                  stay with that player and help with their fights, until stopped
     come <player> [<map>]            walk up to that player (on their map, if it is given)
     buy <count> <item>               buy from the shop that sells it (walks there)
@@ -133,7 +135,7 @@ def _at(rest: str, n: int):
 BEST_MAP = "best"        # farm map=best: the best map for the character's level when the line runs
 BLOCKS = ("repeat", "while", "if", "sub", "on_stop")
 END_WORDS = ("start", "safe", "hearthstone", "here")
-COMMANDS = ("login", "end_at", "keep_drop", "keep_level", "travel", "go", "talk", "choose", "visit", "restock", "gem_maker", "gem_breaker", "potion_maker", "triggers", "enhance", "chores", "bounties", "construction_scan", "gather", "lose_xp", "dungeon", "sell_collection", "buy_collection", "market", "transfer", "sell_shards", "clean_bag", "update_shard_prices", "store_items", "survey", "follow", "come", "buy", "sell", "withdraw", "deposit", "walk", "farm", "key", "hold", "wait", "say", "set", "heal", "hearthstone", "manage_team",
+COMMANDS = ("login", "end_at", "keep_drop", "keep_level", "travel", "go", "talk", "choose", "visit", "restock", "gem_maker", "gem_breaker", "potion_maker", "craft_equipment", "triggers", "enhance", "chores", "bounties", "construction_scan", "gather", "lose_xp", "dungeon", "sell_collection", "buy_collection", "market", "transfer", "sell_shards", "clean_bag", "update_shard_prices", "store_items", "survey", "follow", "come", "buy", "sell", "withdraw", "deposit", "walk", "farm", "key", "hold", "wait", "say", "set", "heal", "hearthstone", "manage_team",
             "stop_when", "stop", "break", "call", "elif", "else", "end",
             "sound_watch", "sound_mute", "sound_wait", keyboard.COMMAND, "chat", "use", "wait_until") + BLOCKS
 FARM_OPTIONS = ("map", "minutes", "kills", "patrol", "area", "points", "nogo", "only", "skip", "elites", "until")
@@ -684,11 +686,15 @@ def _prep_talk(node: Node, rest: str, n: int):
 
 
 def _prep_survey(node: Node, rest: str, n: int):
-    w = rest.strip() or "cities"
+    w = rest.strip()
+    node.opts["brief"] = w.lower() == "brief" or w.lower().endswith(" brief")
+    if node.opts["brief"]:
+        w = w[:-len("brief")].strip()
+    w = w or "cities"
     if w not in ("cities", "all", "everything", "here"):
         mid = atlas.resolve(w)
         if mid is None:
-            raise ScriptError(n, _("survey cities, survey all, survey everything, survey here, or survey <map>"))
+            raise ScriptError(n, _("survey cities, survey all, survey everything, survey here, or survey <map>, each with brief after it or not"))
         w = [mid]
     node.opts["scope"] = w
 
@@ -1061,7 +1067,7 @@ PREPARE = {
     "while": _prep_condition, "if": _prep_condition, "repeat": _prep_repeat, "set": _prep_set,
     "stop_when": _prep_stop_when, "end_at": _prep_end_at, "keep_drop": _prep_keep_drop, "keep_level": _prep_keep_level, "travel": _prep_travel, "go": _prep_go,
     "follow": _prep_follow, "come": _prep_player, "talk": _prep_talk, "survey": _prep_survey,
-    "triggers": _prep_triggers, "gem_maker": _prep_check_only, "gem_breaker": _prep_check_only, "potion_maker": _prep_check_only, "enhance": _prep_check_only, "chores": _prep_chores, "bounties": _prep_check_only, "construction_scan": _prep_construction_scan, "visit": _prep_visit,
+    "triggers": _prep_triggers, "gem_maker": _prep_check_only, "gem_breaker": _prep_check_only, "potion_maker": _prep_check_only, "craft_equipment": _prep_check_only, "enhance": _prep_check_only, "chores": _prep_chores, "bounties": _prep_check_only, "construction_scan": _prep_construction_scan, "visit": _prep_visit,
     "gather": _prep_check_only, "lose_xp": _prep_check_only, "dungeon": _prep_dungeon, "sell_collection": _prep_sell_collection, "buy_collection": _prep_check_only,
     "market": _prep_market, "transfer": _prep_transfer,
     "buy": _prep_count_item, "withdraw": _prep_count_item, "sell": _prep_item_count, "deposit": _prep_item_count,
@@ -1479,13 +1485,13 @@ class Runner:
             tell(answer)
 
     def _do_survey(self, node: Node, b: Bot, o: dict[str, Any]):
-        survey.survey(b, o["scope"])
+        survey.survey(b, o["scope"], brief=o["brief"])
 
     # The Tools menu's jobs (engine/activities.py): the same code triggers and schedules run
     def _do_activity(self, node: Node, b: Bot, o: dict[str, Any]):
         activities.run(b, node.kind, o.get("check", False), o)
 
-    _do_gem_maker = _do_gem_breaker = _do_potion_maker = _do_enhance = _do_chores = _do_gather = _do_lose_xp = _do_activity
+    _do_gem_maker = _do_gem_breaker = _do_potion_maker = _do_craft_equipment = _do_enhance = _do_chores = _do_gather = _do_lose_xp = _do_activity
     _do_dungeon = _do_sell_collection = _do_buy_collection = _do_bounties = _do_construction_scan = _do_activity
 
     def _do_triggers(self, node: Node, b: Bot, o: dict[str, Any]):

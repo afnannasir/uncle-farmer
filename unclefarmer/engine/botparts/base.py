@@ -95,11 +95,20 @@ class GameLost(Stopped):
     in failed, or the player was logged out): nothing can be done in that game any more, so no
     guarding and no walk to the end place. The run's place is kept, to carry on from later.
     connection: lost through the game's connection to the server (not a frozen or closed game),
-    so a game that is back on line by the time it would be opened again is carried on in."""
+    so a game that is back on line by the time it would be opened again is carried on in.
+    refused: the server's reason when no login is to be tried (takeback): opening the game again is
+    no use either; 0 otherwise."""
 
-    def __init__(self, *args: object, connection: bool = False) -> None:
+    def __init__(self, *args: object, connection: bool = False, refused: int = 0) -> None:
         super().__init__(*args, final=True)
         self.connection = connection
+        self.refused = refused
+
+
+class PausedUnread(Exception):
+    """A reading for the results alone found the game unreadable, on the way into a pause or once the
+    farm or the run is over: it is left out. Waiting for the game there would pause again inside the
+    pause, or log the character back in while the player has the game or the run has ended."""
 
 
 class WrongCharacter(Stopped):

@@ -56,7 +56,7 @@ def pick(dlg: Any, period: str) -> None:
 def kills_line(dlg: Any) -> str:
     text, _spoken = dlg.result()
     assert text is not None
-    return next(line for line in text.splitlines() if line.startswith("Time used:"))
+    return next(line for line in text.splitlines() if line.startswith("Farming time:"))
 
 
 @pytest.mark.usefixtures("history")

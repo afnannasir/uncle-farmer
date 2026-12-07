@@ -14,7 +14,7 @@ import wx
 
 from ..engine import potionmaker as pm
 from ..i18n import _
-from .common import Form, group, labeled, page, pick, tabs
+from .common import CONTROL_GAP, Form, group, labeled, page, pick, tabs
 from .crafting import START, ToolDialog
 
 WHERE = ("gang", "other_gang")
@@ -32,7 +32,7 @@ class PotionMakerDialog(ToolDialog):
         for kind, title in (("player", _("Potions")), ("pet", _("Pet potions"))):
             panel, box = page(nb, title)
             box.Add(wx.StaticText(panel, label=_("How many of each to have in the bag (0: don't make it).")), 0,
-                    wx.BOTTOM, 6)
+                    wx.BOTTOM, CONTROL_GAP)
             f = Form(panel)
             for name in pm.names_for(kind):
                 self.wants[name] = f.number(self.want_label(name), int(targets.get(name) or 0), 0, 1000000)

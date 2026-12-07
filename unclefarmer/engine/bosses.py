@@ -16,16 +16,23 @@ walks off when one comes within boss_distance steps (0: off). A boss that keeps 
 off to go) is left behind for a while, unless boss_leave is off: out through a door far from it, a
 wait on the other side (boss_away_first seconds, doubled each time it is still there on the way
 back, up to boss_away_most), and back to farming - at once when the game says the boss is dead.
-With boss_away_farm the bot fights what it meets on the way to the door and farms the map it waits on, near where it came onto it - a field or a road
+With boss_away_farm the bot fights what it meets on the way to the door and farms the map it waits on
+- near where it came onto it for a short wait, further for a longer one, most maps whole for a wait of
+20 minutes (FarmingMixin.away_leash), the way back always short next to the wait - a field or a road
 whose monsters are no stronger than those of the farm: none with more HP than the farm's (by half
 again), and not the map at all when the map data says its monsters are stronger. A wait used to be
 a long stand by the door, doing nothing but fighting back.
 
 A boss's death is said to the whole server, on the game's news channel, in the boss's own last words:
-"Whale Monster Bigger: Damn <player> doesn't even let go of rare and protected animals!", "Fire Lord:
-Damn... I want to vaporize the person named <player>!" (seen in game; the game's language files have a few). The
-line names no map, so it is taken for the boss we left by its name alone; one of the same name dead
-elsewhere only brings us back early, where the boss still there is left again as before.
+"Whale Monster Bigger: Damn <player> doesn't even let go of rare and protected animals!", "Pig-Face
+Bat King: <player>, sooner or later your blood will be my luscious drink!". data/bosses.json holds
+each field boss's line, from the game's language files ("deaths"): the one who speaks isn't always
+the boss we see (Doctor's Super Robot's words are Doctor Meow Meow's, Vampire Lord Dracula's Blood
+Lord Dracula's), and Death Worm's and Barbarian Tyrant's are a story told ("A loud noise has echoed
+from the undergrounds of Takama Desert..."). The demonized bosses are the Demon World's, a raid the
+game says nothing of. The line names no map, so it is taken for the boss we left by its name alone;
+one of the same name dead elsewhere only brings us back early, where the boss still there is left
+again as before.
 
 With boss_notice_rooms, each boss that comes into sight is told to the chat rooms the player ticked
 (team, gang, international, global), in English: its name, the map and where (announce) - or in the
@@ -56,6 +63,7 @@ if TYPE_CHECKING:
 DESCRIPTION = re.compile(r"^([^;]{2,60}); level (\d+) super monster;")
 FILE = os.path.join(paths.DATA, "bosses.json")
 _names: dict[str, int] | None = None
+_deaths: tuple[dict[str, re.Pattern[str]], list[str]] | None = None   # (death lines, what is wrong with them)
 
 ELITE_KEEP = 30        # steps: a demonized elite closer than this is walked away from (skip_demonized_elites)
 ELITE_CLEAR = 40       # steps: no target and no patrol cell this close to one
@@ -102,15 +110,83 @@ def names() -> dict[str, int]:
         got: dict[str, int] = {}
         try:
             with open(FILE, encoding="utf-8") as f:
-                got = json.load(f).get("bosses", {})
-        except (OSError, ValueError):
-            pass
+                table: object = json.load(f).get("bosses", {})
+        except (OSError, ValueError, AttributeError):
+            table = None
+        if jsonio.is_object(table):
+            got = {_key(name): level for name, level in table.items() if _key(name)}   # (as written by hand)
         _names = got
     return _names
 
 
+def _key(name: object) -> str:
+    """A boss's name as data/bosses.json holds it: lower case, single spaces."""
+    return " ".join(str(name or "").split()).lower()
+
+
+_TOKEN = re.compile(r"\w+|[^\w\s]")      # a word, or one sign
+_QUOTES = "'’‘`"               # the apostrophe, as a text may give it
+DEATH_WORDS = 3                           # a death line has at least this many words of its own
+
+
+def death_line(line: str) -> re.Pattern[str] | None:
+    """A death line of data/bosses.json as a pattern: the game's words and signs in that order, in
+    any case and with any spacing between them (a space more after "...", none before ":"), an
+    apostrophe of any kind; its {c} (the player who killed the boss) any name, its {s} anything at
+    all. None for a line with fewer than DEATH_WORDS words of its own: one that is only {c} would
+    take any news for the boss's death."""
+    out: list[str] = []
+    words = 0
+    for part in re.split(r"(\{[cs]\})", line):
+        if part == "{c}":
+            out.append(r"\S(?:.*?\S)?")       # a name: never empty, never only spaces
+        elif part == "{s}":
+            out.append(r".*?")
+        else:
+            for token in _TOKEN.findall(part):
+                words += token[0].isalnum() or token[0] == "_"
+                out.append("[%s]" % _QUOTES if token in _QUOTES else re.escape(token))
+    if words < DEATH_WORDS:
+        return None
+    return re.compile(r"\s*".join(out), re.I)
+
+
+def _death_table() -> tuple[dict[str, re.Pattern[str]], list[str]]:
+    """(the death lines by boss, what is wrong with the table: a line that can't be one, a boss
+    given two), read once."""
+    global _deaths
+    if _deaths is None:
+        got: dict[str, re.Pattern[str]] = {}
+        faults: list[str] = []
+        try:
+            with open(FILE, encoding="utf-8") as f:
+                table: object = json.load(f).get("deaths")
+        except (OSError, ValueError, AttributeError):
+            table = None
+        if jsonio.is_object(table):
+            for name, line in table.items():
+                key = _key(name)
+                p = death_line(line) if isinstance(line, str) else None
+                if not key or p is None:
+                    faults.append("not a death line: %s" % (name or "(no name)"))
+                elif key in got:
+                    faults.append("given twice: %s" % key)    # the first one is kept
+                else:
+                    got[key] = p
+        _deaths = (got, faults)
+    return _deaths
+
+
+def deaths() -> dict[str, re.Pattern[str]]:
+    """{boss name in lower case: its death line}: the last words the game says to the whole server
+    when the boss is killed (data/bosses.json "deaths", from the game's language files). The one who
+    speaks isn't always the boss we see (Doctor's Super Robot's is Doctor Meow Meow's), and two are
+    a story told instead (Death Worm, Barbarian Tyrant). A line that can't be one is left out."""
+    return _death_table()[0]
+
+
 def is_boss(e: dict[str, Any]) -> bool:
-    return e.get("kind") == "monster" and " ".join((e.get("name") or "").split()).lower() in names()
+    return e.get("kind") == "monster" and _key(e.get("name")) in names()
 
 
 def is_demonized_elite(e: dict[str, Any]) -> bool:
@@ -489,6 +565,15 @@ def leave_for_a_while(bot: Bot, map_id: int, boss: dict[str, Any], keep: float,
     return True
 
 
+def death_said(boss: str) -> re.Pattern[str] | None:
+    """What the news says when this boss dies: its death line (deaths); for a boss without one, its
+    name then "Damn" at the start of the line, as the first lines seen in game went. None: no name."""
+    name = _key(boss)
+    if not name:
+        return None
+    return deaths().get(name) or re.compile(r"^\s*%s\s*:\s*damn\b" % r"\s+".join(map(re.escape, name.split())), re.I)
+
+
 class _DeathNews:
     """Called during a wait away: True once the game's news has said this boss died, since the wait
     began. The chat is read every NEWS_EVERY seconds at most; an agent without the chat, or one that
@@ -496,8 +581,7 @@ class _DeathNews:
 
     def __init__(self, bot: Bot, boss: str) -> None:
         self.bot, self.heard = bot, False
-        name = boss.strip()
-        self.said = re.compile(r"^\s*%s\s*:\s*damn\b" % re.escape(name), re.I) if name else None
+        self.said = death_said(boss)
         self.mark: int | None = None
         self.looked = bot.clock.time()
         if self.said is not None:
@@ -548,6 +632,20 @@ def main():
     missing = [n for n in names() if n not in known]
     print("%d bosses, %d not found in the game's text%s" % (len(names()), len(missing),
                                                             (": " + ", ".join(missing)) if missing else ""))
+    print(death_check())
+
+
+def death_check() -> str:
+    """Which field bosses have no death line, and which death lines are for no boss: the demonized
+    ones are the Demon World's, which the game says nothing of."""
+    lines, faults = _death_table()
+    plain = [n for n in names() if not n.startswith("demonized ")]
+    silent = [n for n in plain if n not in lines]
+    strays = [n for n in lines if n not in names()]
+    out = "%d field bosses, %d without a death line%s" % (len(plain), len(silent),
+                                                          (": " + ", ".join(silent)) if silent else "")
+    out += "; death lines for no boss: " + ", ".join(strays) if strays else ""
+    return out + ("; " + "; ".join(faults) if faults else "")
 
 
 if __name__ == "__main__":

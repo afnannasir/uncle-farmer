@@ -162,8 +162,8 @@ class CarryOnMixin(FrameParts):
         if run.stop_event.is_set() or run.pid in self.killing_games:
             resume.clear(run.profile)
             return
-        if not self.s.get("restart_lost_games", True):
-            return
+        if not self.s.get("restart_lost_games", True) or getattr(run, "login_refused", 0):
+            return                # (refused: no login is to be tried, the game opened again or not)
         key = run.profile
         item: Item = (run.kind, run.title)
         if not key or item not in self.items or (run.script is None and run.resume_row is None):

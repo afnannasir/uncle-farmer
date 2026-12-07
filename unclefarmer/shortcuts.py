@@ -82,6 +82,7 @@ ACTIONS: tuple[Action, ...] = (
     Action("tools_gem", T, N_("&Gem Maker"), "Ctrl+G"),
     Action("tools_breaker", T, N_("Gem Brea&ker"), "Ctrl+Shift+B"),
     Action("tools_potions", T, N_("P&otion Maker"), "Ctrl+Shift+O"),
+    Action("tools_craftgear", T, N_("Craft e&quipment"), "Ctrl+Shift+Q"),
     Action("tools_enhance", T, N_("&Equipment Enhancer"), "Ctrl+Shift+E"),
     Action("tools_chores", T, N_("&Daily chores"), "Ctrl+Shift+D"),
     Action("tools_gather", T, N_("Gathe&ring"), "Ctrl+Shift+F"),

@@ -13,7 +13,7 @@ from typing import Any
 
 from ... import atlas
 from ...i18n import _
-from .. import beasts, combat, followopts
+from .. import beasts, combat, fieldnotes, followopts
 from ...nearby import OWNER
 from .base import (DIRECTIONS, NPC_HP, STOPPING, GameLost, NoWay, Respawned, Stopped, WrongCharacter, note_failure,
                    snap_map)
@@ -625,8 +625,15 @@ class WalkingMixin(Parts):
         self.stuck_in_a_row += 1
         # a game that ran out of memory freezes the character where it stands: that is no stuck
         self.check_game(force=True)
-        at = self.me()        # where the walk stopped, not where it began (the log misled us)
-        at = "%d,%d" % (at["x"], at["y"])
+        me = self.me()        # where the walk stopped, not where it began (the log misled us)
+        at = "%d,%d" % (me["x"], me["y"])
+        notes: fieldnotes.Struck | None = getattr(self, "struck_notes", None)
+        if notes is not None:   # with the last monster cast on us: a stun the game shows nowhere looks like this
+            read: Callable[[], object] | None = getattr(self, "attackers", None)
+            if read is not None:
+                read()          # the casts of the last seconds noted first (at most every 0.5 s)
+            notes.stuck(self.clock.time(), getattr(self, "character", None), getattr(self, "_snap_map_id", None),
+                        me, cell, self.stuck_in_a_row, bool(self.in_fight))
         if not self.in_fight:
             self.fight_back()
             if self.walk_only:

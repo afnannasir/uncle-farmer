@@ -109,6 +109,7 @@ def test_restarts_count_again_on_a_new_game_day() -> None:
     {"app_closing": True},           # Uncle Farmer is closing
     {"kind": "tool"},                # a tool is started again by hand
     {"script": None},                # it never got going
+    {"login_refused": -12},          # no login is to be tried: opening the game is no use
 ])
 def test_nothing_is_opened_again_when_the_run_was_not_lost_going(can_log_in: None, flags: dict[str, Any]) -> None:
     frame = window()

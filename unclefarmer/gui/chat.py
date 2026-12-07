@@ -19,7 +19,7 @@ import wx
 
 from .. import chat, chat_filters, nearby, settings, tones
 from ..i18n import _
-from .common import Dialog, Handler, buttons, labeled, ok_cancel, opens, page, save_file, tabs
+from .common import CONTROL_GAP, Dialog, Handler, MARGIN, buttons, labeled, ok_cancel, opens, page, save_file, tabs
 from .chat_filters import FilterManager
 
 if TYPE_CHECKING:
@@ -358,7 +358,16 @@ class ChatFrame(wx.Frame):
         f = self.feed()
         convs: list[dict[str, Any]] = f.conversations() if f else []
         have = {c["key"] for c in convs}
+        if f and f.server:
+            for c in [c for c in self.started.values() if not c["server"]]:     # begun before the server was known
+                del self.started[c["key"]]
+                c["server"] = f.server
+                c["key"] = f.key(c["id"], server=f.server)
+                self.started[c["key"]] = c
         extra = [dict(c, lines=[]) for k, c in self.started.items() if k not in have]
+        for c in extra:
+            if f:
+                c["name"], c["kept"] = f.who(c["id"], c["name"], c["server"])
         # the latest activity first: a message, or a chat just started here
         return sorted(extra + convs, key=lambda c: (-c["last"], -c.get("order", -1)))
 
@@ -366,6 +375,9 @@ class ChatFrame(wx.Frame):
         """The People list: one row per conversation, the latest first, with its new messages."""
         keep = select_key or self.peer_key()
         self.convs = self.conversations()
+        f = self.feed()
+        if keep and f and f.server and keep not in [c["key"] for c in self.convs]:
+            keep += "@" + f.server           # the same one, its server known since
         rows: list[str] = []
         for c in self.convs:
             n = self.pm_unread.get(c["key"], 0)
@@ -419,7 +431,8 @@ class ChatFrame(wx.Frame):
     def fill_names(self) -> None:
         """The New chat list: the people talked with and the players in sight (the last reading the
         window already has - no new one is asked for). What is typed in it stays."""
-        names: list[str] = [c["name"] for c in self.conversations() if not c["name"].isdigit()]
+        # not a name from an earlier session: picked here it would be looked up, and may be another's now
+        names: list[str] = [c["name"] for c in self.conversations() if not c["name"].isdigit() and not c.get("kept")]
         s = self.host.cached(self.pid, 60.0)
         if s:
             names += [n for n, _d in nearby.players(s)]
@@ -447,14 +460,19 @@ class ChatFrame(wx.Frame):
             self.host.say(_("The game hasn't shown {name} yet, so their id isn't known: type their id instead, "
                             "or wait until they are in sight or message you.", name=who))
             return
-        key = "id:%d" % pid
+        f.begin(pid, who)
+        key = f.key(pid, server=f.server)
         if key not in [c["key"] for c in self.conversations()]:
-            self.started[key] = {"key": key, "name": who, "id": pid, "last": time.time()}
+            self.started[key] = {"key": key, "name": who, "id": pid, "server": f.server, "last": time.time()}
         self.new_chat.SetValue("")
         self.refresh_people(select_key=key)
         self.pm_text.SetFocus()
 
     # ---------------------------------------------------------------- arriving
+    def names_learnt(self) -> None:
+        """The game has shown the name of someone in People: it takes the place of the number."""
+        self.refresh_people()
+
     def add(self, line: chat.Line) -> None:
         """A new line from the feed (on the window's thread)."""
         if chat_filters.matching(self.filters, line["text"]):
@@ -524,9 +542,12 @@ class ChatFrame(wx.Frame):
 
     def send_private(self, f: chat.Feed, text: str) -> str | None:
         reply = self.replies.get(True)
-        c: dict[str, Any] | None = {"name": reply["peer"], "id": reply.get("peer_id")} if reply else self.peer()
+        c: dict[str, Any] | None = {"name": reply["peer"], "id": reply.get("peer_id"),
+                                    "server": reply.get("server", "")} if reply else self.peer()
         if c is None:
             return _("Pick someone in People, or type a name or id in New chat first.")
+        if f.elsewhere(c["server"]):
+            return self.other_server(c)
         to = c.get("id") or f.id_of(c["name"])
         if not to:
             return _("The game hasn't shown {name} yet, so their id isn't known: type their id instead, "
@@ -537,6 +558,10 @@ class ChatFrame(wx.Frame):
         m.send(to, c["name"], text, first=True)    # it shows here when the game sends it (the agent sees it go)
         return None
 
+    def other_server(self, c: dict[str, Any]) -> str:
+        return _("This conversation with {name} is on server {server}, not the one this game is on now: "
+                 "the same id is another player here.", name=c["name"], server=c["server"])
+
     # ---------------------------------------------------------------- voice messages
     def voice_target(self) -> VoiceTarget:
         """Where a voice message from this tab goes: ("pm", id, name) in a private chat, ("channel",
@@ -546,6 +571,8 @@ class ChatFrame(wx.Frame):
             c = self.peer()
             if c is None:
                 return None, _("Pick someone in People, or type a name or id in New chat first."), ""
+            if f and f.elsewhere(c["server"]):
+                return None, self.other_server(c), ""
             to = c.get("id") or (f.id_of(c["name"]) if f else None)
             if not to:
                 return None, _("The game hasn't shown {name} yet, so their id isn't known: type their id instead, "
@@ -666,52 +693,53 @@ class ChatSettings(Dialog):
 
         read = wx.StaticBoxSizer(wx.VERTICAL, self, _("Reading channels out"))
         sb = read.GetStaticBox()
-        read.Add(wx.StaticText(sb, label=_("&Read new messages:")), 0, wx.LEFT | wx.TOP, 4)
+        read.Add(wx.StaticText(sb, label=_("&Read new messages:")), 0, wx.LEFT | wx.RIGHT | wx.TOP, CONTROL_GAP)
         self.read = wx.Choice(sb, choices=[_("Only while the Chat window is open"), _("Always"), _("Never")])
         self.read.SetName(_("Read new messages"))
         self.read.SetSelection(READ.index(self.s.get("chat_read", "open")) if self.s.get("chat_read") in READ else 0)
-        read.Add(self.read, 0, wx.ALL, 4)
+        read.Add(self.read, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, CONTROL_GAP)
         speak = set(self.s.get("chat_speak", chat.SPEAK_DEFAULT))
         self.checks: dict[str, wx.CheckBox] = {}
-        for k, name in channel_buffers():
-            if k == ALL:
-                continue
+        channel_keys = [item for item in channel_buffers() if item[0] != ALL]
+        for idx, (k, name) in enumerate(channel_keys):
             c = wx.CheckBox(sb, label=name)
             c.SetValue(k in speak)
-            read.Add(c, 0, wx.ALL, 4)
+            flags = wx.LEFT | wx.RIGHT | wx.TOP | (wx.BOTTOM if idx == len(channel_keys) - 1 else 0)
+            read.Add(c, 0, flags, CONTROL_GAP)
             self.checks[k] = c
-        box.Add(read, 0, wx.EXPAND | wx.ALL, 12)
+        box.Add(read, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
 
         pm = wx.StaticBoxSizer(wx.VERTICAL, self, _("Private messages to you"))
         sb = pm.GetStaticBox()
         self.tones: dict[str, wx.Choice] = {}
         for key, label, default in (("chat_tone_trusted", _("Tone from &trusted players:"), "chime"),
                                     ("chat_tone_others", _("Tone from &everyone else:"), "ding")):
-            pm.Add(wx.StaticText(sb, label=label), 0, wx.LEFT | wx.TOP, 4)
+            pm.Add(wx.StaticText(sb, label=label), 0, wx.LEFT | wx.RIGHT | wx.TOP, CONTROL_GAP)
             c = wx.Choice(sb, choices=[tones.label(t) for t in tones.ORDER])
             c.SetName(label.replace("&", "").rstrip(":"))
             have = self.s.get(key, default)
             c.SetSelection(tones.ORDER.index(have) if have in tones.ORDER else 0)
             c.Bind(wx.EVT_CHOICE, _hear(c))
-            pm.Add(c, 0, wx.ALL, 4)
+            pm.Add(c, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, CONTROL_GAP)
             self.tones[key] = c
         pm.Add(wx.StaticText(sb, label=_("Trusted players are the names and ids in Private messages (Ctrl+Shift+M), "
-                                         "where reading private messages out is set too.")), 0, wx.ALL, 4)
-        box.Add(pm, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
+                                         "where reading private messages out is set too.")),
+               0, wx.ALL, CONTROL_GAP)
+        box.Add(pm, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
 
         times = wx.StaticBoxSizer(wx.VERTICAL, self, _("Times"))
         sb = times.GetStaticBox()
         self.show_time = wx.CheckBox(sb, label=_("&Show the time after each message"))
         self.show_time.SetValue(self.s.get("chat_time", True))
-        times.Add(self.show_time, 0, wx.ALL, 4)
-        times.Add(wx.StaticText(sb, label=_("C&lock:")), 0, wx.LEFT | wx.TOP, 4)
+        times.Add(self.show_time, 0, wx.LEFT | wx.RIGHT | wx.TOP, CONTROL_GAP)
+        times.Add(wx.StaticText(sb, label=_("C&lock:")), 0, wx.LEFT | wx.RIGHT | wx.TOP, CONTROL_GAP)
         self.clock = wx.Choice(sb, choices=[_("24-hour (16:05)"), _("12-hour (4:05 PM)")])
         self.clock.SetName(_("Clock"))
         self.clock.SetSelection(1 if self.s.get("chat_clock") == "12" else 0)
-        times.Add(self.clock, 0, wx.ALL, 4)
+        times.Add(self.clock, 0, wx.EXPAND | wx.ALL, CONTROL_GAP)
         self.show_time.Bind(wx.EVT_CHECKBOX, lambda e: self.clock.Enable(self.show_time.GetValue()))
         self.clock.Enable(self.show_time.GetValue())
-        box.Add(times, 0, wx.EXPAND | wx.ALL, 12)
+        box.Add(times, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
 
         ok_cancel(self, box)
         self.SetSizerAndFit(box)

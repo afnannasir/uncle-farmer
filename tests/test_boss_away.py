@@ -308,8 +308,149 @@ def test_the_wait_patrols_round_where_it_came_in(monkeypatch: pytest.MonkeyPatch
         return (12, 12)
     b.random_cell = cell   # type: ignore[method-assign]
     b.farm_away(5121, 9.0)
-    assert seen[0] == (1041, None, {"x": 10.0, "y": 10.0}, b.AWAY_LEASH)
+    # round where we stand, within AWAY_LEASH of where we came in, cut to the map's edge
+    assert seen[0] == (1041, (1.0, 1.0, 50.0, 50.0), {"id": ME, "x": 10.0, "y": 10.0}, b.AWAY_LEASH)
     assert b.walk_calls[0] == (12, 12) and b.nears[0] is False
+
+
+# ------------------------------------------------------------------ a long wait farms further
+def test_the_wait_goes_further_the_longer_it_is() -> None:
+    b = AwayFarm()
+    assert b.away_leash(0) == b.away_leash(-5) == b.away_leash(60) == b.AWAY_LEASH
+    assert b.away_leash(300) == 120.0              # 5 minutes
+    assert b.away_leash(1200) == 480.0             # 20 minutes: most maps whole
+
+
+def test_a_long_wait_fights_far_from_where_it_came_in_and_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = away_bot(monkeypatch)
+    far = {"id": -4, "name": "Wolf", "x": 300.0, "y": 200.0, "maxhp": 900}   # 350 steps from the way in
+    b.targets_result = [far]
+    b.farm_away(5121, 600.0, done=lambda: len(b.fights) >= 1)
+    assert b.fights == []                          # 600 s: 240 steps round, not 350
+    assert b.lines[0] == "farming Map 1041 (1041) meanwhile, up to 240 steps from where we came in"
+    b = away_bot(monkeypatch)
+    b.targets_result = [far]
+    b.farm_away(5121, 1200.0, done=lambda: len(b.fights) >= 1)
+    assert b.fights and b.fights[0]["id"] == -4
+    assert b.lines[0] == "farming Map 1041 (1041) meanwhile, up to 480 steps from where we came in"
+    call = b.targets_calls[0]
+    assert call[5] == b.AWAY_LEASH                 # still what is close to us, as the farm's patrol
+
+
+def test_a_wait_just_over_the_short_one_is_still_near_where_it_came_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = away_bot(monkeypatch)
+    b.farm_away(5121, 101.0)                       # 40.4 steps: not "up to 40 steps"
+    assert b.lines[0] == "farming Map 1041 (1041) meanwhile, near where we came in"
+
+
+def test_the_wait_keeps_clear_of_the_map_s_boss_and_elite_zones(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = away_bot(monkeypatch)
+    zone_stub(monkeypatch, elite=[(5, 5, 6, 6)], boss=[(7, 7, 8, 8)])
+    b.farm_away(5121, 6.0)
+    assert b.targets_calls[0][4] == [(7, 7, 8, 8), (5, 5, 6, 6)]
+
+
+def test_a_long_wait_patrols_round_where_we_stand_within_its_reach(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = away_bot(monkeypatch)
+    b.sn = {"self": {"id": ME, "x": 200.0, "y": 380.0}, "entities": []}
+    seen: list[tuple[Any, ...]] = []
+    drawn = iter([(260, 390), (330, 390), (300, 390)])
+
+    def cell(map_id: int, area: Any, me: dict[str, Any], radius: int = 40, **kw: Any) -> tuple[int, int] | None:
+        seen.append((area, me["x"], me["y"], radius))
+        return next(drawn, None)
+
+    def walk(c: tuple[float, float], map_change: bool = False, near: Any = None) -> str:
+        b.walk_calls.append(c)
+        b.ticks.advance(5)
+        b.sn = {"self": {"id": ME, "x": float(c[0]), "y": float(c[1])}, "entities": []}
+        return "arrived"
+    b.random_cell = cell   # type: ignore[method-assign]
+    b.walk_to = walk       # type: ignore[method-assign]
+    b.farm_away(5121, 300.0, done=lambda: len(b.walk_calls) >= 2)
+    square = (80.0, 260.0, 320.0, 400.0)           # 120 steps round (200, 380), cut at the map's 400
+    assert seen == [(square, 200.0, 380.0, 40), (square, 260.0, 390.0, 40), (square, 260.0, 390.0, 40)]
+    assert b.walk_calls == [(260, 390), (300, 390)]    # (330, 390) is 130 steps from the way in: drawn again
+
+
+def away_at(leash: float) -> Any:
+    came_in = {"x": 100.0, "y": 100.0}
+    return farming._Away(dest=1041, came_in=came_in, only="", skip="", most_hp=1000.0, leash=leash,
+                         area=farming._square(1041, came_in, leash))
+
+
+def test_pulled_out_of_reach_the_patrol_goes_back_by_its_nearest_edge(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = away_bot(monkeypatch)
+    seen: list[Any] = []
+
+    def cell(map_id: int, area: Any, me: dict[str, Any], radius: int = 40, **kw: Any) -> tuple[int, int] | None:
+        seen.append(area)
+        return (100, 210)
+    b.random_cell = cell   # type: ignore[method-assign]
+    snap: dict[str, Any] = {"self": {"id": ME, "x": 100.0, "y": 300.0}, "entities": []}    # 200 steps out, chasing
+    assert b._away_cell(snap, away_at(120.0)) == (100, 210)
+    assert seen == [(60.0, 180.0, 140.0, 220.0)]   # round (100, 220), the reach's edge, within its square
+
+
+def test_a_cell_out_of_reach_is_drawn_again_then_taken_rather_than_standing(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = away_bot(monkeypatch)
+    calls: list[int] = []
+
+    def far(map_id: int, area: Any, me: dict[str, Any], radius: int = 40, **kw: Any) -> tuple[int, int] | None:
+        calls.append(1)
+        return (215, 215)
+    b.random_cell = far    # type: ignore[method-assign]
+    snap: dict[str, Any] = {"self": {"id": ME, "x": 180.0, "y": 180.0}, "entities": []}
+    assert b._away_cell(snap, away_at(120.0)) == (215, 215)
+    assert len(calls) == b.AWAY_CELL_TRIES
+    b.random_cell = lambda *a, **k: None   # type: ignore[method-assign]
+    assert b._away_cell(snap, away_at(120.0)) is None
+
+
+def test_the_real_patrol_cells_stay_on_the_map_and_within_reach(monkeypatch: pytest.MonkeyPatch) -> None:
+    import random
+    b = away_bot(monkeypatch)
+    random.seed(7)
+    got: list[tuple[int, int]] = []
+    for me in ((100.0, 100.0), (180.0, 30.0), (395.0, 395.0), (100.0, 1.0)):    # in, out, a corner, an edge
+        snap: dict[str, Any] = {"self": {"id": ME, "x": me[0], "y": me[1]}, "entities": []}
+        for leash in (40.0, 120.0, 480.0):
+            for _i in range(5):
+                c = b._away_cell(snap, away_at(leash))
+                if c is not None:
+                    got.append(c)
+                    assert 1 <= c[0] <= 400 and 1 <= c[1] <= 400          # never off the map
+                    if me == (100.0, 100.0):                              # standing where we came in
+                        assert (c[0] - 100.0) ** 2 + (c[1] - 100.0) ** 2 <= leash ** 2
+    assert len(got) > 30
+
+
+def test_the_walk_stops_when_the_wait_is_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = away_bot(monkeypatch)
+    b.random_cell = lambda *a, **k: (12, 12)   # type: ignore[method-assign]
+    b.farm_away(5121, 3.0)                     # the walk takes 5 s: past the wait's end
+    assert b.nears == [True] and len(b.walk_calls) == 1
+
+
+def test_the_wait_s_square_reads_the_map_safely(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert farming._square(1041, {"x": 10.0, "y": 10.0}, 40) == (1.0, 1.0, 50.0, 50.0)
+    assert farming._square(1041, {"x": 200.0, "y": 200.0}, 1000) == (1.0, 1.0, 400.0, 400.0)   # the whole map
+    assert farming._square(1041, {"x": 900.0, "y": 10.0}, 40) is None        # standing off the map's edge
+    assert farming._square(99999, {"x": 10.0, "y": 10.0}, 40) is None        # a map with no size: all of it
+    monkeypatch.setattr(farming.atlas, "maps", lambda: {7: {"w": "400", "h": 0}})
+    assert farming._square(7, {"x": 10.0, "y": 10.0}, 40) is None
+
+
+def test_the_doubled_waits_are_the_seconds_the_wait_farms(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The wait doubles while the boss is still there, and farm_away is given it whole: how far it
+    goes grows with it (the log lines above)."""
+    snap = worm_snap()
+    w = FarmWalker(snap)
+    w.p.update(boss_away_first=300, boss_away_most=1200)
+    w.random_cell = lambda *a, **k: None        # type: ignore[method-assign]
+    for _i in range(3):
+        assert bosses.keep_away(as_bot(w), snap, 5121, None)
+    assert [s for _h, s in w.farmed] == [300.0, 600.0, 1200.0]
 
 
 def test_the_wait_ends_on_another_map_or_after_a_trip_to_town(monkeypatch: pytest.MonkeyPatch) -> None:

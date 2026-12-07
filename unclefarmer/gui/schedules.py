@@ -14,7 +14,7 @@ import wx
 
 from .. import schedule, settings
 from ..i18n import _
-from .common import (ContextAction, Dialog, Form, ask, buttons, error, first_selected, labeled, ok_cancel,
+from .common import (ContextAction, Dialog, Form, MARGIN, ask, buttons, error, first_selected, labeled, ok_cancel,
                      opens, page, pick, popup_actions, select_row, show_text, tabs)
 
 Item = tuple[str, str]          # ("plan" | "script", name), as the Plans tab lists them
@@ -150,12 +150,12 @@ class SchedulesDialog(Dialog):
             "waits up to 15 minutes."))
         note.Wrap(560)
         box.Add(note, 0, wx.TOP, 10)
-        root.Add(box, 1, wx.EXPAND | wx.ALL, 12)
+        root.Add(box, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
         row = wx.BoxSizer(wx.HORIZONTAL)
         row.AddStretchSpacer()
         close = wx.Button(self, wx.ID_CANCEL, _("&Close"))
         row.Add(close)
-        root.Add(row, 0, wx.EXPAND | wx.ALL, 12)
+        root.Add(row, 0, wx.EXPAND | wx.ALL, MARGIN)
         self.SetSizerAndFit(root)
         self.SetMinSize(wx.Size(640, 400))
         self.Bind(wx.EVT_CHAR_HOOK, self.on_key)

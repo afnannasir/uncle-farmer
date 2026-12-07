@@ -62,13 +62,9 @@ def names_text(values: object) -> str:
 
 
 def names_list(text: str) -> list[str | int]:
-    """The text box's names and ids (commas or semicolons between them); a number is an id."""
-    out: list[str | int] = []
-    for part in text.replace(";", ",").split(","):
-        part = part.strip()
-        if part:
-            out.append(int(part) if part.isdigit() else part)
-    return out
+    """The text box's names and ids (spaces, commas or semicolons between them: a player's name has no
+    space); a number is an id."""
+    return [int(part) if part.isdigit() else part for part in re.split(r"[\s,;]+", text) if part]
 
 
 def _below(v: object, default: int) -> int:
@@ -81,7 +77,8 @@ def team_page(panel: wx.Window, box: wx.Sizer, p: dict[str, Any]) -> TeamUI:
     who = f.choice(_("&Who may join:"), [_("Trusted players (Private messages)"), _("My friends in the game"),
                                         _("The names or ids below")],
                    WHO.index(p.get("team_accept_who")) if p.get("team_accept_who") in WHO else 0)
-    accept_list = f.text(_("Names or &ids who may join (separated by commas):"), names_text(p.get("team_accept_list")))
+    accept_list = f.text(_("Names or &ids who may join (separated by spaces or commas):"),
+                         names_text(p.get("team_accept_list")))
     remove_offline = f.check(_("Remove members who go &offline"), p.get("team_remove_offline", False))
     offline_every = f.number(_("Check for offline members every (minutes):"), p.get("team_offline_every", 10), 1, 120)
     town_only = f.check(_("Check for offline members only when the run &passes through a town"),

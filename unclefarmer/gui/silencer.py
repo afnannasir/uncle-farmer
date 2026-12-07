@@ -10,7 +10,7 @@ import wx
 from .. import silencer
 from ..i18n import _
 from ..link import AgentLink
-from .common import Dialog, labeled, modal
+from .common import CONTROL_GAP, Dialog, MARGIN, SECTION_GAP, labeled, modal
 
 
 class SilencerDialog(Dialog):
@@ -45,11 +45,11 @@ class SilencerDialog(Dialog):
         row = wx.BoxSizer(wx.HORIZONTAL)
         self.save_button = wx.Button(panel, label=_("&Save"))
         self.close_button = wx.Button(panel, wx.ID_CLOSE, _("Close without saving"))
-        row.Add(self.save_button, 0, wx.RIGHT, 8)
+        row.Add(self.save_button, 0, wx.RIGHT, CONTROL_GAP)
         row.Add(self.close_button)
-        box.Add(row, 0, wx.TOP, 8)
+        box.Add(row, 0, wx.TOP, SECTION_GAP)
         outer = wx.BoxSizer(wx.VERTICAL)
-        outer.Add(box, 1, wx.EXPAND | wx.ALL, 12)
+        outer.Add(box, 1, wx.EXPAND | wx.ALL, MARGIN)
         panel.SetSizer(outer)
         layout = wx.BoxSizer(wx.VERTICAL)
         layout.Add(panel, 1, wx.EXPAND)

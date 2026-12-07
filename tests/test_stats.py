@@ -242,7 +242,7 @@ def test_report_lists_what_matters() -> None:
          "items": {"Bread": 4, "Elixir": -2}}
     text = stats.report(r, "Wolves")
     assert text.startswith("Wolves")
-    assert "Time used: 01:05, 10 kills, 1 deaths" in text
+    assert "Farming time: 01:05, 10 kills, 1 deaths" in text
     assert "Time remaining" not in text                       # a period's total has none
     assert "Runs: 3" in text
     assert "Arnebia: +2,500" in text and "an hour" in text

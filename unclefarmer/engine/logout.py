@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import gamekeys, settings
 from ..i18n import _
+from . import restarts
 from .botparts.base import Stopped
 
 if TYPE_CHECKING:
@@ -75,7 +76,8 @@ def log_out(bot: Bot) -> str | None:
     while bot.clock.time() < end:
         if gone(bot.a.json("mem state")):
             return None
-        bot.clock.wait(bot.stop_event, 0.25)
+        if bot.clock.wait(bot.stop_event, 0.25):
+            raise Stopped(_("stopped by you"), final=True)
     return _("the character didn't leave the game")
 
 
@@ -151,6 +153,34 @@ def _hold(bot: Bot, end: float, cut: threading.Event, minutes: int, tell: Tell, 
     return True
 
 
+def _back_in(bot: Bot, who: tuple[str, int, str]) -> None:
+    """The login after the wait, tried until it works. Stopped when it doesn't, or Stop is pressed."""
+    attempt = 0
+    away: restarts.Outage | None = None
+    back_at = bot.clock.time()
+    while True:
+        why = log_in(bot, who)
+        if why is None:
+            return
+        now = bot.clock.time()
+        if restarts.undecided(why) and now - back_at < restarts.UNDER_WAY_MOST:
+            if restarts.sit(10.0, lambda s: bot.clock.wait(bot.stop_event, s), bot.a):
+                raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
+            continue                      # the player is logging in by hand: no try of ours
+        if restarts.no_server(why):       # a server away meanwhile is waited for, as in a run
+            if away is None:
+                away = restarts.Outage(now)
+                bot.log(_("the server doesn't answer: waiting for it to come back"), speak=True)
+            if not away.over(now):
+                if restarts.sit(away.gap(now), lambda s: bot.clock.wait(bot.stop_event, s), bot.a):
+                    raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
+                continue
+        attempt += 1
+        bot.log(_("logging back in didn't work ({n} of {most}): {why}", n=attempt, most=TRIES, why=restarts.in_words(why)))
+        if attempt >= TRIES or bot.clock.wait(bot.stop_event, TRY_GAP):
+            raise Stopped(_("Could not log back in after the wait, so the run is stopping."), final=True)
+
+
 def wait_out(bot: Bot, minutes: int, asked_by: str, tell: Tell) -> None:
     """Log out, wait minutes, log back in. tell: a line for the log (and the one who asked, before
     the logout and after the login). Raises Stopped when the character can't come back."""
@@ -174,13 +204,7 @@ def wait_out(bot: Bot, minutes: int, asked_by: str, tell: Tell) -> None:
     if not hold(bot, minutes, bot.log):
         raise Stopped(_("stopped by you during the wait: the character stays logged out"), final=True)
     bot.log(_("the wait is over: logging back in"), speak=True)
-    for attempt in range(1, TRIES + 1):
-        why = log_in(bot, who)
-        if why is None:
-            break
-        bot.log(_("logging back in didn't work ({n} of {most}): {why}", n=attempt, most=TRIES, why=why))
-        if attempt == TRIES or bot.clock.wait(bot.stop_event, TRY_GAP):
-            raise Stopped(_("Could not log back in after the wait, so the run is stopping."), final=True)
+    _back_in(bot, who)
     after: Callable[[], None] | None = getattr(bot, "after_login", None)
     if after is not None:
         after()                     # the run's keys, guards and muted speech, as after a reconnect

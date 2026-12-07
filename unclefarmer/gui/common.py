@@ -34,6 +34,10 @@ Reader = Callable[[], "dict[str, Any] | None"]     # reads the game now (the mai
 
 
 SCREEN_MARGIN = 24          # pixels a dialog keeps clear of the screen's edges (and the taskbar)
+MARGIN = 12                 # outer margin of dialogs, frames and notebook pages
+SECTION_GAP = 10            # gap above groups and inline button rows
+CONTROL_GAP = 8             # gap between sibling controls/buttons and inside group boxes
+LABEL_GAP = 4               # gap between a label and the control below it
 
 
 def screen_area(window: wx.Window) -> wx.Rect:
@@ -152,7 +156,7 @@ class Form:
 
     def __init__(self, parent: wx.Window) -> None:
         self.parent = parent
-        self.grid = wx.GridBagSizer(8, 12)
+        self.grid = wx.GridBagSizer(CONTROL_GAP, MARGIN)
         self.row = 0
 
     def add(self, label: str, make: Callable[[wx.Window], W]) -> W:
@@ -261,8 +265,8 @@ def group(parent: wx.Window, sizer: wx.Sizer, title: str, proportion: int = 0) -
     """A labelled group of fields: returns a Form whose controls live in the group's box."""
     box = wx.StaticBoxSizer(wx.VERTICAL, parent, title)
     form = Form(box.GetStaticBox())
-    box.Add(form.grid, 0, wx.EXPAND | wx.ALL, 8)
-    sizer.Add(box, proportion, wx.EXPAND | wx.TOP, 10)
+    box.Add(form.grid, 0, wx.EXPAND | wx.ALL, CONTROL_GAP)
+    sizer.Add(box, proportion, wx.EXPAND | wx.TOP, SECTION_GAP)
     form.box = box
     return form
 
@@ -305,7 +309,7 @@ def page(notebook: wx.Notebook, title: str) -> tuple[wx.Panel, wx.BoxSizer]:
     panel = Page(notebook)
     outer = wx.BoxSizer(wx.VERTICAL)
     inner = wx.BoxSizer(wx.VERTICAL)
-    outer.Add(inner, 1, wx.EXPAND | wx.ALL, 12)
+    outer.Add(inner, 1, wx.EXPAND | wx.ALL, MARGIN)
     panel.SetSizer(outer)
     panel.SetupScrolling(scroll_x=True, scroll_y=True, rate_x=20, rate_y=20, scrollToTop=False)
     notebook.AddPage(panel, title)
@@ -351,10 +355,10 @@ def save_file(parent: wx.Window | None, writer: Callable[..., object], *args: An
 
 def labeled(parent: wx.Window, sizer: wx.Sizer, label: str, make: Callable[[wx.Window], W], proportion: int = 0) -> W:
     """A label above a control (for lists and big text boxes); make(parent) builds the control."""
-    sizer.Add(wx.StaticText(parent, label=label), 0, wx.TOP, 8)
+    sizer.Add(wx.StaticText(parent, label=label), 0, wx.TOP, CONTROL_GAP)
     ctrl = make(parent)
     ctrl.SetName(_name(label))
-    sizer.Add(ctrl, proportion, wx.EXPAND | wx.TOP, 4)
+    sizer.Add(ctrl, proportion, wx.EXPAND | wx.TOP, LABEL_GAP)
     return ctrl
 
 
@@ -365,9 +369,9 @@ def buttons(parent: wx.Window, sizer: wx.Sizer, *specs: tuple[str, Handler]) -> 
     for label, handler in specs:
         b = wx.Button(parent, label=label)
         b.Bind(wx.EVT_BUTTON, handler)
-        row.Add(b, 0, wx.RIGHT, 8)
+        row.Add(b, 0, wx.RIGHT, CONTROL_GAP)
         out.append(b)
-    sizer.Add(row, 0, wx.TOP, 10)
+    sizer.Add(row, 0, wx.TOP, SECTION_GAP)
     return out
 
 
@@ -378,13 +382,13 @@ def ok_cancel(dialog: wx.Dialog, sizer: wx.Sizer, ok_label: str | None = None,
     for label, handler in extra:
         b = wx.Button(dialog, label=label)
         b.Bind(wx.EVT_BUTTON, handler)
-        row.Add(b, 0, wx.RIGHT, 8)
+        row.Add(b, 0, wx.RIGHT, CONTROL_GAP)
     row.AddStretchSpacer()
     std = dialog.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
     if ok_label:
         std.GetAffirmativeButton().SetLabel(ok_label)
     row.Add(std, 0)
-    sizer.Add(row, 0, wx.EXPAND | wx.ALL, 12)
+    sizer.Add(row, 0, wx.EXPAND | wx.ALL, MARGIN)
 
 
 def copy_text(text: str) -> bool:
@@ -445,19 +449,19 @@ def markdown_text(md: str) -> str:
 
 def show_text(parent: wx.Window, title: str, text: str) -> None:
     """A read-only text window: help, script previews. Escape closes it."""
-    dlg = wx.Dialog(parent, title=title, size=wx.Size(720, 560), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
-    s = wx.BoxSizer(wx.VERTICAL)
-    box = wx.TextCtrl(dlg, value=text, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_DONTWRAP)
-    box.SetName(title)
-    s.Add(box, 1, wx.EXPAND | wx.ALL, 8)
-    row = dlg.CreateStdDialogButtonSizer(wx.CLOSE)
-    dlg.FindWindow(wx.ID_CLOSE).Bind(wx.EVT_BUTTON, lambda e: dlg.EndModal(wx.ID_CLOSE))
-    dlg.SetEscapeId(wx.ID_CLOSE)
-    s.Add(row, 0, wx.EXPAND | wx.ALL, 8)
-    dlg.SetSizer(s)
-    box.SetFocus()
-    dlg.ShowModal()
-    dlg.Destroy()
+    with Dialog(parent, title=title, size=wx.Size(720, 560), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER) as dlg:
+        s = wx.BoxSizer(wx.VERTICAL)
+        box = wx.TextCtrl(dlg, value=text, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_DONTWRAP)
+        box.SetName(title)
+        s.Add(box, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
+        row = dlg.CreateStdDialogButtonSizer(wx.CLOSE)
+        dlg.FindWindow(wx.ID_CLOSE).Bind(wx.EVT_BUTTON, lambda e: dlg.EndModal(wx.ID_CLOSE))
+        dlg.SetEscapeId(wx.ID_CLOSE)
+        s.Add(row, 0, wx.EXPAND | wx.ALL, MARGIN)
+        dlg.SetSizer(s)
+        fit_on_screen(dlg)
+        box.SetFocus()
+        dlg.ShowModal()
 
 
 # ---------------------------------------------------------------- keys
@@ -530,7 +534,7 @@ class KeyDialog(Dialog):
         self.capture = f.add(_("Press the new key for {action}:", action=action),
                              lambda p: wx.TextCtrl(p, value=current, style=wx.TE_READONLY, size=wx.Size(220, -1)))
         self.typed = f.text(_("Or type its &name:"), current)
-        root.Add(f.grid, 0, wx.EXPAND | wx.ALL, 12)
+        root.Add(f.grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
         ok_cancel(self, root)
         self.SetSizerAndFit(root)
         self.capture.Bind(wx.EVT_KEY_DOWN, self.on_key)

@@ -67,12 +67,20 @@ final class GameChat {
         String name = parts[0] == null ? "" : parts[0];
         String text = parts[1].replace("\r", "").replace("\n", " ").trim();
         TeamHandoff.chat(channel, name, text);
+        learn(m, channel, name);
         int in = channel == INTERNATIONAL_IN || channel == PRIVATE_CHANNEL_IN ? roomOf(m) : 0;
         synchronized (LINES) {
             LINES.add(new Object[] {++seq, System.currentTimeMillis(), channel, name, text, null, in});
             while (LINES.size() > KEEP) LINES.remove(0);
             LINES.notifyAll();
         }
+    }
+
+    /** Whose name it is: a player's line carries their id right before it. Only the channels players
+     *  talk in - on the others the id is whatever the broadcast is about. */
+    private static void learn(byte[] m, int channel, String name) {
+        if (channel % 3 != 0 || channel > PRIVATE_CHANNEL_IN || name.isEmpty()) return;
+        PrivateChat.learn(Protocol.readInt(m, nameStart(m) - 4), name);
     }
 
     /**
@@ -87,6 +95,7 @@ final class GameChat {
             String id = Voice.nameAfter(m, i);
             if (id == null) continue;
             String name = new String(m, start, i - start, UTF8);
+            learn(m, channel, plausibleName(name) ? name : "");
             synchronized (LINES) {
                 LINES.add(new Object[] {++seq, System.currentTimeMillis(), channel, plausibleName(name) ? name : "", "", id, 0});
                 while (LINES.size() > KEEP) LINES.remove(0);

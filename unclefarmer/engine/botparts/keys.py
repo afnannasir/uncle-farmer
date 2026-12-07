@@ -21,8 +21,10 @@ SLOT_MODS = {"": "", "alt": " sustain", "lctrl": " lock"}
 # 10 more) of a press on a DIFFERENT attack key, sending only its fast-switch report (OUT op=17),
 # and the dropped press becomes the one the next is measured from. Keys switched faster than that
 # cast nothing at all: live in a dungeon, 65 presses in 4.7 s and not one cast. Pressing the same
-# key again is never dropped, so only a switch waits.
-SWITCH_GAP = 0.12
+# key again is never dropped, so only a switch waits. Under 120 ms the press counts, but the game
+# still reports it to the server: the wait is longer than that by what the way to the game and its
+# own timer may take off it.
+SWITCH_GAP = 0.15
 PAGE_TURN = "page"     # last_attack after Caps Lock: every key is on another slot now
 
 
@@ -80,8 +82,8 @@ class KeysMixin(Parts):
     def slot_command(self, k: str) -> str | None:
         """Agent 45's `slot` line for attack key k ("j", "alt+j", "lctrl+j"), or None when k is
         no attack key: what the game's attack key would do, on the page that is up, done through
-        the game's own key method - no keyboard, so nothing the player holds can change it, and
-        the client's own fast-switch report (OUT op=17) never fires."""
+        the game's own key method - no keyboard, so nothing the player holds can change it.
+        The client times it as it does a key: switch_wait comes first."""
         if not self.agent_slots:
             return None
         mods, _plus, base = k.lower().rpartition("+")

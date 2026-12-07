@@ -14,6 +14,179 @@
   629 characters went out in full. With the box ticked, the app published a real 182-character
   announcement in full, one line per place. Before, its last place would have been left out.
 
+**The bot learns more from the game, and asks the server nothing for it**
+
+- A piece of equipment lying on the ground in sight no longer makes the bot's whole reading of the
+  game fail.
+- Trips take your character's level into account from the start: the level was never read there, so a
+  ride above it was planned, tried and only then left out. The bot says which ride it leaves out.
+- A monster whose death the game tells by its short message counts as a kill too, and a death told
+  twice counts once.
+- Two different skills are pressed at least 0.15 s apart (0.12 s before, the game's own limit: one
+  pressed a touch early was reported to the server as too fast).
+- With the game in another language, what the game says to you is read as the server sent it.
+- For what comes next, the agent also gives: the name the server sent for a being when the language
+  pack shows another, players' class, team and name colour, what lies on the ground, how fast the game
+  would walk you, which NPC and service a menu belongs to, and the menus the game drops without a word.
+- The first login of a game is joined at once: the agent could miss the first second or two of it.
+- The voice sockets the game leaves open at each login are closed, as was meant: they were never
+  found, and stayed with their threads until the game closed.
+- Scripts: `survey` goes from each NPC to the nearest one left instead of by name, four to five times
+  less walking in a city, presses no entry that holds or explores something, and with `brief` after it
+  opens only each NPC's first menu.
+- Needs the new agent: let Uncle Farmer reinstall it and restart the game.
+
+**On the way to finding NPCs in any language**
+
+- Each time the bot talks to an NPC, it notes whether it would have found the same one without its
+  name: by its place, and by the number of the service its menu belongs to. Nothing changes in what it
+  does, no key is pressed for it and nothing is asked of the server. The counts stay on your PC
+  (profiles\_learned_npc_checks.json: NPCs, places and numbers, no player, no character).
+
+**Private chats: names instead of numbers**
+
+- A conversation you began showed the other player's id when the game hadn't shown them yet. Everyone
+  who says something in a channel is known by name now, your friends too once you have opened the
+  game's friends list (offline ones as well), the name you typed to begin stays, and a number
+  turns into the name as soon as the game shows it.
+- Names are kept from one session to the next, on your PC only (profiles\_player_names.json: ids, names
+  and servers, never a message, never in a report). A kept name is only shown: it never decides who a
+  message goes to or who is trusted.
+- Another server's players are no longer taken for this one's after a switch in the same game.
+
+**Results: only what was bought is an expense**
+
+- Every potion drunk was an expense at the shop's price, though most are made, given, won in events or
+  exchanged for gang points: net earnings came out too low. Total expenses is now what the bot bought
+  at the shops during the run, with the supplies the run bought by itself before or after farming.
+- Items used up and items taken out of the storehouse are listed without a price, in farming and in the
+  other jobs.
+- Earlier results are shown the same way.
+
+**Results: the farming time, the drop time used, and runs that never farmed**
+
+- Farming time is the time on the maps farmed: the trips (to the farm, to town and back, the way back
+  after a death) and the waits are no longer in it, and the gains "an hour" are worked out from it.
+  A run that fights with no farm of its own (following a player) counts its whole time. The next line
+  says the run's time apart from its jobs and pauses, and how much of it went to trips and waits.
+- "Drop time used" says how much of the day's drop time (the game gives 7 hours a day) the run used,
+  from what the character sheet says. Over a day or a week, runs from before this version don't say
+  it, and the line says how many.
+- Time remaining stops at the drop time too: it counted down to the daily stop only, nearly a whole day
+  away when a run began, though the run ends when the drop time does.
+- A run that never farmed (no kill, no time on a farmed map: a survey of the NPCs, a script that only
+  walks and talks, a plan stopped on its way) is no longer farming: it is shown with the other jobs,
+  under its name, and its time no longer swells a day's farming. Runs already saved are sorted the
+  same way.
+- A run read for minutes while it was paused and resumed could count its map's time several times
+  over (a run of 8 minutes once said 4 hours on its map). Fixed, and runs already saved are brought
+  back to their own time.
+- The XP loser is a job of its own with its name (it said "lose_xp"), and says how many deaths it took
+  and how much experience it took away. A farming run says the experience its deaths cost.
+- The Show list says what "other jobs" holds: Gem Maker, selling, restocking, chores, runs that never
+  farmed.
+
+**Team tab: names and ids separated by spaces too**
+
+- "Who may join" and "Hand it to" take names and ids separated by spaces as well as by commas or
+  semicolons: "2001 3005" was read as one name, and nobody was let in.
+
+**French: what was still in English**
+
+- The standard buttons (Cancel, Yes, No, Close...) are in French in the Windows version too: the
+  first try didn't take, the catalog was written in a way only the source copy could read. In
+  Spanish, Portuguese and Turkish too.
+- Turret firing, stocking shards, team monster hunting and the rest added since: every string is
+  translated again.
+
+**Server restarts: known in advance, and waited out**
+
+- The bot reads the server's announcements (the notices menu) when a new one comes, between fights,
+  and says when the server restarts: once when it knows, then 30 and 5 minutes before. It farms until
+  the restart, but starts no experience card and goes into no experience dungeon in the last 30
+  minutes: the restart wipes a card's bonus and would end the day's only visit.
+- When the server goes away - an announced restart, a crash, or your own internet - it is waited for
+  in the same game: every 10 seconds for five minutes, every minute up to half an hour, then every
+  five, until the farming day ends, for six hours at most. Then the run goes on where it was, and the
+  time away isn't counted in its results. A run gave up after some ten minutes before.
+- A game opened again for a lost run waits for the server the same way, instead of using up the day's
+  three openings in a few minutes. A game the server calls too old is opened again, to update itself.
+- Before each try the bot sees whether anything answers at the server's address: the game leaves
+  dozens of sockets behind for every connection it can't make. A login that got nothing from the
+  server, or stands in its queue, no longer passes for the character being back.
+- A server that died with the connection still open is recognised too: the world stays on the screen
+  and nothing in it works. When it answers no request for a minute and a half (three and a half in a
+  dungeon), the bot uses the setting menu's Switch account, as you would, and waits for the server. A
+  farm went on for half an hour before, then stopped. While you log in by hand, the bot starts no
+  login of its own.
+- An announcement the bot doesn't understand is read out for you, and changes nothing.
+- What the game itself says in the chat about the server goes to the log, and a farm without kills
+  says when the server has gone silent.
+- Needs the new agent: let Uncle Farmer reinstall it and restart the game.
+
+**A character logged in from somewhere else is taken back**
+
+- When someone logs in to the account of a character that is farming, the game puts ours out. The bot
+  now says so and takes the character back at once, inside the same game, and the run goes on. If it
+  is taken again and again (three times in a row without staying ten minutes), it tries every five
+  minutes instead. A paused or stopped run
+  leaves the character to whoever has it, and one played in another game on this PC is never fought over.
+- Logging back in after a lost connection never chose the character when the server showed the
+  account's characters: it waited 30 seconds, failed, and the game was closed and opened again. It
+  chooses it now, and no longer takes the world left on the screen for the character being back.
+- When the server won't let the account in (banned, the game too old, the PC's clock wrong...), the
+  run ends with the reason, and the game isn't opened again for nothing.
+- Waiting for a lost game is never silent: the log has a line each minute, and why each try failed.
+- Pausing a run whose connection was gone opened one pause inside another, hundreds of times over, and
+  went on with as many lines at Resume.
+- Needs the new agent: let Uncle Farmer reinstall it and restart the game.
+
+**Bosses: back as soon as any field boss dies, and a long wait farms the whole map**
+
+- A wait away from a boss ended early only for the six bosses whose last words start with "Damn".
+  The bot now knows the death line of each of the 22 field bosses, from the game's own texts - even
+  where someone else speaks it (Doctor Meow Meow for Doctor's Super Robot, Blood Lord Dracula, Fallen
+  Pinocchio) or the game tells it as a story (Death Worm, Barbarian Tyrant) - and goes back to the
+  farm as soon as the news says the boss it left is dead. `python -m unclefarmer.engine.bosses` says
+  which bosses have no death line.
+- With "Fight on the way out and farm the map waited on", the wait farmed only 40 steps round where
+  it came in. It now goes further the longer the wait: 0.4 steps for each second (120 steps for 5
+  minutes, 480 for 20, most maps whole), so the walk back stays short next to the wait (two to
+  three minutes from the far end of a 20-minute wait). A short wait stays near the door as before;
+  the stronger monsters are still left alone, and the map's elite zones are now kept clear of too.
+
+**Tools, Craft equipment** (Ctrl+Shift+Q)
+
+- Crafts a list of equipment pieces, top to bottom, at your gang's Equipment Maker (another gang's
+  by its name, or the nearest city's blacksmith; gangs are always cheaper): the level, the class,
+  the piece, the quality of the recipe and how many (0: as many as there are materials for). The
+  menus are walked by their commands, not their words; each fee is read before anything is spent,
+  and arnebia below your reserve is never touched.
+- Missing materials come out of the town storehouse and from the market (cheapest first, a most
+  price for each material and a gold limit for the run), a bagful at a time; when the list is done,
+  what came into the bag and wasn't used goes back into the storehouse (when it supplied them).
+- Each new piece is judged on its own: the grades you tick are thrown away, a piece with a bonus is
+  kept (and one whose bonus the game didn't tell), the pieces kept can go into the storehouse; a
+  line can end when a grade you hunt for comes (a normal recipe makes any grade, crude to
+  legendary), and the run can stop at a bonus if you want. Pieces you had before are never touched.
+- The recipes come with the bot (read in the game for levels 30 to 60 and some classes above, the
+  rest from a player's notes, found at the artisan by their materials and remembered). Check only
+  reads the fees and spends nothing. Script command: `craft_equipment [check]`.
+
+**Field log: the monster skills that strike us, and every stuck walk**
+
+- The field log (`logs\field-<day>.jsonl`, in Help, Prepare a report) has a line for every monster
+  skill that struck the character or its pet (kind "struck": the monster, its skill, how far it
+  stood, the hit results and damage), written once even though the bot reads the last few seconds
+  again and again.
+- And one for every stuck walk (kind "stuck": where, toward which cell, how many in a row, in a
+  fight or not), with the last monster skill that landed on the character and how many seconds
+  before. Some monsters hold a character still for about 3 s and the game shows it nowhere (no
+  debuff on the R key, no text for the skill): Pester (ghosts, dark souls, Undead, Wraiths), Scare
+  (Jack-O'-Lantern), Sigh of Death (Necro). Spells still go; only walking stops, and the bot counts
+  it as stuck and steps aside at random. A player's log can now show it. Nothing changes in how
+  the bot fights or walks.
+
 **Corpse harvesting: every fresh corpse in sight, not only our kills**
 
 - Character settings, Fighting, Corpses has a new box, "Harvest every fresh corpse in sight, not

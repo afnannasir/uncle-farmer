@@ -47,7 +47,7 @@ class PlaceBot:
         return self.map
 
     def me(self) -> dict[str, Any]:
-        return {"x": self.at[0], "y": self.at[1], "level": 69}
+        return {"x": self.at[0], "y": self.at[1], "sheet": {"level": 69, "age": 5}}
 
     def bag_rows(self) -> list[dict[str, Any]]:
         return self.bag

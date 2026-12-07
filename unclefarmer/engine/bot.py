@@ -18,7 +18,7 @@ from typing import Any
 from .. import trust
 from ..clock import CLOCK, Clock, StopFlag
 from ..link import GameLink
-from . import chests, repair
+from . import chests, fieldnotes, repair
 from .kills import KillTracker
 from .botparts.base import (CONFIRM, DIRECTIONS, NPC_HP, Respawned, Stopped, potion_kind, skill_things,
                             snap_map)
@@ -109,6 +109,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.trusted = trust.Trusted()    # names or ids whose team invites are accepted
         self.gear = repair.Gear()         # wear warnings and repairs
         self.chests = chests.Chests()     # the chests opened, and those left alone a while
+        self.struck_notes = fieldnotes.Struck()   # monster casts on us and stuck walks, to the field log
         self.resting = False              # standing still to get HP back: a heal skill tops up to rest_until
         self.start_place = None           # (map, x, y) where the run started
         self.start_name = None            # the name the game gives that map
@@ -120,6 +121,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.end_place = ("start",)       # where any end of the run goes: script end_at / the plan
         self.walk_left = None             # steps still to walk on this map, on a trip (None: not known)
         self.walk_target = None           # (map, cell) of the walk under way, for walk_left
+        self.player_here = False          # this run is the walking assistant's: the player is at the keyboard
         self.walk_only = False            # the walking assistant (go): Swift beast all the way, no fights
         # Travel and supplies: what a trip and a restock know, created here in one place (master plan,
         # Phase 5). Readers that still pass getattr a default must pass these same values
@@ -131,6 +133,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.warned_poison = False        # said once that crossing it needs the talent
         self.ways_out = {}                # {map we couldn't plan out of: (where its way out led, cell)}
         self.rides_too_high = {}          # {transport id: the level it needs}: left out of plans this run
+        self.told_too_high = set[Any]()   # the rides above our level said so far this run
         self.restocking = False           # a restock trip is under way
         self.restock_looked = 0.0         # when the restock rules were last looked at while farming
         self.restock_town = None          # the one town (map) a restock trip does its errands in

@@ -60,7 +60,7 @@ from .. import atlas, dungeons, jsonio, knowledge
 from ..clock import clock_for
 from ..link import AgentError
 from ..i18n import N_, _
-from . import beasts, chores, combat, keyslots, pets, town, xpcard
+from . import beasts, chores, combat, keyslots, pets, restarts, town, xpcard
 from .bot import Bot, Stopped
 from .botparts.base import potion_kind
 
@@ -520,7 +520,7 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False, cave: str | None 
     if level and level < CAVES[cave]["level"]:
         b.log(_("{cave} needs level {n}", cave=_(cave), n=CAVES[cave]["level"]), speak=True)
         return []
-    if too_close_to_level(b, cave):
+    if too_close_to_level(b, cave) or (not check_only and before_restart(b, cave)):
         return []
     was = getattr(b, "pets_for_run", None)
     try:
@@ -531,6 +531,17 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False, cave: str | None 
         return [visit(b, cfg, cave)]
     finally:
         b.pets_for_run = was            # the rest of the run goes by Character, Settings again
+
+
+def before_restart(b: Bot, cave: str) -> bool:
+    """A cave isn't gone into shortly before the server restarts: the visit, the day's only one, would
+    end with it. True (and said) when it stays out."""
+    restarts.look(b)
+    at = restarts.soon(b)
+    if at is None:
+        return False
+    b.log(_("the server restarts at {time} - not going into {cave} now", time=restarts.hour(at), cave=_(cave)), speak=True)
+    return True
 
 
 def too_close_to_level(b: Bot, cave: str) -> bool:

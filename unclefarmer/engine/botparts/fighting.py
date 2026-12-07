@@ -13,7 +13,7 @@ from typing import Any
 from ... import applog, atlas, jsonio
 from ...settings import TARGET_MODES
 from ...i18n import N_, _
-from .. import assassin, beasts, bosses, combat, followopts, pets, picking, refusals, teamheal
+from .. import assassin, beasts, bosses, combat, fieldnotes, followopts, pets, picking, refusals, teamheal
 from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, Respawned, Stopped, agent_strike, note_failure,
                    skill_things, snap_map)
 from ...link import GameLink
@@ -494,6 +494,9 @@ class FightingMixin(Parts):
         sb = self.skillbook
         if sb is not None:
             sb.forget_the_map()
+        notes: fieldnotes.Struck | None = getattr(self, "struck_notes", None)
+        if notes is not None:
+            notes.forget()
 
     def watch_hp(self, snap: dict[str, Any]) -> None:
         """Note every monster's HP with the time, for dying_in()."""
@@ -573,6 +576,10 @@ class FightingMixin(Parts):
         casts: list[dict[str, Any]] = data.get("casts", [])
         me: dict[str, Any] = getattr(self, "_snap_self", None) or getattr(self, "last_me", None) or {}
         own = self.kill_tracker.own
+        notes: fieldnotes.Struck | None = getattr(self, "struck_notes", None)
+        if notes is not None:
+            notes.note(casts, me, own, getattr(self, "_snap_seen", None), getattr(self, "character", None),
+                       getattr(self, "_snap_map_id", None))
         striking = [c for c in casts if c["caster"] < 0 and self.at_us(c, me.get("id"), own)]
         self._attackers = {int(c["caster"]) for c in striking}
         self._pet_attackers = {int(c["caster"]) for c in casts

@@ -21,6 +21,7 @@ OLD = {"run_toggle": "Pause", "run_speak_front": "Shift+Pause", "run_start": "F5
        "tools_enhance": "Ctrl+Shift+E", "tools_chores": "Ctrl+Shift+D", "tools_gather": "Ctrl+Shift+F",
        "tools_dungeon": "Ctrl+Shift+G", "tools_xploss": "Ctrl+Shift+X", "tools_market": "Ctrl+Shift+K",
        "tools_buycoll": "Ctrl+Shift+L", "tools_transfer": "Ctrl+Shift+T",   # Arnebia transfer, added 2026-11-28
+       "tools_craftgear": "Ctrl+Shift+Q",                                    # Craft equipment, added 2026-12-01
        "character_settings": "Ctrl+P", "character_bag": "Ctrl+B",
        "messages_private": "Ctrl+Shift+M", "messages_chat": "Ctrl+T", "plans_new": "Ctrl+N",
        "plans_new_script": "Ctrl+Shift+N", "plans_edit": "Ctrl+E", "plans_duplicate": "Ctrl+D",

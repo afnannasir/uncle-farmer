@@ -9,7 +9,7 @@ import os
 import re
 
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "unclefarmer", "engine")
-GROUPS = ("traveling", "on_farm_run", "farmed", "crossing_poison", "warned_poison", "ways_out", "rides_too_high",
+GROUPS = ("traveling", "on_farm_run", "farmed", "crossing_poison", "warned_poison", "ways_out", "rides_too_high", "told_too_high",
           "restocking", "restock_looked", "restock_town", "restock_failed", "restock_skipped", "storehouse_lacks",
           "supply_told", "potion_slots")      # (bag_start: BagMixin's class default)
 MADE = re.compile(r"^        self\.(\w+) = ([^#\n]+?)\s*(?:#.*)?$", re.M)

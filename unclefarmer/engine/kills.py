@@ -23,6 +23,7 @@ from ..link import JsonLink
 
 KEEP = 60.0         # seconds one of our hits keeps a monster ours (a fight is far shorter)
 DODGED = 2
+SAME_DEATH = 1.0    # two reports of a monster's death this close are one (IN op=41 and op=42 may both tell it)
 STRUCK_KEEP = 10.0  # seconds someone else's strikes on a monster are remembered (agent 44 "targets")
 
 
@@ -38,6 +39,7 @@ class KillTracker:
         self.fresh: list[dict[str, Any]] = []     # casts read for the first time by the last update (all casters)
         self.died: list[int] = []           # every monster death the last update read, ours or not (spawns.py)
         self.own: set[int] = set()          # our pets' ids: their strikes are ours, not someone else's
+        self.counted: dict[int, int] = {}   # monster id -> agent ms of the death last counted as ours
         self.struck: dict[int, list[tuple[int, float]]] = {}   # monster id -> [(agent ms, HP after it)] of someone else's strikes
         self.pet_struck: dict[int, int] = {}   # monster id -> agent ms of our pet's last strike
 
@@ -92,22 +94,38 @@ class KillTracker:
             if ("d", mid, t) in self.seen or t <= before:
                 continue
             self.died.append(mid)
-            self.struck.pop(mid, None)          # monster ids are reused: the next life starts clean
-            pet = self.pet_struck.pop(mid, None)
-            last = self.hit.pop(mid, None)
-            if t >= self.begun and any(s is not None and t - s <= KEEP * 1000 for s in (last, pet)):
+            if self._ours(mid, t):
                 out.append(mid)
         self.since = newest
         self.seen = {k for k in seen if k[-1] == newest}
+        self._forget_old(newest)
+        return out
+
+    def _ours(self, mid: int, t: int) -> bool:
+        """This death (t: agent ms) is a kill of ours not counted yet. What was noted of the monster
+        goes: ids are reused, and the next life starts clean."""
+        self.struck.pop(mid, None)
+        pet = self.pet_struck.pop(mid, None)
+        last = self.hit.pop(mid, None)
+        counted = self.counted.get(mid)
+        if counted is not None and t - counted <= SAME_DEATH * 1000:
+            return False            # the same death again, with our last hit only now read
+        if t < self.begun or not any(s is not None and t - s <= KEEP * 1000 for s in (last, pet)):
+            return False
+        self.counted[mid] = t
+        return True
+
+    def _forget_old(self, newest: int) -> None:
         cutoff = newest - KEEP * 1000
         for mid in [m for m, t in self.hit.items() if t < cutoff]:
             del self.hit[mid]
+        for mid in [m for m, t in self.counted.items() if t < cutoff]:
+            del self.counted[mid]
         old = newest - STRUCK_KEEP * 1000
         for mid in [m for m, rows in self.struck.items() if rows[-1][0] < old]:
             del self.struck[mid]
         for mid in [m for m, t in self.pet_struck.items() if t < cutoff]:
             del self.pet_struck[mid]
-        return out
 
     def _note_struck(self, c: dict[str, Any]) -> None:
         """A cast by someone else (or our pet) at monsters: who is on which one, and its HP after."""

@@ -415,6 +415,13 @@ def _toggle(b: Bot, st: Cards, want: str, why: str) -> bool:
 def _use(b: Bot, st: Cards, kinds: list[float]) -> bool:
     """A card of the strongest ticked kind in the bag, then the sheet read until it runs. True when
     it does. Ticked kinds only: a stronger card in the bag is never used in their place."""
+    from . import restarts         # here: restarts uses the menus, which the Bot is part of
+    at = restarts.soon(b)
+    if at is not None:
+        _once(b, st, "restart %d" % at, _("no experience card started: the server restarts at {time}, which wipes it",
+                                          time=restarts.hour(at)))
+        st.rest_until = b.clock.time() + REST
+        return False
     found = [c for c in cards_in(b.bag_rows()) if round(c[0], 2) in kinds]
     if not found:
         if len(kinds) == 1:

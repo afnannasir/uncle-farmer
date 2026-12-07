@@ -42,6 +42,10 @@ def page_texts(dlg: Any, title: str) -> list[str]:
 
 def test_names_and_ids_round_trip() -> None:
     assert names_list(" Bob, 1234; Alice ,, ") == ["Bob", 1234, "Alice"]
+    assert names_list("2001 3005") == [2001, 3005]
+    assert names_list("Bob  2001\tAlice;Carol,\n Dave") == ["Bob", 2001, "Alice", "Carol", "Dave"]
+    assert names_list("Bob, 2001 Alice") == ["Bob", 2001, "Alice"]
+    assert names_list("   ") == [] and names_list(" , ; ") == []
     assert names_text(["Bob", 1234]) == "Bob, 1234"
     assert names_text(None) == ""
 

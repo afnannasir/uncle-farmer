@@ -7,7 +7,7 @@ import java.util.List;
  * The shop and Shard Market menus whose layout is known, and choosing in them by index.
  *
  * Every menu below was read from the game's own dialogs (logs/dialogs.log, the cmd array each entry
- * sends with OUT op=19 when chosen) and was the same in every city it was seen in:
+ * sends when chosen) and was the same in every city it was seen in:
  *
  *   shard_market  the Shard Broker's list (Giant Rock, Mario Basin, Peach Blossom, Tulip, Holy Blood;
  *                 2026-10-11 and 2026-10-14). Row 0: a header without a command, then "View

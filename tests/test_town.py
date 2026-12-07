@@ -66,6 +66,10 @@ class TownBot:
         self.stop_event = threading.Event()
 
     # ---------------------------------------------------------- small surface
+    def check(self) -> None:
+        if self.stop_event.is_set():
+            raise Stopped("stopped")
+
     def log(self, line: str, speak: bool=False) -> None:
         self.lines.append(line)
         if speak:
@@ -234,6 +238,136 @@ def test_sell_collection_reports_only_items_removed_from_the_bag(monkeypatch: py
     monkeypatch.setattr(town, "pick", stand_in(town.pick, returning(True)))
     assert town.sell_collection(as_bot(b), ("fish",)) == 0
     assert not any("sold 4 Milkfish" in line for line in b.lines)
+
+
+def test_sell_collection_require_empty_skips_buyers_for_all_noncollection_items(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    noncollection = [
+        "Arnebia", "Gold Coin",
+        "Large Red Potion", "Small Blue Potion", "Pet Large Red Potion", "Pet Small Blue Potion", "Mist Potion",
+        "Hearthstone", "Memory Butterfly", "Sunset City Teleportation stone",
+        "Small Toolbox", "Small Plier", "Repair Scroll",
+        "Steak", "Tomato juice", "Pet Rice Roll", "Pet Peach Juice",
+        "Bash Skill Crystal Shard", "Level 3 Mystery Chest", "Fire Crystal",
+        "Level $1 Weapon Enhance Crystal", "Resurrection Skill Crystal",
+        "Skill Protection Stone", "Lesser Frog Soul Stone", "Resurrection Crystal",
+        "Value Monthly Card", "Compensation Chest",
+        "Skill Proficiency Pill (large)", "Pet Experience Pill (small)",
+        "Arena Power Pill", "Chocolate Candy", "Gang Environment Card-Greenery",
+        "Lesser Demon Core", "Higher Demon Core", "Bloodthirsty Demon's Blood Core",
+        "Thunder Beast's Thunder Core", "Dark Priest's Magic Core",
+        "Worthless Blood", "Worthless Pelt", "Werewolf Soul Orb",
+        "Primary Fury", "Noble Fireworks",
+    ]
+    b = TownBot(bag=[{"name": item, "count": 2} for item in noncollection])
+
+    def fail_service(role: str) -> list[town.Npc]:
+        pytest.fail("confirmed non-collection bag items must not trigger a buyer lookup")
+
+    monkeypatch.setattr(knowledge, "service_npcs", stand_in(knowledge.service_npcs, fail_service))
+    assert town.sell_collection(as_bot(b), ("fish",), require_empty=True) == 0
+
+
+def test_sell_collection_require_empty_keeps_unclassified_item_even_with_supplies(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    b = TownBot(bag=[{"name": "Large Red Potion", "count": 20}, {"name": "Gold Coin", "count": 500},
+                     {"name": "Strange bark", "count": 3}, {"name": "Arnebia", "count": 0}])
+    looked: list[str] = []
+
+    def services(role: str) -> list[town.Npc]:
+        looked.append(role)
+        return [(1, role, 0, 0)]
+
+    def fake_sale(b: town.Bot, kind: str, candidates: Sequence[town.Npc],
+                  required: set[str] | None) -> tuple[int, list[tuple[str, int]]]:
+        if kind == "herb":
+            assert isinstance(b, TownBot)
+            b.remove("Strange bark", 3)
+            return 720, []
+        return 0, []
+
+    monkeypatch.setattr(knowledge, "service_npcs", stand_in(knowledge.service_npcs, services))
+    monkeypatch.setattr(town, "_collection_sale", stand_in(town._collection_sale, fake_sale))
+    assert town.sell_collection(as_bot(b), ("fish",), require_empty=True) == 720
+    assert looked == ["fish_buyer", "ore_buyer", "herb_buyer"]
+
+
+def test_sell_collection_require_empty_visits_only_needed_known_buyers(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    b = TownBot(bag=[{"name": "Milkfish", "count": 4}, {"name": "Large Red Potion", "count": 10},
+                     {"name": "Bash Skill Crystal Shard", "count": 2}, {"name": "Arnebia", "count": 0}])
+    b._dialog = {"ok": True, "open": 1, "top": menu(opt("4 Milkfish; Unit price 100 arnebia"))}
+    looked: list[str] = []
+
+    def services(role: str) -> list[town.Npc]:
+        looked.append(role)
+        return [(1, "Aquaculture Buyer", 0, 0)]
+
+    def pick(b: town.Bot, pattern: str, quantity: int | None = None) -> bool:
+        assert isinstance(b, TownBot)
+        b.remove("Milkfish", quantity or 0)
+        b.add("Arnebia", 100 * (quantity or 0))
+        return True
+
+    monkeypatch.setattr(knowledge, "service_npcs", stand_in(knowledge.service_npcs, services))
+    monkeypatch.setattr(town, "visit", stand_in(town.visit, returning("Aquaculture Buyer")))
+    monkeypatch.setattr(town, "pick", stand_in(town.pick, pick))
+    assert town.sell_collection(as_bot(b), ("fish",), require_empty=True) == 400
+    assert looked == ["fish_buyer"]
+
+
+def test_sell_collection_require_empty_skips_kept_unknown_item_with_noncollection_bag(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    b = TownBot(bag=[{"name": "Large Red Potion", "count": 10}, {"name": "Strange stone", "count": 2}],
+                profile={"bag_rules": {"strange stone": {"action": "keep", "keep": 0}}})
+
+    def fail_service(role: str) -> list[town.Npc]:
+        pytest.fail("kept unknown item plus non-collection items must not trigger a buyer lookup")
+
+    monkeypatch.setattr(knowledge, "service_npcs", stand_in(knowledge.service_npcs, fail_service))
+    assert town.sell_collection(as_bot(b), ("fish",), require_empty=True) == 0
+
+
+def test_knowledge_is_noncollection_distinguishes_shop_supplies_and_collection_goods() -> None:
+    assert knowledge.is_noncollection("Large Red Potion")
+    assert knowledge.is_noncollection("Hearthstone")
+    assert knowledge.is_noncollection("Bash Skill Crystal Shard")
+    assert knowledge.is_noncollection("Skill Proficiency Pill (large)")
+    assert knowledge.is_noncollection("Gold Coin")
+    assert knowledge.is_noncollection("Lesser Demon Core")
+    assert knowledge.is_noncollection("Worthless Blood")
+    assert knowledge.is_noncollection("Worthless Pelt")
+    assert knowledge.is_noncollection("Werewolf Soul Orb")
+    assert not knowledge.is_noncollection("Milkfish")
+    assert not knowledge.is_noncollection("Grass carp")
+    assert not knowledge.is_noncollection("Silver ore")
+    assert not knowledge.is_noncollection("Blood ore")
+    assert not knowledge.is_noncollection("Sunflower")
+    assert not knowledge.is_noncollection("Blood Vine")
+    assert not knowledge.is_noncollection("Strange shell")
+
+
+def test_cores_and_grass_carp_are_not_misclassified_as_ore_or_herb(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import gathering
+
+    cores = [
+        "Lesser Demon Core", "Higher Demon Core", "Bloodthirsty Demon's Blood Core",
+        "Thunder Beast's Thunder Core", "Dark Priest's Magic Core",
+    ]
+    for name in cores:
+        assert knowledge.category(name) == "other", name
+        assert knowledge.buyer_role(name) is None, name
+    assert knowledge.category("Grass carp") == "fish"
+    assert knowledge.buyer_role("Grass carp") == "fish_buyer"
+    assert knowledge.category("Blood ore") == "ore"
+    assert knowledge.buyer_role("Blood ore") == "ore_buyer"
+    b = TownBot(bag=[{"name": name, "count": 2} for name in cores])
+
+    def no_skill(b: town.Bot) -> tuple[str | None, int | None]:
+        return None, None
+
+    monkeypatch.setattr(gathering, "read_skill", stand_in(gathering.read_skill, no_skill))
+    assert town._collection_kinds(as_bot(b)) == ()
 
 
 # ============================================================ item_pattern

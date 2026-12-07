@@ -237,6 +237,7 @@ class EditingMixin(FrameParts):
         logged-in character, then check or start it as a job on that game."""
         from ..crafting import CHECK, START, EnhancerDialog, GemBreakerDialog, GemMakerDialog
         from ..potions import PotionMakerDialog
+        from ..craftgear import CraftGearDialog
         name = active_profile(self)
         if not name:
             error(self, _("Log in to the character in the game first."))
@@ -270,6 +271,7 @@ class EditingMixin(FrameParts):
         cls, cmd, title = {"gem": (GemMakerDialog, "gem_maker", _("Gem Maker")),
                            "break": (GemBreakerDialog, "gem_breaker", _("Gem Breaker")),
                            "potions": (PotionMakerDialog, "potion_maker", _("Potion Maker")),
+                           "craftgear": (CraftGearDialog, "craft_equipment", _("Craft equipment")),
                            "enhance": (EnhancerDialog, "enhance", _("Equipment Enhancer")),
                            "chores": (ChoresDialog, "chores", _("Daily chores")),
                            "bounties": (BountiesDialog, "bounties", _("Hunting bounties")),

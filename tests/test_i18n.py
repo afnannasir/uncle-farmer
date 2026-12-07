@@ -5,6 +5,9 @@
 from __future__ import annotations
 
 import gettext
+import struct
+import shutil
+import glob
 import os
 import re
 import sys
@@ -252,6 +255,66 @@ def test_roman_urdu_standard_buttons_are_translated() -> None:
     assert translation.gettext("Cancel") == "Mansookh"
     assert translation.gettext("&Cancel") == "&Mansookh"
     assert translation.gettext("&Save") == "&Mahfooz"
+
+
+@pytest.mark.parametrize("code", sorted(x[:-3] for x in os.listdir(paths.LANG) if x.endswith(".po")))
+def test_every_language_has_its_standard_buttons(code: str) -> None:
+    """The built app has no folder of wx's own catalogs: without ours, Cancel, Yes and No stay English."""
+    with open(os.path.join(paths.LANG, code, "LC_MESSAGES", "wxstd.mo"), "rb") as f:
+        translation = gettext.GNUTranslations(f)
+    for key in ("Cancel", "&Cancel", "&Yes", "&Close", "&Save"):
+        assert translation.gettext(key) != key, key
+
+
+def mo_strings(path: str) -> list[tuple[bytes, int]]:
+    """Every string of a .mo file: its bytes and the byte right after it."""
+    with open(path, "rb") as f:
+        b = f.read()
+    _magic, _rev, n, keys, values, _hs, _ho = struct.unpack("<7I", b[:28])
+    out: list[tuple[bytes, int]] = []
+    for table in (keys, values):
+        for i in range(n):
+            length, at = struct.unpack("<2I", b[table + 8 * i:table + 8 * i + 8])
+            out.append((b[at:at + length], b[at + length] if at + length < len(b) else -1))
+    return out
+
+
+@pytest.mark.parametrize("path", sorted(glob.glob(os.path.join(paths.LANG, "*", "LC_MESSAGES", "*.mo"))))
+def test_every_string_of_every_catalog_ends_with_a_zero(path: str) -> None:
+    """As msgfmt writes them: wx skips a string without one, and the built app's Cancel stayed English."""
+    assert all(after == 0 for _s, after in mo_strings(path))
+
+
+def test_wx_itself_reads_the_standard_buttons(tmp_path: Path) -> None:
+    """The catalog read by wx, from a folder of ours alone (the built app has none of wx's), under a name
+    of its own so that wx's own catalogs can't answer for it."""
+    wx = pytest.importorskip("wx")
+    app = wx.App(False)
+    try:
+        folder = tmp_path / "fr" / "LC_MESSAGES"
+        folder.mkdir(parents=True)
+        shutil.copy(os.path.join(paths.LANG, "fr", "LC_MESSAGES", "wxstd.mo"), folder / "ufcheck.mo")
+        wx.FileTranslationsLoader.AddCatalogLookupPathPrefix(str(tmp_path))
+        t = wx.Translations()
+        t.SetLanguage("fr")
+        assert t.AddCatalog("ufcheck")
+        assert t.GetTranslatedString("Cancel", "ufcheck") == "Annuler"
+        assert t.GetTranslatedString("&Cancel", "ufcheck") == "&Annuler"
+    finally:
+        app.Destroy()
+
+
+def test_write_template_compiles_the_standard_buttons_too(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lang = tmp_path / "lang"
+    (lang / "fr" / "LC_MESSAGES").mkdir(parents=True)
+    shutil.copy(os.path.join(paths.LANG, "fr.po"), lang / "fr.po")
+    shutil.copy(os.path.join(paths.LANG, "fr", "LC_MESSAGES", "wxstd.po"), lang / "fr" / "LC_MESSAGES" / "wxstd.po")
+    monkeypatch.setattr(paths, "LANG", str(lang))
+    i18n.write_template()
+    mo = str(lang / "fr" / "LC_MESSAGES" / "wxstd.mo")
+    with open(mo, "rb") as f:
+        assert gettext.GNUTranslations(f).gettext("&Cancel") == "&Annuler"
+    assert all(after == 0 for _s, after in mo_strings(mo))
 
 
 def test_write_template_collects_strings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

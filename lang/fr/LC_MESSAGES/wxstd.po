@@ -1,0 +1,126 @@
+# Uncle Farmer translation catalog. Edit the msgstr lines; keep the {placeholders}.
+msgid ""
+msgstr ""
+"Project-Id-Version: Uncle Farmer\n"
+"Report-Msgid-Bugs-To: \n"
+"Language: fr\n"
+"Language-Team: French\n"
+"X-Language-Name: Français\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+
+msgid "&Abort"
+msgstr "&Abandonner"
+
+msgid "&Add"
+msgstr "&Ajouter"
+
+msgid "&Apply"
+msgstr "&Appliquer"
+
+msgid "&Browse..."
+msgstr "&Parcourir..."
+
+msgid "&Cancel"
+msgstr "&Annuler"
+
+msgid "&Close"
+msgstr "&Fermer"
+
+msgid "&Continue"
+msgstr "&Continuer"
+
+msgid "&Delete"
+msgstr "&Supprimer"
+
+msgid "&Help"
+msgstr "&Aide"
+
+msgid "&Ignore"
+msgstr "&Ignorer"
+
+msgid "&No"
+msgstr "&Non"
+
+msgid "&OK"
+msgstr "&OK"
+
+msgid "&Open"
+msgstr "&Ouvrir"
+
+msgid "&Remove"
+msgstr "&Retirer"
+
+msgid "&Retry"
+msgstr "&Réessayer"
+
+msgid "&Save"
+msgstr "&Enregistrer"
+
+msgid "&Yes"
+msgstr "&Oui"
+
+msgid "Abort"
+msgstr "Abandonner"
+
+msgid "Add"
+msgstr "Ajouter"
+
+msgid "Apply"
+msgstr "Appliquer"
+
+msgid "Browse..."
+msgstr "Parcourir..."
+
+msgid "Cancel"
+msgstr "Annuler"
+
+msgid "Close"
+msgstr "Fermer"
+
+msgid "Continue"
+msgstr "Continuer"
+
+msgid "Delete"
+msgstr "Supprimer"
+
+msgid "Error"
+msgstr "Erreur"
+
+msgid "Help"
+msgstr "Aide"
+
+msgid "Ignore"
+msgstr "Ignorer"
+
+msgid "Information"
+msgstr "Information"
+
+msgid "No"
+msgstr "Non"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Open"
+msgstr "Ouvrir"
+
+msgid "Question"
+msgstr "Question"
+
+msgid "Remove"
+msgstr "Retirer"
+
+msgid "Retry"
+msgstr "Réessayer"
+
+msgid "Save"
+msgstr "Enregistrer"
+
+msgid "Warning"
+msgstr "Avertissement"
+
+msgid "Yes"
+msgstr "Oui"

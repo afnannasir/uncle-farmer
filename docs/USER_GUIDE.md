@@ -111,7 +111,7 @@ This is where you control your farming runs. It shows:
 
 Each game in the Games list has its own menu. Select the game and press the **Applications** key or **Shift+F10**, or right-click it. The menu has three submenus:
 
-- **Tools:** Gem Maker, Gem Breaker, Potion Maker, Equipment Enhancer, Daily chores, Gathering, Dungeons, Sell the collection now, Sell shards now, Clean the bag now, Store items now, Restock now, and Update shard prices.
+- **Tools:** Gem Maker, Gem Breaker, Potion Maker, Craft equipment, Equipment Enhancer, Daily chores, Gathering, Dungeons, Sell the collection now, Sell shards now, Clean the bag now, Store items now, Restock now, and Update shard prices.
 - **Character:** Settings, Bag and supplies, Scan now, Another character, Export character settings, and Import character settings. Fighting, pets, equipment choices and other character preferences stay inside their existing settings windows.
 - **Run:** Start, Stop, Pause or go on, Stop every bot, Walk to a dungeon or map, Schedules, Results, and Speak the results.
 
@@ -204,6 +204,10 @@ The startup and shutdown logs are always written, regardless of the Logging sett
 The game names everything by a number: each item, monster, skill and talent. Uncle Farmer is moving to these numbers, which don't change with the game's language, instead of the names. The game keeps no list of them, so the bot notes the ones it sees while it works in `profiles\_learned_ids.json`: an item's number and English name (a shop's also gives its price and description), a monster's number, name, maps and most HP, and skill, profession and talent numbers with their class.
 
 Nothing about you is in it: no character, no player, no pet's name, no chat, no position. It stays on your PC; nothing is sent. If you send it to the developers (in a GitHub issue or the players' group, for example), its numbers go into the table that comes with the bot, so every player's bot knows them.
+
+### The NPCs the bot has talked to
+
+An NPC's name depends on the game's language pack, its place and its menu's service number don't. Each time the bot talks to an NPC, which it still finds by its name, it notes in `profiles\_learned_npc_checks.json` whether the place and the number would have given the same one: the NPC, its map and cell, the numbers, the game's language and the server. No player, no character and no menu text is in it, and nothing is sent. Sent to the developers, it shows where the names can be done without.
 
 ## Plans
 
@@ -344,7 +348,13 @@ While a plan or a script runs, Uncle Farmer keeps note of where it is, every 20 
 
 **When the game is lost in the middle of a run** (it closed, crashed or froze, or the server logged the character out and logging back in failed), Uncle Farmer closes that game if it is still open, opens a new one, logs in to the same character and carries on where the run was. It says so each time. This happens at most 3 times a day of the game (00:00 GMT to 00:00 GMT) for each character; after that the run ends there. The character's account must be known: log in to it once by hand. To turn this off: **File → Settings → Farming day → When a game is lost during a run**.
 
-When only the connection dropped (your internet for a few minutes, say), the game is not closed at once: Uncle Farmer logs back in inside the same game, again and again, for up to 5 minutes. Before each try the log says what the game shows ("the game shows: ..."), and after a failed one why it failed ("logging back in didn't work: ..."). A game that came back on line by itself while the run was ending is carried on in, not closed.
+When someone logs in to the same account from another PC, the game puts your character out ("Account is logging in elsewhere, you have been replaced offline"). Most of the time they didn't know it was farming, so Uncle Farmer says "Hero was logged in from somewhere else: taking it back", logs it back in inside the same game and carries on. That puts the other person out. If they insist, and the character was taken three times in a row without staying ten minutes, the next tries are five minutes apart. To let someone play the character, pause or stop its run first: the bot never takes it back then. Nor does it when the account is played in another game on the same PC: the run ends there. If the server refuses the account itself (banned, the game too old, the PC's clock wrong), the run ends and says why, and the game isn't opened again.
+
+When only the connection dropped (your internet for a few minutes, say), the game is not closed at once: Uncle Farmer logs back in inside the same game, again and again. If the server answers but the login keeps failing for 5 minutes, the game is closed and opened again. Before each try the log says what the game shows ("the game shows: ..."), and after a failed one why it failed ("logging back in didn't work: ..."). A game that came back on line by itself while the run was ending is carried on in, not closed.
+
+**When the server restarts**, the game announces it a day or so before, in the notices menu. Uncle Farmer reads each new announcement between two fights, and says the time: "the server restarts at 06:00 (in 45 min): farming until then", again 30 and 5 minutes before. It farms until the restart. In the last 30 minutes it starts no experience card, whose bonus the restart wipes, and doesn't go into an experience dungeon.
+
+Once the server is away, announced or not, the bot says so and waits for it in the same game: a try every 10 seconds for five minutes, every minute up to half an hour, then every five minutes, for six hours at most and never past the end of the farming day. "the server is back after 12 minutes: going on" means the run carries on where it was. A server that crashed may leave your character in a world where nothing works: no hit lands, no NPC answers. When the server has answered nothing for about a minute and a half (three and a half in a dungeon), the bot logs out with the setting menu's Switch account and waits in the same way. Don't press Log in again and again meanwhile: the game hangs while it looks for the server, and keeps every key for afterwards. The wait isn't counted in the run's results, but a farm's own time limit goes on. Stop and Pause work as usual meanwhile.
 
 **When Uncle Farmer itself stopped under a run** (you closed it, an update restarted it, or the computer restarted), the next time it starts it shows the runs that didn't finish. They carry on where they were after 10 seconds; press **Carry on now** to start them at once, or **Don't carry on** (Escape) to forget them. A game is opened and logged in to when the character isn't in one, as a schedule does.
 
@@ -447,9 +457,9 @@ The bot avoids attacking these bosses. It also avoids attacking anything within 
 
 When a boss comes within that distance, the bot moves to the spot furthest away from it and then continues farming. Its patrol also keeps clear of the bosses it has seen in the last minute, and of the boss zones the map data marks.
 
-A boss that keeps coming back is left behind for a while. After three walk-offs in five minutes, or when there is nowhere further from it to go, the bot says "Death Worm (a boss) keeps coming back - leaving for central plains (1041) for 60 s". It goes out through the nearest door that is far from the boss, waits on the other side, then comes back to farm. If the boss is still there and it has to leave again, the wait doubles: 1 minute, then 2, 4, and at most 5. When the game tells the whole server that the boss died (its last words on the news, such as "Fire Lord: Damn... I want to vaporize the person named ..."), the bot says so and goes back at once. The game's line names no map, so a boss of the same name killed elsewhere brings it back early too; if the boss is still there, it leaves again as before. Not every boss may have such a line: for one without, the wait lasts as long as it was. It never leaves a dungeon this way, and it only goes through doors to ordinary maps, roads or towns.
+A boss that keeps coming back is left behind for a while. After three walk-offs in five minutes, or when there is nowhere further from it to go, the bot says "Death Worm (a boss) keeps coming back - leaving for central plains (1041) for 60 s". It goes out through the nearest door that is far from the boss, waits on the other side, then comes back to farm. If the boss is still there and it has to leave again, the wait doubles: 1 minute, then 2, 4, and at most 5. When the game tells the whole server that the boss died (its last words on the news, such as "Fire Lord: Damn... I want to vaporize the person named ..." or "Pig-Face Bat King: ..., sooner or later your blood will be my luscious drink!"), the bot says so and goes back at once. It knows the line of each field boss, from the game's own texts, even when someone else speaks it (Doctor Meow Meow for Doctor's Super Robot) or the game tells it as a story (Death Worm, Barbarian Tyrant). The game's line names no map, so a boss of the same name killed elsewhere brings it back early too; if the boss is still there, it leaves again as before. The demonized bosses of the Demon World have no such line. It never leaves a dungeon this way, and it only goes through doors to ordinary maps, roads or towns.
 
-The bot doesn't stand idle meanwhile. On the way to the door it fights the monsters it meets, as long as none is close to a boss (ten fights or two minutes at most, then it walks straight out). On the other side it farms the map, within 40 steps of where it came onto it ("farming central plains (1041) meanwhile, near where we came in"). It only does that where it is safe:
+The bot doesn't stand idle meanwhile. On the way to the door it fights the monsters it meets, as long as none is close to a boss (ten fights or two minutes at most, then it walks straight out). On the other side it farms the map. A short wait stays within 40 steps of where it came onto the map ("farming central plains (1041) meanwhile, near where we came in"). A longer wait goes further, 0.4 steps for each second, so that the walk back stays short next to the wait (two to three minutes from the far end of a 20-minute wait): 120 steps for 5 minutes, 480 for 20, which is most maps whole ("farming central plains (1041) meanwhile, up to 480 steps from where we came in"). When the boss dies, it goes back from wherever it is. It keeps clear of the map's boss and elite zones, and only farms where it is safe:
 
 - never in a town;
 - not on a map whose monsters the map data says are stronger than both those of your farm and your level + 5 (the data knows the levels of few maps);
@@ -1164,6 +1174,20 @@ Open **Tools, Potion Maker** or press **Ctrl+Shift+O**. It uses the Pharmacist i
 - **Put the potions made into the town storehouse**: then it works a bagful at a time: it fills the bag with Bloods and Pelts up to its full mark (Character settings, the bag's full mark), makes and fuses, puts the potions in the storehouse and goes again until your numbers are there. Your numbers then count what the storehouse holds too, and the potions you had in the bag before stay in the bag. Making and fusing still work when the bag is over its full mark: only the materials brought in are held to it.
 
 **Check only** walks to the Pharmacist, reads the real fees and says what it would make, fuse and buy, without spending anything.
+
+### Craft equipment
+
+Open **Tools, Craft equipment** or press **Ctrl+Shift+Q**. It crafts a list of equipment pieces at the **Equipment Maker** in a gang base's outer hall (your own gang's, or another gang's by its name) or at the nearest city's blacksmith. Every gang has its own fees and they are always lower than a city's, so the gang is the default; the city is used when the gang's can't be reached.
+
+- **List**: choose the level (30 to 100), the class, the piece and the quality of the recipe, how many (0: as many as there are materials for), and **Add to the list**. The list is crafted from top to bottom; change a line's number, move it up or down, or take it off. The materials one piece needs are shown with what your bag had at the last scan.
+- **Quality of the recipe**: a sophisticated, perfect or rare recipe always makes that grade; a normal one makes any grade, crude to legendary, which is how players hunt for a legendary piece.
+- **Materials**: take what is missing out of the town storehouse, buy what is still missing at the market (cheapest lots first, never above the most a piece you set for that material, and never above the run's gold limit), or both. When the bag runs out the bot brings another bagful and goes on. When the list is done (not when you stop it), the materials that came into the bag during the run and weren't used go back into the storehouse, if taking them out of it is ticked (if it is full they stay in the bag).
+- **Each piece**: throw away the grades you tick as they come; **Keep a piece with a bonus** keeps any piece with a bonus, whatever its grade (a piece whose bonus the game didn't tell is kept too, never thrown blind); put the pieces kept into the town storehouse. **End a line** when one of the grades you tick comes (for a normal recipe), and, if you want, **stop the whole run** when a piece with a bonus comes. Otherwise a piece with a bonus is said and the list goes on (kept when **Keep a piece with a bonus** is ticked); the summary at the end names each one.
+- Arnebia below your reserve is never spent. Each fee is read on the artisan's own page before anything is spent, the materials are checked in the bag before confirming, and only pieces crafted in this run are ever thrown away or stored.
+
+The bot walks the artisan's menus by their commands, not by their words. Recipes it hasn't read in the game yet come from a player's notes; at the artisan it finds them by their materials and remembers the game's own (in `profiles\_learned_craft_recipes.json`).
+
+**Check only** walks to the artisan, reads each line's fee and says how many pieces the bag makes, without crafting or buying anything.
 
 ### Equipment Enhancer
 
@@ -2149,12 +2173,14 @@ Both time values update while the Results window is open.
 The Results window separates your farming income from the cost of supplies.
 
 - **Earnings so far:** Arnebia collected from monsters or earned by selling items. This also includes earnings from Sell shards and Clean bag jobs performed during the run.
-- **Total expenses:** The value of items consumed during the run, using their stored prices.
+- **Total expenses:** What the bot bought at the shops (a grocer, a potion seller) during the run, at the shops' fixed prices. Supplies the run bought by itself just before or after farming count too; a Restocking supplies you start from the Tools menu doesn't.
 - **Net earnings:** Your earnings minus your expenses.
 
-Buying an item does not immediately count as an expense. For example, buying a potion does not count as an expense until your character drinks it.
+Items your character uses, or takes out of the storehouse, cost nothing here: they may have been made, received as a gift, won in an event or exchanged for gang points. Results lists how many were used, without a price.
 
-Money spent on shop purchases and travel fares is shown separately.
+**Arnebia paid out while farming** is everything that left the bag on the farm, travel fares included. Fares are not part of the expenses.
+
+Results saved by earlier versions are shown the same way, from the purchases they recorded.
 
 Older results saved by previous versions of Uncle Farmer recorded only the bag's net change in Arnebia. Earnings for those runs are calculated from that saved amount.
 
@@ -2169,36 +2195,13 @@ Use **Show** to switch between:
 - Equipment Enhancer.
 - Daily chores.
 
-For these jobs, you can see what was made, what was used, and how much it cost.
+For these jobs, you can see what was made, what was used, and how your arnebia changed.
 
 These activities are kept separate from ordinary farming because, for example, shards turned into gems are not loot collected from monsters.
 
 Jobs are also recorded separately when they run as part of a farming session. Daily chores are recorded before farming, while the `gem_maker` script command has its own results.
 
 While a run is paused, nothing is counted as bot activity. Monsters you kill or items you collect manually during that time are not included in the bot's results.
-
-### Understanding item expenses
-
-Uncle Farmer can show you exactly how much your character spent on items that were consumed.
-
-For each item, it records:
-
-- The item's unit price.
-- How many were used.
-- The total cost.
-
-It then adds these amounts to calculate the total expenses.
-
-Prices come from different sources:
-
-- **Shop items:** Their fixed prices from the game's data.
-- **Shards:** The Shard Market prices most recently read by Uncle Farmer.
-
-Shard prices can change, so their costs are estimates.
-
-Remember that purchased items are not counted as consumed until they are actually used. If an item has no stored price, Uncle Farmer still lists it, but does not include it in the expense calculation.
-
-Each run keeps the prices used for its calculations. Updating shard prices later will not change the expense figures in older results.
 
 ### Reviewing combat statistics
 
@@ -2484,7 +2487,18 @@ You can also open its list with **Alt+Down Arrow** and select someone from:
 - Players you've chatted with.
 - Players currently visible in the game.
 
-A player's name works if they are visible or if you've messaged them during the current session. A game ID works for any player.
+A player's name works if the game has shown it since you opened it: they were in sight, said something in a channel you receive, messaged with you, or are in your friends list and you opened that list (offline friends too). A game ID works for any player.
+
+**Names and numbers**
+
+The game sends a private message to an ID, without the name. People shows the name when the game has
+shown it since you opened it, or the one you typed to begin. Otherwise it shows the last name Uncle
+Farmer saw for that ID on that server, even in an earlier session, and the number when there is none.
+The number turns into the name as soon as the game shows it.
+
+The names are kept in `profiles\_player_names.json`, on your PC only: IDs, names and servers, never a
+message. They are only shown. A player may have changed name since, so a kept name never decides who a
+message goes to or who is trusted. To forget them all, close Uncle Farmer and delete the file.
 
 ### Replying to a message
 
@@ -2857,7 +2871,11 @@ port files are never in it. Send that one file instead of the two folders.
 
 The field log (`logs\field-<day>.jsonl`) also has a line for every skill cast: when, how many hits
 and critical hits, the damage, and the rage or combos before it, so a log tells how a class really
-fights.
+fights. It also has a line for every monster skill that struck you or your pet (which monster, its
+skill, how far, the damage), and one for every walk that got stuck, with the last monster skill
+that struck you and how long before. Some monsters hold a character still for about 3 seconds
+(Pester, Scare, Sigh of Death) and the game shows it nowhere, not even on the R key: these lines
+let a log tell such a stun from a real wall.
 
 ### Join the Telegram group
 

@@ -30,7 +30,7 @@ import math
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 from ..clock import clock_for
 from ..i18n import N_, _
@@ -504,8 +504,13 @@ def _bring(b: Bot, mat: str, fetch: Callable[[], int]) -> int:
     return got
 
 
+class Buying(Protocol):
+    """A run that remembers a purchase whose outcome was unknown (this one, Craft equipment's)."""
+    market_unsure: bool
+
+
 def fetch_materials(b: Bot, missing: Mapping[str, int], cfg: Mapping[str, Any], spent: int = 0,
-                    st: _Run | None = None) -> tuple[dict[str, int], int]:
+                    st: Buying | None = None) -> tuple[dict[str, int], int]:
     """Bring the missing materials into the bag, as cfg's supply says. (what is still missing, the
     gold coins spent on materials this run: `spent` before this call, and this call's). st: the
     run, whose market_unsure stops any more buying once a purchase's outcome was unknown."""

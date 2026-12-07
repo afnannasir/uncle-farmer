@@ -71,6 +71,26 @@ def rides_too_high(b: object) -> dict[int, int]:
     return cast("dict[int, int]", got)
 
 
+def rides_above(b: Any, legs: list[dict[str, Any]], level: int) -> set[Any]:
+    """The rides on this way that take only a higher level than ours (0: not known), each said once a
+    run. They are left out of the plan being made alone: a level gained opens them."""
+    if level <= 0:
+        return set()
+    needs = {t["id"]: travel.ride_level(t) for t in travel.transports()}
+    above = [leg for leg in legs if leg["do"] == "npc" and needs.get(leg["id"], 0) > level]
+    told: set[Any] = b.__dict__.setdefault("told_too_high", set())
+    for leg in above:
+        if leg["id"] not in told:
+            told.add(leg["id"])
+            say_too_high(b, leg, needs[leg["id"]])
+    return {leg["id"] for leg in above}
+
+
+def say_too_high(b: Any, leg: dict[str, Any], need: int) -> None:
+    b.log(_("the {npc} on {map} takes only level {n} and above - going another way",
+            npc=leg["npc"], map=atlas.label(leg["map"]), n=need), speak=True)
+
+
 def note_way_out(b: object, inside: int, to_map: int, cell: tuple[float, float]) -> None:
     """Remember that leaving map `inside` puts us on to_map at cell (where we came in from)."""
     known = ways_out(b)
@@ -186,6 +206,9 @@ class TravelMixin(Parts):
             # a farming run leaving the monsters (town, back after a death, home): no experience
             # to make on the way, so a running experience card is paused (xp_card_pause)
             xpcard.away(as_bot(self), _("going to {map}", map=atlas.label(dst)))
+        tally = getattr(self, "tally", None)
+        if tally is not None and dst != self.map_id():
+            tally.leave_map(self.map_id())       # the results: no trip is farming time
         avoid: set[Any] = set(travel.kept_off(self.p))      # the rides the profile switches off
         was = getattr(self, "traveling", False)   # a chores run or a survey keeps it on round this
         self.traveling = True
@@ -327,14 +350,20 @@ class TravelMixin(Parts):
             legs = travel.plan(mid, (me["x"], me["y"]), dst, goal_cell, transport=False, avoid=avoid,
                                bag=[], items=False)
         if legs is None:
-            rides, off = travel.ride_rules(self.p, int(me.get("level") or 0))
-            legs = travel.plan(mid, (me["x"], me["y"]), dst, goal_cell,
-                           transport=rides, avoid=avoid | off | set(rides_too_high(self)),
-                           vip=rides_free(self), bag=bag,
-                           hearth_home=self.p.get("hearth_home") or None,
-                           hearth_key=bool(self.p.get("hearthstone_key")),
-                           items=self.p.get("use_travel_items", False), arnebia=purse,
-                           spells=teleskill.options(as_bot(self)))
+            rides, off = travel.ride_rules(self.p)
+            level, too_high = travel.own_level(me), set(rides_too_high(self))
+            while True:
+                legs = travel.plan(mid, (me["x"], me["y"]), dst, goal_cell,
+                               transport=rides, avoid=avoid | off | too_high,
+                               vip=rides_free(self), bag=bag,
+                               hearth_home=self.p.get("hearth_home") or None,
+                               hearth_key=bool(self.p.get("hearthstone_key")),
+                               items=self.p.get("use_travel_items", False), arnebia=purse,
+                               spells=teleskill.options(as_bot(self)))
+                above = rides_above(self, legs or [], level)
+                if above <= too_high:       # none, or a plan that takes them all the same
+                    break
+                too_high |= above       # each time round leaves out one more ride at least
         if legs is None:
             if travel.gang_exit(mid) is not None:
                 raise Stopped(_("{a}: the gang base's way out is in its outer hall, walled off from here - "
@@ -962,8 +991,7 @@ class TravelMixin(Parts):
             return
         need = int(m.group(1))
         rides_too_high(self)[leg["id"]] = need
-        self.log(_("the {npc} on {map} takes only level {n} and above - going another way",
-                   npc=leg["npc"], map=atlas.label(leg["map"]), n=need), speak=True)
+        say_too_high(self, leg, need)
 
     VIP_MISSES = 2        # free rides of one NPC that came to nothing before the VIP is taken as gone
 

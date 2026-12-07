@@ -149,7 +149,8 @@ class TalkMixin(FrameParts):
                 del self.chats[pid]
         for pid in live:
             if pid not in self.chats:
-                f = chat.Feed(pid, lambda feed, line: wx.CallAfter(self.chat_line, feed.pid, line))
+                f = chat.Feed(pid, lambda feed, line: wx.CallAfter(self.chat_line, feed.pid, line),
+                              lambda feed: wx.CallAfter(self.chat_names, feed.pid))
                 self.chats[pid] = f
                 f.start()
 
@@ -175,6 +176,11 @@ class TalkMixin(FrameParts):
             return
         if line["channel"] in self.s.get("chat_speak", chat.SPEAK_DEFAULT):
             speech.speak(line_text(line))           # no time: who and what is what matters
+
+    def chat_names(self, pid: int) -> None:
+        w = self.chat_windows.get(pid)
+        if w:
+            w.names_learnt()
 
     def open_chat(self) -> None:
         pid = self.selected_pid()

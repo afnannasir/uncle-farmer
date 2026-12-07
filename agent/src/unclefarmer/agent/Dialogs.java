@@ -15,10 +15,12 @@ import java.util.List;
  *   world .U  ArrayList<game.y>   open dialogs, the last one on top; empty = no dialog.
  *              While it is non-empty, game.Win's key handler sends W/S to rows (game.i.e/f),
  *              A/D to columns (c/d), Enter to "choose" (game.i.a(Win)), Esc to close (j).
- *   game.y    .b int kind, .c int, .d int selected ROW, .e int selected COLUMN,
+ *   game.y    .a int the NPC's id (0 for our own windows), .b int window flags ("kind"), .c int the
+ *             service (21 the storehouse, 27 the market, 31 the Shard Broker...; a choice goes back to
+ *             the server with a and c), .d int selected ROW, .e int selected COLUMN,
  *             .g ArrayList<ArrayList<game.z>> rows of entries. y.c() = g[d][e].
  *   game.z    .a int flags, .e String text (shown), .f .g .h .i Strings, .j String[] options,
- *             .d int[] the command sent with OUT op=19 when chosen, .k short.
+ *             .d int[] the command sent when chosen, .k short.
  *             Text may hold {0,n}/{1,n} templates; z.a() fills them (pure string code).
  *   world .av game.B   the selected target (game.i.o, the direction target keys, sets it).
  *             Enter with no dialog open talks to it: if it is within 5 tiles and in line of
@@ -41,7 +43,9 @@ final class Dialogs {
 
     static final String W_DIALOGS = "U";
     static final String W_SELECTED = "av";
+    static final String D_NPC = "a";
     static final String D_KIND = "b";
+    static final String D_SERVICE = "c";
     static final String D_ROW = "d";
     static final String D_COL = "e";
     static final String D_OPTION = "f";
@@ -78,6 +82,16 @@ final class Dialogs {
             Log.error("dialogs", t);
             return error("failed: " + t);
         }
+    }
+
+    /** {window flags, service} of every open menu, the top one last (MenuLog). */
+    static int[][] openMenus() throws Memory.Unavailable {
+        List<Object> open = copy(list(Memory.world(), W_DIALOGS));
+        int[][] out = new int[open.size()][];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = new int[] {intField(open.get(i), D_KIND), intField(open.get(i), D_SERVICE)};
+        }
+        return out;
     }
 
     /** `menu`: the open menu as Menus sees it (layout, verified, items by index). */
@@ -528,6 +542,8 @@ final class Dialogs {
 
     private static void dialog(Object y, StringBuilder sb) throws Memory.Unavailable {
         sb.append("{\"kind\":").append(intField(y, D_KIND));
+        sb.append(",\"npc\":").append(intField(y, D_NPC));
+        sb.append(",\"service\":").append(intField(y, D_SERVICE));
         sb.append(",\"row\":").append(intField(y, D_ROW));
         sb.append(",\"col\":").append(intField(y, D_COL));
         sb.append(",\"sig\":").append(Menus.signature(model(y, false)));

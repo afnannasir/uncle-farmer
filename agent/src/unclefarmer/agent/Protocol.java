@@ -57,38 +57,43 @@ final class Protocol {
         return true;
     }
 
-    /**
-     * Name from an op=32 entity record: "name,title,equipment-set," for a player, just "name" for
-     * a monster.
-     *
-     * The name starts at a fixed offset -- 41 for players, 37 for monsters -- which follows from
-     * the position sitting at 33. A minority of records carry one extra 4-byte field, so that is
-     * tried second.
-     *
-     * Scanning backwards from the end instead looks tempting and is wrong: the binary field in
-     * front of the name often ends in a printable byte, which the scan cannot tell from the first
-     * letter. Measured over the capture, scanning produced 484 distinct names including "N Guard"
-     * (190x), "HGuard", "PGuard" and "XHN Guard"; reading at the offset produced 374, with all of
-     * those collapsing into "Guard" (209x).
-     */
-    static String entityName(byte[] m) {
-        if (m == null || m.length < 38) return null;
-        int base = readInt(m, 1) > 0 ? 41 : 37;
+    /** A being's model number (game.B.g) up to which the client reads its record as a player's. */
+    static final int PLAYER_MODEL = 20;
+    /** From here on the number is a thing on the ground: a piece of equipment, then any other item. */
+    static final int EQUIPMENT_MODEL = 8192;
+    static final int ITEM_MODEL = 16384;
 
-        String name = field(m, base);
-        if (name != null) return name;
-        return field(m, base + 4);
+    /** The model number of an op=32 record (what it is: a class, a species, an item's type). */
+    static int model(byte[] m) {
+        return (short) readShort(m, 5);
     }
 
-    /** One comma-delimited text field, or null if what is there does not look like a name. */
-    private static String field(byte[] m, int off) {
-        if (off < 0 || off >= m.length) return null;
-        int end = off;
-        while (end < m.length && m[end] != ',' && (m[end] & 0xFF) >= 0x20) end++;
-        if (end == off) return null;
+    /** Where an op=32 record's text starts: the fields before it depend on what it is, as the client
+     *  reads them (game.N.z, javap of 2026-12-02): our own record carries three more numbers, every
+     *  other player's one, a monster's, an NPC's or a pet's none; things on the ground are shorter. */
+    static int textOffset(byte[] m) {
+        int model = model(m);
+        if (model >= ITEM_MODEL) return 20;
+        if (model >= EQUIPMENT_MODEL) return 16;
+        if ((m[7] & 1) != 0) return 49;
+        return model <= PLAYER_MODEL ? 41 : 37;
+    }
 
-        String s = new String(m, off, end - off, UTF8).trim();
-        return !s.isEmpty() && Character.isLetter(s.charAt(0)) ? s : null;
+    /** The name an op=32 record carries, as the server sent it: a being's is the first field of
+     *  "name,title,equipment-set,", a thing's the whole text. Null when there is none. */
+    static String sentName(byte[] m) {
+        if (m == null || m.length < 8) return null;
+        int off = textOffset(m);
+        if (off >= m.length) return null;
+        String text = new String(m, off, m.length - off, Names.GBK);
+        int comma = model(m) < EQUIPMENT_MODEL ? text.indexOf(',') : -1;
+        return Names.clean(comma < 0 ? text : text.substring(0, comma));
+    }
+
+    /** The same for the packet view, which takes only what looks like a name. */
+    static String entityName(byte[] m) {
+        String s = sentName(m);
+        return s != null && Character.isLetter(s.charAt(0)) ? s : null;
     }
 
     /**
@@ -130,10 +135,14 @@ final class Protocol {
      * entity that is standing still never sends a movement message, so this is the only place its
      * position ever appears. Verified at offset 33 by matching against movement messages for the
      * same entity (the only offset that ever agrees).
+     * A thing on the ground has fewer fields before it (textOffset).
      */
     static int[] entityPosition(byte[] m) {
-        if (m == null || m.length < 37) return null;
-        return new int[]{readShort(m, 33), readShort(m, 35)};
+        if (m == null || m.length < 7) return null;
+        int model = model(m);
+        int off = model >= ITEM_MODEL ? 14 : model >= EQUIPMENT_MODEL ? 10 : 33;
+        if (m.length < off + 4) return null;
+        return new int[]{readShort(m, off), readShort(m, off + 2)};
     }
 
     /** Inbound coordinates are 16-bit at 100 per tile; our own outbound ones 32-bit at 1000. */

@@ -24,7 +24,7 @@ from ..engine import market
 from ..engine.market import ALL, CATEGORIES, ListRow, Lot, Order, Search
 from ..i18n import _
 from ..link import AgentLink, server_name
-from .common import W, ask, error, first_selected, info, labeled, modal, page, save_file, select_row, tabs
+from .common import CONTROL_GAP, MARGIN, SECTION_GAP, W, ask, error, first_selected, info, labeled, modal, page, save_file, select_row, tabs
 
 if TYPE_CHECKING:
     from .mainparts.base import FrameParts
@@ -139,9 +139,9 @@ class MarketFrame(wx.Frame):
         self.nb = tabs(root)
         self._search_tab()
         self._results_tab()
-        outer.Add(self.nb, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
+        outer.Add(self.nb, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
         close = wx.Button(root, wx.ID_CLOSE, _("Close"))
-        outer.Add(close, 0, wx.ALIGN_RIGHT | wx.ALL, 8)
+        outer.Add(close, 0, wx.ALIGN_RIGHT | wx.ALL, MARGIN)
         root.SetSizer(outer)
 
         self.kind.Bind(wx.EVT_CHOICE, lambda e: self.sync_kind())
@@ -213,9 +213,9 @@ class MarketFrame(wx.Frame):
         row = wx.BoxSizer(wx.HORIZONTAL)
         self.refresh = wx.Button(panel, label=_("&Refresh the market list"))
         self.count_sellers = wx.CheckBox(panel, label=_("Also count se&llers (slow the first time)"))
-        row.Add(self.refresh, 0, wx.RIGHT, 12)
+        row.Add(self.refresh, 0, wx.RIGHT, CONTROL_GAP)
         row.Add(self.count_sellers, 0, wx.ALIGN_CENTER_VERTICAL)
-        box.Add(row, 0, wx.TOP, 6)
+        box.Add(row, 0, wx.TOP, SECTION_GAP)
 
     def _results_tab(self) -> None:
         panel, box = page(self.nb, _("Results"))
@@ -231,10 +231,10 @@ class MarketFrame(wx.Frame):
         row = wx.BoxSizer(wx.HORIZONTAL)
         self.buy_qty = labeled(panel, row, _("How &many of the selected lot:"),
                                lambda w: wx.SpinCtrl(w, min=1, max=1000000, initial=1))
-        row.AddSpacer(16)
+        row.AddSpacer(MARGIN)
         self.cap = labeled(panel, row, _("Spending &limit (0 = none):"),
                            lambda w: wx.SpinCtrl(w, min=0, max=2000000000, initial=0))
-        box.Add(row, 0, wx.TOP, 4)
+        box.Add(row, 0, wx.TOP, CONTROL_GAP)
         row = wx.BoxSizer(wx.HORIZONTAL)
         self.buy_btn = wx.Button(panel, label=_("Bu&y the ticked lots"))
         self.check_btn = wx.Button(panel, label=_("Check o&nly"))

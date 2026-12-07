@@ -76,7 +76,7 @@ class FarmingMage(TownBot):
     farming_on: int
 
     def me(self) -> dict[str, Any]:
-        return dict(super().me(), level=69)
+        return dict(super().me(), sheet={"level": 69, "age": 5})      # where the agent gives it
 
     def talk(self, npc: str, at: tuple[float, float] | None = None) -> bool:
         if at is not None:

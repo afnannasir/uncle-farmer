@@ -107,6 +107,8 @@ class ToolboxScenario(GameBot, H):
     def check(self) -> None:
         ReadingMixin.check(as_bot(self))
 
+    def _check_server(self) -> None: ...
+
     def check_game(self, force: bool = False) -> None:
         # Simulate incoming damage while the real polling sleep advances time.
         if self.attacker_ids and self.clock.time() >= self.next_damage:

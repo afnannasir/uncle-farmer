@@ -51,6 +51,7 @@ import os
 import re
 import secrets
 import shutil
+import ssl
 import stat
 import subprocess
 import sys
@@ -66,6 +67,8 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import IO, Any, TypedDict, cast
+
+import certifi
 
 from . import __version__, applog, jsonio as json, paths, update_recovery as recovery
 
@@ -111,7 +114,7 @@ STALE_SECONDS = 6 * 3600    # a busy.json older than this is a leftover, whoever
 LOG = os.path.join(paths.LOGS, "update.log")
 # Incoming runtime folders are replaced whole. These also identify legacy runtime folders
 # that can be removed when absent from a release; new builds record their full shipped inventory.
-REPLACE = ("_internal", "unclefarmer", "numpy", "orjson", "pydantic_core", "wx")
+REPLACE = ("_internal", "unclefarmer", "numpy", "orjson", "pydantic_core", "wx", "certifi")
 KEEP_IN = {"agent": ("run",), "data": ("game_texts.json",)}
 # never copied, even if a release carried them: the player's own things, plus bootstrap.exe, which
 # an ordinary update never replaces in place (_install_bootstrap)
@@ -131,7 +134,8 @@ UNPACK_MOST_BYTES = 4 * 1024 ** 3       # all of them
 REQUIRED = (EXE, BOOTSTRAP, "python3*.dll", "wxmsw*_core_*.dll", "wxbase*.dll", "agent/unclefarmer-agent.jar",
             "nvdaControllerClient64.dll", "unclefarmer/native/_routing-*.dll", "data/knowledge.json",
             "data/atlas.json", "data/skills.json", "lang/unclefarmer.pot", "lang/ur/LC_MESSAGES/unclefarmer.mo",
-            "docs/USER_GUIDE.md", "README.html", "LICENSE", "numpy", "orjson", "pydantic_core", "wx")
+            "docs/USER_GUIDE.md", "README.html", "LICENSE", "numpy", "orjson", "pydantic_core", "wx",
+            "certifi/cacert.pem")
 RUNTIME_DIRS = ("numpy", "orjson", "pydantic_core", "wx")
 # A stable release is exactly three numbers (release.py publishes only these); a dev build adds
 # "-dev.<build>", which version_tuple reads as the fourth number, so a fourth number is never a release's.
@@ -247,11 +251,24 @@ class _NoAuthElsewhere(urllib.request.HTTPRedirectHandler):
         return new
 
 
+def _tls_context() -> ssl.SSLContext:
+    """Verify GitHub HTTPS using certifi's bundled CAs plus any valid OS store roots."""
+    context = ssl.create_default_context(cafile=certifi.where())
+    try:
+        context.load_default_certs(ssl.Purpose.SERVER_AUTH)
+    except (OSError, ssl.SSLError):
+        pass
+    return context
+
+
 def _open(url: str, accept: str, timeout: float) -> http.client.HTTPResponse:
     req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": "UncleFarmer/" + __version__})
     if _token() and urllib.parse.urlparse(url).hostname == "api.github.com" and urllib.parse.urlparse(url).scheme == "https":
         req.add_header("Authorization", "Bearer " + _token())
-    return urllib.request.build_opener(_NoAuthElsewhere).open(req, timeout=timeout)
+    return urllib.request.build_opener(
+        _NoAuthElsewhere,
+        urllib.request.HTTPSHandler(context=_tls_context()),
+    ).open(req, timeout=timeout)
 
 
 def _ask(url: str, timeout: float) -> Any:

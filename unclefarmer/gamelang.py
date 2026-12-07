@@ -45,8 +45,11 @@ class _LangState:
 _state = _LangState()
 CHECK_EVERY = 30.0          # seconds between looks at lang.txt (a change needs a game restart anyway)
 CACHE_MOST = 20000
-# commands whose answers carry the game's (translated) words; never chat, casts or raw readings
-COMMANDS = ("mem", "dialog", "said")
+# commands whose answers carry the game's (translated) words; never chat, casts or raw readings. Nor
+# `said`: those lines are read as the server sends them, before the language pack, and putting
+# English through the table can only spoil it
+COMMANDS = ("mem", "dialog")
+SENT = "server_name"        # a being's name as the server sent it (agent 85): never translated
 
 _HOLE = re.compile(r"\{sub\d\{\$(\d+)\}sub\d\}|\$(\d+)")
 _KEY_HOLE = re.compile(r"\{[a-z]\}")
@@ -357,7 +360,7 @@ def english(data: Any, t: Table | None = None) -> Any:
     if jsonio.is_array(data):
         return [english(x, t) for x in data]
     if jsonio.is_object(data):
-        out = {k: english(v, t) for k, v in data.items()}
+        out = {k: v if k == SENT else english(v, t) for k, v in data.items()}
         if data.get("kind") == "player" and isinstance(data.get("name"), str):
             # a player's own name stays as it is, even when it is also a word of the language; only
             # a pet's ("<kind> <name> belongs to <owner>", players to the game) is turned back

@@ -94,7 +94,8 @@ def test_the_news_is_read_every_few_seconds_not_at_every_step() -> None:
 
 
 def test_case_and_spaces_in_the_line_don_t_matter() -> None:
-    w, _news, took = leave([(1020.0, 34, "", "  whale monster bigger :  DAMN Hero, again")])
+    w, _news, took = leave([(1020.0, 34, "", "  whale monster BIGGER:  DAMN Hero doesn't even let go of  rare "
+                                             "and protected animals!")])
     assert took < 40 and any("is dead" in line for line in w.lines)
 
 

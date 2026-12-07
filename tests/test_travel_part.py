@@ -166,7 +166,7 @@ class Bot(TravelMixin):
     def find_entry(self, top: dict[str, Any] | None, pattern: str) -> tuple[int, int] | None:
         return (0, 0)
 
-    def note_dialog(self, d: dict[str, Any], why: str) -> None:
+    def note_dialog(self, d: dict[str, Any], why: str, on_map: int | None = None) -> None:
         self.notes.append(why)
 
     def approach(self, name: str, at: tuple[float, float] | None=None, stand: tuple[float, float] | None=None) -> dict[str, Any] | None:

@@ -83,7 +83,7 @@ class Bot:
     def entry_texts(self, e: dict[str, Any]) -> list[str]:
         return [e] if isinstance(e, str) else list(e)
 
-    def note_dialog(self, d: dict[str, Any], why: str) -> None:
+    def note_dialog(self, d: dict[str, Any], why: str, on_map: int | None = None) -> None:
         self.notes.append(why)
 
     def close_dialogs(self) -> None:

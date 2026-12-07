@@ -119,6 +119,13 @@ def test_an_agent_answer_is_english_but_players_keep_their_names(game: Path) -> 
     assert out["self"]["hp"] == 5
 
 
+def test_the_servers_own_words_are_never_translated(game: Path) -> None:
+    # agent 85: what the server called a being, beside what the language pack shows
+    out = gamelang.english({"entities": [{"id": -1, "kind": "npc", "name": "kızıl akrep", "server_name": "kızıl akrep"}]})
+    assert out["entities"][0] == {"id": -1, "kind": "npc", "name": "Crimson Scorpion", "server_name": "kızıl akrep"}
+    assert "said" not in gamelang.COMMANDS         # read as they came from the server, in English
+
+
 def test_english_changes_nothing(game: Path) -> None:
     (game / "language" / "lang.txt").write_text("english", encoding="utf-8")
     gamelang.forget()

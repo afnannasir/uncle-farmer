@@ -26,13 +26,13 @@ import java.util.Map;
  *          .j  int / .k String            map id / map name
  *          .ad ArrayList<game.K>          bag rows
  *          .aj HashMap<Integer, int[]>    hotkey slots 1..12 -> [type, id]
- *   game.B (entity base)  .e int, .f int type, .g short facing, .h String name, .i/.j int x/y
+ *   game.B (entity base)  .e int, .f int flags, .g short model number, .h String name, .i/.j int x/y
  *   game.ak extends B     .r int hp, .s int max hp                    (players and monsters)
  *
  * Positions are 1000 per tile (live: memory 200000,206270 = packets 200.0,206.27). hp/max hp are
  * stats 1 and 2 of the client's own stat-update handler in game.i, confirmed live 2026-10-01.
- * Level is not read yet: the short fields z/A hold 1032/1033 on us AND on every town NPC, so
- * neither is level. Use `memprobe` to look at the raw fields when identifying more stats.
+ * No being's level is held by the client (ours comes on the sheet). Use `memprobe` to look at the
+ * raw fields when identifying more stats.
  *   game.K extends B      .m int count                                (a bag row; name is .h)
  *
  *   world  .P  int   target mode, cycled by v:  0 all, 1 own side, 2 enemies, 3 NPCs
@@ -85,7 +85,22 @@ final class Memory {
     static final String E_ID = "e";
 
     static final String E_KIND = "f";
-    static final String E_FACING = "g";
+    /** game.B.g, what a being or thing is: a player's class and sex (1 to 16), a species, or an item's
+     *  type (8192 and up equipment, 16384 and up the rest). One number for a whole species, but many
+     *  town NPCs share one. The agent has called it "facing" from its start: both names are given. */
+    static final String E_MODEL = "g";
+    /** game.ak.v: the team a being is in (the game's own test spares those with our number in the
+     *  team PK mode), 0 for none. */
+    static final String E_TEAM = "v";
+    /** game.ak.w: a player's name colour, 4 black, 8 red, 16 yellow (game.ak.k() says it). */
+    static final String E_COLOR = "w";
+    /** game.ak.L: 1 following a path, 2 walking by the keys, 4 attacking, 8 held by the cast just
+     *  reported (about 450 ms, game.k): no step is made then. */
+    static final String E_MOVES = "L";
+    /** game.i.T, IN op=39: how fast we walk, in thousandths of a tile a second. At 0 both of the
+     *  client's walking loops stop. */
+    static final String W_SPEED = "T";
+    static final int CLASSES_END = 16;
     static final String E_NAME = "h";
     static final String E_X = "i";
     static final String E_Y = "j";
@@ -116,15 +131,20 @@ final class Memory {
     static final String W_PROFESSION_KEYS = "al";
     /** json key -> field, per row class. game.M beast: a id, b active, c name, d usable-at ms, e expires-at ms. */
     static final String[][] BEAST_ROW = {{"id", "a"}, {"active", "b"}, {"name", "c"}, {"usable_at", "d"}, {"expires_at", "e"}};
-    /** game.I extends B: e uid, h name; m equipped(1); n o p unnamed ints; q r times (r = expiry ms). */
-    static final String[][] EQUIP_ROW = {{"uid", "e"}, {"type", "g"}, {"name", "h"}, {"equipped", "m"}, {"n", "n"}, {"o", "o"}, {"p", "p"}, {"q", "q"}, {"expires_at", "r"}};
+    /** game.I extends B: e uid, h name; m 1 worn, 0 in the bag, -1 broken; n 1 bound, 2 locked; o its
+     *  quality (0 crude to 5 legendary); p its enhancement level; q usable from and r expires, ms (0:
+     *  no date). n to q go out under those letters too, as before agent 85. */
+    static final String[][] EQUIP_ROW = {{"uid", "e"}, {"type", "g"}, {"name", "h"}, {"equipped", "m"}, {"n", "n"}, {"o", "o"}, {"p", "p"}, {"q", "q"}, {"expires_at", "r"},
+                                         {"bound", "n"}, {"quality", "o"}, {"enhanced", "p"}, {"usable_at", "q"}};
     /** game.f: a skill id (the attack-key map's value), b kind, c name. */
     static final String[][] COMBAT_ROW = {{"id", "a"}, {"kind", "b"}, {"name", "c"}};
     static final String[][] TALENT_ROW = {{"id", "a"}, {"b", "b"}, {"name", "c"}};
     static final String[][] PROFESSION_ROW = {{"id", "a"}, {"name", "b"}};
     static final String[][] PET_ROW = {{"id", "a"}, {"usable_at", "b"}, {"name", "c"}};
-    /** game.K extends B: e uid, g item type (= a hotkey slot's first number), h name, m count; n o p q unnamed. */
-    static final String[][] BAG_ROW = {{"uid", "e"}, {"type", "g"}, {"name", "h"}, {"count", "m"}, {"n", "n"}, {"o", "o"}, {"p", "p"}, {"q", "q"}};
+    /** game.K extends B: e uid, g item type (= a hotkey slot's first number), h name, m count; n 1
+     *  restricted, 2 locked; o usable from and p expires, ms (0: no date); q the word it is counted in. */
+    static final String[][] BAG_ROW = {{"uid", "e"}, {"type", "g"}, {"name", "h"}, {"count", "m"}, {"n", "n"}, {"o", "o"}, {"p", "p"}, {"q", "q"},
+                                       {"bound", "n"}, {"usable_at", "o"}, {"expires_at", "p"}};
 
     private static final int COPY_RETRIES = 5;
 
@@ -390,7 +410,7 @@ final class Memory {
         sb.append('}');
     }
 
-    private static void self(Object world, StringBuilder sb) throws Unavailable {
+    static void self(Object world, StringBuilder sb) throws Unavailable {
         int id = intField(world, W_SELF_ID);
         Object me = selfEntity(world);
         entity(me, id, sb);
@@ -398,6 +418,10 @@ final class Memory {
             sb.setLength(sb.length() - 1);
             sb.append(",\"compass\":").append(intField(me, E_COMPASS)).append('}');
         }
+        sb.setLength(sb.length() - 1);        // (agent 85) whether the game would walk now, and how fast
+        number(sb, "speed", world, W_SPEED);
+        number(sb, "moves", me, E_MOVES);
+        sb.append('}');
         // Level and MP aren't held by the client; they come from the last character sheet we saw.
         if (Sheet.seen != 0 && Sheet.id == id) {
             sb.setLength(sb.length() - 1);
@@ -752,6 +776,7 @@ final class Memory {
         if (alive) {
             everConnected = true;
             closedSince = 0L;
+            Kicked.connected(now);
         } else if (everConnected && closedSince == 0L) {
             closedSince = now;
         }
@@ -770,6 +795,39 @@ final class Memory {
         }
     }
 
+    /** Our character's own object in the game's world, or null with none in it. A login makes a new
+     *  one, so it tells a character that is back from the one the dropped connection left behind. */
+    static Object selfObject() {
+        try {
+            Object world = world();
+            return entityMap(world).get(Integer.valueOf(intField(world, W_SELF_ID)));
+        } catch (Unavailable | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The newest server announcement's number, and the newest one the player has opened: the game
+     *  puts "new" beside the notices menu's announcement while the first is ahead (game.i.m; IN op=67
+     *  writes both; live 2026-12-02: 460 in both, the list's newest entry being [5, 2, 460]). */
+    static final String W_NOTICE_NEWEST = "A";
+    static final String W_NOTICE_READ = "x";
+
+    /** The answer to `notices`: those two, how long the server has sent nothing, and how long it has
+     *  answered no request. */
+    static String notices() {
+        try {
+            Object world = world();
+            long now = System.currentTimeMillis();
+            return "{\"ok\":true,\"announcement\":" + intField(world, W_NOTICE_NEWEST)
+                    + ",\"read\":" + intField(world, W_NOTICE_READ)
+                    + ",\"quiet_ms\":" + World.quiet(now) + ",\"answered_ms\":" + World.answered(now) + "}";
+        } catch (Unavailable u) {
+            return error(u.getMessage());
+        } catch (Throwable t) {
+            return error("failed: " + t);
+        }
+    }
+
     /** For tests: forget what was seen of the connection. */
     static void resetConnection() {
         connectionLookAt = 0L;
@@ -782,6 +840,7 @@ final class Memory {
         int id = intField(world, W_SELF_ID);
         Object me = entityMap(world).get(Integer.valueOf(id));
         if (me == null) throw new Unavailable("noplayer: id " + id + " not in the entity map");
+        if (AutomaticLogin.isLeftBehind(me)) throw new Unavailable("noworld: the game's connection is closed");
         return me;
     }
 
@@ -801,7 +860,7 @@ final class Memory {
         sb.append(']');
     }
 
-    private static void entity(Object e, int id, StringBuilder sb) throws Unavailable {
+    static void entity(Object e, int id, StringBuilder sb) throws Unavailable {
         sb.append("{\"id\":").append(id);
         boolean living = has(e, E_HP) && has(e, E_SIDE);
         int side = living ? shortField(e, E_SIDE) : 0;
@@ -820,13 +879,67 @@ final class Memory {
         sb.append(",\"x\":").append(tiles(x)).append(",\"y\":").append(tiles(y));
         sb.append(",\"rawx\":").append(x).append(",\"rawy\":").append(y);
         sb.append(",\"type\":").append(intField(e, E_KIND));
-        sb.append(",\"facing\":").append(shortField(e, E_FACING));
-        // Only living things (game.ak) carry hp; items and doors don't.
-        if (has(e, E_HP)) {
+        int model = shortField(e, E_MODEL);
+        sb.append(",\"facing\":").append(model).append(",\"model\":").append(model);
+        String sent = Names.other(id, (String) get(e, E_NAME, String.class));
+        if (sent != null) {
+            sb.append(",\"server_name\":");
+            str(sb, sent);
+        }
+        // Only living things (game.ak) carry hp. A piece of equipment has a field of that name too, when
+        // it expires: one lying in sight made the whole reading fail ("fields moved") until agent 85.
+        if (living) {
             sb.append(",\"hp\":").append(intField(e, E_HP));
             sb.append(",\"maxhp\":").append(intField(e, E_MAX_HP));
         }
+        if (living && id >= 0) player(e, model, sb);
+        else if (!living) thing(e, model, sb);
         sb.append('}');
+    }
+
+    /** A player's class, team and name colour (a pet has an id like a player's: its team only). The
+     *  classes in the game's order, from 0: Warrior, Orc, Assassin, Hunter, Mage, Elf, Priest,
+     *  Witcher - the numbers `report` gives. */
+    private static void player(Object e, int model, StringBuilder sb) {
+        if (model >= 1 && model <= CLASSES_END) sb.append(",\"class\":").append((model - 1) / 2);
+        number(sb, "team", e, E_TEAM);
+        Integer color = model <= Protocol.PLAYER_MODEL ? number(e, E_COLOR) : null;      // as game.ak.k()
+        String said = color == null ? null : nameColor(color.intValue());
+        if (said != null) sb.append(",\"name_color\":\"").append(said).append('"');
+    }
+
+    /** As the game says it (game.ak.k()): the first of the three that is on, or null. */
+    static String nameColor(int bits) {
+        return (bits & 4) != 0 ? "black" : (bits & 8) != 0 ? "red" : (bits & 16) != 0 ? "yellow" : null;
+    }
+
+    /** A thing on the ground (game.I equipment, game.K any other item): what its bag row would say. */
+    private static void thing(Object e, int model, StringBuilder sb) {
+        if (model >= Protocol.ITEM_MODEL) {
+            number(sb, "count", e, BAG_COUNT);
+            number(sb, "bound", e, "n");
+        } else if (model >= Protocol.EQUIPMENT_MODEL) {
+            number(sb, "bound", e, "n");
+            number(sb, "quality", e, "o");
+            number(sb, "enhanced", e, "p");
+        }
+    }
+
+    /** An int field, or null when the object has none of that name: a game update may take one of
+     *  these away, and the rest of the reading must still come. */
+    private static Integer number(Object o, String name) {
+        Field f = field(o.getClass(), name);
+        if (f == null || f.getType() != int.class) return null;
+        try {
+            return Integer.valueOf(f.getInt(o));
+        } catch (IllegalAccessException e) {
+            return null;
+        }
+    }
+
+    private static void number(StringBuilder sb, String key, Object o, String name) {
+        Integer v = number(o, name);
+        if (v != null) sb.append(",\"").append(key).append("\":").append(v);
     }
 
     private static void bag(Object world, StringBuilder sb) throws Unavailable {

@@ -403,6 +403,37 @@ class MerchantGearFile(Strict):
     items: list[MerchantGear] = Field(min_length=1)
 
 
+class CraftRecipe(Strict):
+    id: int | None = Field(default=None, ge=1)
+    type: int | None = Field(default=None, ge=1)
+    level: Literal[30, 45, 60, 70, 80, 90, 100]
+    class_: Literal["Warrior", "Orc", "Assassin", "Hunter", "Mage", "Elf", "Priest", "Sorcerer"] = Field(alias="class")
+    piece: str = Field(min_length=1)
+    quality: Literal["normal", "sophisticated", "perfect", "rare"]
+    needs: dict[str, int] = Field(min_length=1)
+    seen: bool
+    weight: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def the_id_says_the_quality(self) -> CraftRecipe:
+        codes = {"normal": 0, "sophisticated": 3, "perfect": 4, "rare": 5}
+        assert all(n > 0 for n in self.needs.values()), "every material is needed at least once"
+        if self.id is not None:
+            assert self.id % 10 == codes[self.quality], "the id's last digit is the quality"
+            assert self.type == self.id // 10, "the piece's type is the id over 10"
+        assert self.id is not None or not self.seen, "a recipe read in game has its id"
+        return self
+
+
+class CraftGearFile(Strict):
+    """data/craft_gear.json: the blacksmith's and Equipment Maker's recipes (engine/craftgear.py)."""
+    about: str = Field(alias="_about")
+    levels: dict[str, int]
+    classes: list[str] = Field(min_length=8, max_length=8)
+    qualities: dict[str, int]
+    recipes: list[CraftRecipe] = Field(min_length=1)
+
+
 class MarketRow(Strict):
     cat: Literal[-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 100, 101, 102]
     name: str = Field(min_length=1)
@@ -526,6 +557,16 @@ class TransportsFile(Strict):
 class BossesFile(Strict):
     source: str
     bosses: dict[str, int]
+    deaths: dict[str, str] = {}      # each field boss's death line, the killer as {c}
+
+    @model_validator(mode="after")
+    def _deaths_are_the_bosses(self) -> BossesFile:
+        for name, line in self.deaths.items():
+            if name not in self.bosses:
+                raise ValueError("a death line for no boss: %s" % name)
+            if "{c}" not in line:
+                raise ValueError("a death line without its killer ({c}): %s" % name)
+        return self
 
 
 class IdName(Strict):
@@ -560,6 +601,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "atlas.json": AtlasFile,
     "ids.json": IdsFile,
     "bosses.json": BossesFile,
+    "craft_gear.json": CraftGearFile,
     "beasts.json": BeastsFile,
     "dungeons.json": DungeonsFile,
     "farms.json": FarmsFile,

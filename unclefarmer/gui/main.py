@@ -16,7 +16,7 @@ import wx
 from .. import applog, messages, paths, settings, shortcuts
 from ..clock import CLOCK, Clock
 from ..i18n import _
-from .common import Handler, ask, buttons, error, group, guide_text, info, labeled, opens, popup_actions, shortcut_label, show_text, tabs
+from .common import Handler, MARGIN, ask, buttons, error, group, guide_text, info, labeled, opens, popup_actions, shortcut_label, show_text, tabs
 from .mainparts import keys
 from .mainparts.carryon import CarryOnMixin
 from .mainparts.chain import ChainMixin
@@ -63,6 +63,7 @@ def action_menu_states(*, available: bool, running: bool, any_running: bool, has
         "character_export": True, "character_import": True,
         "tools_gem": available and not running, "tools_breaker": available and not running,
         "tools_potions": available and not running,
+        "tools_craftgear": available and not running,
         "tools_enhance": available and not running,
         "tools_keyboard": available and not running,
         "tools_chores": available and not running, "tools_gather": available and not running,
@@ -125,7 +126,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.bot_page()
         self.plans_page()
         self.log_page()
-        root.Add(self.nb, 1, wx.EXPAND | wx.ALL, 8)
+        root.Add(self.nb, 1, wx.EXPAND | wx.ALL, MARGIN)
         panel.SetSizer(root)
         self.CreateStatusBar()
 
@@ -276,6 +277,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         tools_menu = menu(_("&Tools"), [command("tools_gem", lambda e: self.open_tool("gem")),
                            command("tools_breaker", lambda e: self.open_tool("break")),
                            command("tools_potions", lambda e: self.open_tool("potions")),
+                           command("tools_craftgear", lambda e: self.open_tool("craftgear")),
                            command("tools_enhance", lambda e: self.open_tool("enhance")),
                            command("tools_chores", lambda e: self.open_tool("chores")),
                            command("tools_gather", lambda e: self.open_tool("gather")),
@@ -671,6 +673,11 @@ you want in the bag; for Medium and Large choose between making them from Smalls
 cheaper) or making them from their own recipe. Missing materials come from the town storehouse and
 the market, cheapest lots first and never above the most a piece you set for each material. Check
 only reads the real fees and says what it would do.
+Tools, Craft equipment (Ctrl+Shift+Q): a list of equipment pieces (level, class, piece, the
+recipe's quality, how many) crafted at your gang's Equipment Maker or a city blacksmith. A normal
+recipe makes any grade, crude to legendary; tick the grades to throw away and the ones that end a
+line, and keep the pieces with a bonus. Missing materials come from the storehouse and the market.
+Check only reads the fees and spends nothing.
 Tools, Gem Maker (Ctrl+G): make a gem (choose which, its level and how many, or as many as you
 can; it gets more Level 1 shards from the storehouse or the Shard Market when you let it), or make
 the most of your bag (every shard into gems, then every colour up as far as it goes). Tools, Equipment Enhancer (Ctrl+Shift+E): your

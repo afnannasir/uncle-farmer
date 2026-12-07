@@ -79,16 +79,47 @@ final class World {
         }
     }
 
+    private static volatile long heard;
+
+    /** Milliseconds since the server last sent anything, -1 before its first message. */
+    static long quiet(long now) {
+        return heard == 0L ? -1L : Math.max(0L, now - heard);
+    }
+
+    private static volatile long answeredAt;
+
+    /** Milliseconds since the server last answered a request for someone's HP and MP (IN op=51, which
+     *  only ever comes as that answer, and is numbers in every language), -1 before its first one. */
+    static long answered(long now) {
+        return answeredAt == 0L ? -1L : Math.max(0L, now - answeredAt);
+    }
+
+    /** A new connection: what the last one answered says nothing about it. */
+    static void forgetAnswers() {
+        answeredAt = 0L;
+    }
+
     /** Reads one message from the server. True when it is ours alone and the game must not see
      *  it: only the sheet that answers our own `ask sheet` (Sheet.inbound). */
     static boolean inbound(byte[] m) {
+        heard = System.currentTimeMillis();        // anything at all, its one-byte sign of life too
         if (m == null || m.length < 2) return false;
         try {
             int op = m[0] & 0xFF;
             if (op == 6) {
+                Kicked.forget();
+                Names.forget();
+                PrivateChat.onServer(AutomaticLogin.chosenServer());
                 changeMap(m);
+            } else if (op == 1) {
+                Kicked.inbound(m);
             } else if (op == 32) {
+                Names.appeared(m);
                 appeared(m);
+            } else if (op == 33) {
+                Names.gone(m);
+            } else if (op == 34) {
+                Names.changed(m);
             } else if (op == 36 || op == 37) {
                 position(m);
             } else if (op == 41) {
@@ -96,8 +127,11 @@ final class World {
             } else if (op == 42) {
                 hpSet(m);
             } else if (op == 62) {
-                return Sheet.inbound(m);
+                if (Sheet.inbound(m)) return true;
+                MenuLog.inbound(m);
+                PrivateChat.menu(m);
             } else if (op == 51) {
+                answeredAt = System.currentTimeMillis();
                 Vitals.inbound(m);
             } else if (op == 60) {
                 if (!Points.inbound(m)) {
@@ -172,7 +206,9 @@ final class World {
 
         Entity e = entity(id);
         if (name != null) e.name = name;
-        if (name != null && id > 0) PrivateChat.learn(id, name);     // a player: its name, for private messages
+        // a player, fused or not, for private messages (a pet's id is positive too: learn leaves out
+        // a name that says whose it is, whole since agent 85)
+        if (name != null && id > 0) PrivateChat.learn(id, name);
         if (pos != null) {
             e.x = Protocol.tiles100(pos[0]);
             e.y = Protocol.tiles100(pos[1]);
@@ -192,8 +228,8 @@ final class World {
      *  bot's reads, and with them our own casts and the hits that make a kill ours. */
     private static final int CASTS_KEPT = 256;
 
-    /** Monster deaths seen in op=41 ("id,0" lines) and op=42 (HP set to 0 by a tick, see
-     *  {@link #hpSet}): [id, ms], newest last. With our casts' hits
+    /** Monster deaths seen in op=41 ("id,0" lines) and op=42 (HP set to 0, see {@link #hpSet}):
+     *  [id, ms], newest last; both may tell one death (kills.py counts it once). With our casts' hits
      *  they tell the bot which monsters it killed or helped kill, whoever struck last - and the
      *  ones its area skills killed that it never selected. */
     private static final java.util.ArrayDeque<long[]> DEATHS = new java.util.ArrayDeque<long[]>();
@@ -374,12 +410,18 @@ final class World {
         return n == 0 ? null : sb.append(']').toString();
     }
 
+    /**
+     * IN op=41, a cast and what it did, as the client reads it (game.N.I): the first CRLF section is
+     * the cast line and then "id,hp" lines, the only ones that say HP. The later sections hold sounds,
+     * forced moves and results, and rows there start with an id too: a target with no sound is
+     * "id,0", which is no death.
+     */
     private static void combat(byte[] m) {
         String text = new String(m, 1, m.length - 1, Protocol.UTF8);
         String[] sections = text.split("\r\n");
         String hits = hits(sections);             // they belong to the packet's own cast line
         String targets = targets(sections);
-        for (String line : text.split("[\r\n]+")) {
+        for (String line : sections[0].split("\n")) {
             int comma = line.indexOf(',');
             if (comma <= 0) continue;
             int comma2 = line.indexOf(',', comma + 1);
@@ -427,13 +469,15 @@ final class World {
      * the entity dead at 0 HP). Damage over time and other ticks arrive here, and a monster that
      * dies to one gets no "id,0" line in op=41: until this was read, such a death was nobody's
      * kill. In one night of a character with damage over time, 119 monsters died this way, 117 of
-     * them after a hit of its own, and not one was counted. The 6-byte form (id and a short) is
-     * another message (game.i.b) and says nothing about HP.
+     * them after a hit of its own, and not one was counted. The short form, an id and a sound alone,
+     * is a death outright: game.i.b(int, short) sets the being's HP to 0 and stops it (until agent 85
+     * it was taken to say nothing about HP, and dropped).
      */
     private static void hpSet(byte[] m) {
-        if (m.length < 9) return;
+        boolean death = m.length == 7;
+        if (!death && m.length < 9) return;
         int id = Protocol.readInt(m, 1);
-        if (id >= 0 || Protocol.readInt(m, 5) > 0) return;
+        if (id >= 0 || (!death && Protocol.readInt(m, 5) > 0)) return;
         ENTITIES.remove(Integer.valueOf(id));
         died(id);
     }

@@ -7,9 +7,11 @@ reads anyway for the bag's load. A run's record is one JSON line in results/<Cha
 The bag's arnebia is kept two ways: what came in (picked up, sold) and what went out (shops,
 fares), each reading's change on its own side, with a reading on both sides of every trade and
 trip so a purchase never cancels out loot. Earnings are what came in, plus what the run's selling
-jobs (selling shards, cleaning the bag) brought; expenses are the items used up, at their stored
-prices; net earnings are the one less the other. A purchase is neither: a potion bought is an
-expense once it is drunk. Experience is counted from the sheet's "upgrading requires N experience":
+jobs (selling shards, cleaning the bag) brought; expenses are what the run bought at the shops, its
+own restocking before or after the farming too; net earnings are the one less the other. An item
+used up is counted, never priced: most potions are made, given, or come from events and the gang,
+and nothing in the bag tells them from bought ones (until 2026-12 each one drunk was an expense at
+the shop's price, whoever had paid for it or nobody). Experience is counted from the sheet's "upgrading requires N experience":
 it falls as experience comes in, and a level-up adds what was left of the old level (what was
 earned into the new one shows up from the next reading on). At the top level there is no such
 line; contribution goes up instead.
@@ -30,7 +32,7 @@ from typing import TYPE_CHECKING, Any, TypeGuard
 
 from . import jsonio as json, knowledge, paths
 from .clock import CLOCK, Clock
-from .engine.botparts.base import STOPPING, note_failure
+from .engine.botparts.base import PausedUnread, STOPPING, note_failure
 from .errors import carry_on
 from .i18n import N_, _
 
@@ -47,18 +49,22 @@ FARMING = "farming"          # a record's kind: farming, or a job that isn't (TO
 TOOL = "tool"
 # The jobs kept apart from farming, by the script command that runs them: on their own from the
 # Tools menu, or inside a farming run (chores before farming, `gem_maker` in a script).
-TOOLS: dict[str, str] = {"buy_collection": N_("Buying collection items"), "gem_maker": N_("Gem Maker"), "gem_breaker": N_("Gem Breaker"), "potion_maker": N_("Potion Maker"), "enhance": N_("Equipment Enhancer"), "chores": N_("Daily chores"),
+SCRIPT = "script"            # a run that never farmed (a survey, a plan stopped on its way): kept apart, by name
+TOOLS: dict[str, str] = {"buy_collection": N_("Buying collection items"), "gem_maker": N_("Gem Maker"), "gem_breaker": N_("Gem Breaker"), "potion_maker": N_("Potion Maker"), "craft_equipment": N_("Craft equipment"), "enhance": N_("Equipment Enhancer"), "chores": N_("Daily chores"),
                          "gather": N_("Gathering"), "sell_collection": N_("Selling the collection"),
                          "sell_shards": N_("Selling shards"), "clean_bag": N_("Cleaning the bag"),
                          "update_shard_prices": N_("Updating shard prices"), "store_items": N_("Storing items"),
                          "restock": N_("Restocking supplies"), "market": N_("Market searcher and buyer"),
                          "bounties": N_("Hunting bounties"), "construction_scan": N_("Construction scanner"),
-                         "transfer": N_("Arnebia transfer")}
+                         "transfer": N_("Arnebia transfer"), "lose_xp": N_("XP loser"),
+                         SCRIPT: N_("Runs that never farmed")}
 # The jobs that turn a farming run's loot into arnebia: what they bring counts in its earnings.
 SELLING = ("sell_shards", "clean_bag")
+RESTOCK = "restock"          # the job that buys supplies: a farming run's own counts in its expenses
 MOVES = ("thrown", "sold", "stored", "bought", "withdrawn")
 OUT = ("thrown", "sold", "stored")      # left the bag after being picked up
 IN = ("bought", "withdrawn")            # came into the bag without being picked up
+DROP_RESET = 600             # the day's drop time back up by more than this: the game day began again
 
 DODGE = 2                    # hit result & 7: the game's own codes (the combat announcer reads them)
 BREAK = 4
@@ -274,17 +280,11 @@ def is_shard(name: str) -> bool:
     return "shard" in name.lower()
 
 
-# Where an item's unit price comes from, for what a run's used-up items cost.
-SHOP = "shop"        # a shop's fixed price, from the game data (the cheapest NPC selling it for arnebia)
-SHARD = "shard"      # the Shard Market's price last read (data/shards.json): it changes, so an estimate
-Price = tuple[int, str]          # (arnebia each, SHOP or SHARD)
-
-
-def unit_prices() -> dict[str, Price]:
-    """{item (lower case): (arnebia each, where the price comes from)} for every item a price is
-    stored for. Shop prices are the game data's own, never changed here: a shop menu's price, else
-    the item record's; shard prices are the Shard Market's last reading (the game menu's Update shard prices)."""
-    out: dict[str, Price] = {}
+def shop_prices() -> dict[str, int]:
+    """{item (lower case): arnebia each} for every item a shop sells for arnebia. The game data's own
+    fixed prices, as knowledge.unit_price takes them: an NPC's own menu (the cheapest one selling
+    it), else the list of its kind of town shop, else the item record's."""
+    out: dict[str, int] = {}
     npcs: list[dict[str, Any]] = knowledge.data().get("npcs", [])
     for npc in npcs:
         goods: list[dict[str, Any]] = npc.get("goods") or []
@@ -293,8 +293,12 @@ def unit_prices() -> dict[str, Price]:
             if g.get("they") != "sell" or g.get("currency") != ARNEBIA or not _whole(price) or price <= 0:
                 continue
             key = str(g.get("item") or "").strip().lower()
-            if key and (key not in out or price < out[key][0]):
-                out[key] = (price, SHOP)
+            if key and (key not in out or price < out[key]):
+                out[key] = price
+    for listed in knowledge.shop_lists().values():
+        for key, price in listed.items():
+            if key not in out and price > 0:
+                out[key] = price
     items: list[dict[str, Any]] = knowledge.data().get("items", [])
     for it in items:
         # the item's own list price (toolboxes, hearthstones, Pet Rice Rolls: the grocers' menus
@@ -302,10 +306,7 @@ def unit_prices() -> dict[str, Price]:
         key = str(it.get("name") or "").strip().lower()
         price = it.get("price")
         if key and key not in out and _whole(price) and price > 0:
-            out[key] = (price, SHOP)
-    for name, price in _prices().items():
-        if _whole(price) and price > 0:
-            out[name] = (price, SHARD)
+            out[key] = price
     return out
 
 
@@ -313,40 +314,24 @@ def _whole(v: object) -> TypeGuard[int]:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
-def spending(used: Mapping[str, int], prices: Mapping[str, Price]) -> dict[str, dict[str, Any]]:
-    """What the used-up items cost: {item: {"n": how many were used, "price": arnebia each or None,
-    "source": SHOP | SHARD | None, "cost": n x price or None}}. An item with no stored price keeps
-    its count and a price of None: it is shown, never counted as free."""
-    out: dict[str, dict[str, Any]] = {}
-    for name, n in used.items():
-        if not _whole(n) or n <= 0:
-            continue
-        known = prices.get(name.strip().lower())
-        if known is None:
-            out[name] = {"n": n, "price": None, "source": None, "cost": None}
-        else:
-            out[name] = {"n": n, "price": known[0], "source": known[1], "cost": n * known[0]}
+def purchases(bought: Mapping[str, int], prices: Mapping[str, int]) -> dict[str, dict[str, int]]:
+    """What was bought at the shops: {item: {"n": how many, "cost": arnebia, "unpriced": how many of
+    them have no stored price, and so no cost}}."""
+    out: dict[str, dict[str, int]] = {}
+    for name, n in bought.items():
+        if _whole(n) and n > 0:
+            price = prices.get(name.strip().lower())
+            out[name] = {"n": n, "cost": n * (price or 0), "unpriced": 0 if price else n}
     return out
 
 
-def _add_spending(dst: dict[str, dict[str, Any]], src: Mapping[str, Any] | None) -> None:
-    """Add one record's spending to a total: counts and costs add up; the unit price is the last
-    record's, and "varied" says the records had different ones (the cost is still exact)."""
-    for name, s in (src or {}).items():
-        if not json.is_object(s) or not _whole(s.get("n")):
-            continue
-        d = dst.setdefault(name, {"n": 0, "price": None, "source": None, "cost": None})
-        d["n"] += s["n"]
-        price: object = s.get("price")
-        cost: object = s.get("cost")
-        if _whole(price) and _whole(cost):
-            if d["price"] is not None and d["price"] != price:
-                d["varied"] = True
-            d["price"], d["source"] = price, s.get("source")
-            before: int = d["cost"] or 0
-            d["cost"] = before + cost
-        else:
-            d["unpriced"] = d.get("unpriced", 0) + s["n"]
+def _add_purchases(dst: dict[str, dict[str, int]], src: Mapping[str, Any] | None) -> None:
+    for name, row in (src or {}).items():
+        if json.is_object(row):
+            d = dst.setdefault(name, {"n": 0, "cost": 0, "unpriced": 0})
+            for k in d:
+                v: object = row.get(k)
+                d[k] += v if _whole(v) else 0
 
 
 class _Part:
@@ -360,6 +345,7 @@ class _Part:
         self.arnebia_in = self.arnebia_out = 0   # the bag's arnebia: what came in, what went out
         self.gains = {"contribution": 0, "merit": 0}
         self.xp = self.levels = 0
+        self.xp_lost = 0                      # what the next level needs went up: a death, the XP loser
         self.kills = self.deaths = 0
         self.chests = 0                       # treasure chests opened while farming
 
@@ -379,7 +365,8 @@ class _Part:
 
     def busy(self) -> bool:
         return bool(any(self.changes.values()) or any(any(v.values()) for v in self.moved.values())
-                    or any(self.gains.values()) or self.xp or self.kills or self.deaths or self.chests)
+                    or any(self.gains.values()) or self.xp or self.xp_lost or self.kills or self.deaths
+                    or self.chests)
 
 
 class _MapPart:
@@ -441,16 +428,24 @@ class Tally:
         self.sheet0: dict[str, int] | None = None   # {contribution, xp_needed, level, merit} at the first sheet
         self.sheet: dict[str, int] | None = None
         self.drop_left: int | None = None   # seconds of the day's drop time left, at the last sheet seen
+        self.drop_at = 0.0                  # ... the clock time it was seen at
+        # The run ends that long before the drop time is out (drop_stop: what is kept, and the few
+        # minutes it runs on after we leave), None when it doesn't end with the drop time
+        self.drop_margin: float | None = None
+        self.drop_base: int | None = None   # the drop time left the drop time used is counted down from
+        self.drop_used = 0.0                # seconds of the day's drop time the run used
+        self.drop_day = ""                  # the game day drop_base was read on
         self.counters = (0, 0)       # the bot's kills and deaths at the last reading
         self.maps: list[int] = []
         self.by_map: dict[int, _MapPart] = {}    # farming, map by map (on_map)
         self.farm_map: int | None = None         # the map being farmed now, None between farms
         self.map_since = self.started            # when farm_map's time was last counted
+        self.map_on = False                      # ... and whether we were on it, farming, then
         self.combat = CombatStats(clock)
         self.combat.on = self.main == FARMING
         self.last_update = 0.0
         self.prices = _prices()
-        self.unit_prices = unit_prices()   # what used-up items cost, as stored when the run began
+        self.shop_prices = shop_prices()
         self.saved = False                 # save() writes a run's records once, however often it is called
         self.spoken = self.clock.time()    # for the spoken progress lines (results_every)
         self.deadlines: list[float] = []   # clock times the run ends at the latest (deadline())
@@ -487,6 +482,8 @@ class Tally:
             mid = bot.map_id()
         except STOPPING:
             raise                       # a stop, a death or a lost agent must not read as "no stats"
+        except PausedUnread:
+            return                      # the game gone as the run pauses or ends: no reading, no failure
         except Exception as e:          # a reading is a convenience; never stop a run for it
             note_failure(bot, "the run's statistics", e)
             return
@@ -499,7 +496,10 @@ class Tally:
         with self.lock:
             part = self._part()
             here = self._on_the_farm(mid)
-            self._count_map_time(now, here is not None)
+            # the clock now, not before the readings: a pause or a reconnection inside them counted
+            # the map's time up to later already. On the map whatever we do there: a pause or a job
+            # on it is no trip away from it
+            self._count_map_time(self.clock.time(), self.farm_map is not None and mid == self.farm_map)
             if bag:
                 if self.bag0 is None:
                     self.bag0 = dict(bag)
@@ -533,10 +533,19 @@ class Tally:
         """A farm of map mid begins (None: it is over). From now on what farming gains on that map
         is also counted for it, map by map."""
         with self.lock:
-            self._count_map_time(self.clock.time(), True)
+            self._count_map_time(self.clock.time(), self.map_on)
             self.farm_map = int(mid) if mid else None
+            self.map_on = self.farm_map is not None      # a farm begins where it farms
             if self.farm_map is not None:
                 self.by_map.setdefault(self.farm_map, _MapPart())
+
+    def leave_map(self, mid: int | None) -> None:
+        """A trip sets out from map mid: the farmed map's time is counted up to now if we were on it,
+        and none of the trip is (nothing may be read on the way: a death's way back, a flight to town,
+        then the first reading back on the map)."""
+        with self.lock:
+            self._count_map_time(self.clock.time(), mid is not None and mid == self.farm_map)
+            self.map_on = False
 
     def _on_the_farm(self, mid: int | None) -> _MapPart | None:
         """The farmed map's part when a reading made on map mid counts for it: farming, on it."""
@@ -545,10 +554,15 @@ class Tally:
         return self.by_map.setdefault(self.farm_map, _MapPart())
 
     def _count_map_time(self, now: float, on_it: bool) -> None:
-        """The time since the last count goes to the farmed map when we were farming on it."""
-        if self.farm_map is not None and self.doing == FARMING and on_it:
-            self.by_map.setdefault(self.farm_map, _MapPart()).seconds += max(0.0, now - self.map_since)
-        self.map_since = now
+        """The time since the last count goes to the farmed map when we were farming on it at both
+        ends (on_it: now). A time before the last count changes nothing: going back to it would count
+        the time between twice (a game read for minutes, with pauses and resumes inside the reading,
+        once counted 4 hours of map in an 8 minute run)."""
+        if now < self.map_since:
+            return
+        if self.farm_map is not None and self.doing == FARMING and on_it and self.map_on:
+            self.by_map.setdefault(self.farm_map, _MapPart()).seconds += now - self.map_since
+        self.map_since, self.map_on = now, on_it
 
     def note_sheet(self, sheet: dict[str, Any] | None) -> None:
         with self.lock:
@@ -557,7 +571,12 @@ class Tally:
     def _note_sheet(self, sheet: dict[str, Any] | None) -> None:
         left = drop_left(sheet)
         if left is not None:
-            self.drop_left = left
+            # the drop time used from what the game said, not from its age: the same sheet read again
+            # later is older, not a drop time that fell (in town, in a dungeon it doesn't)
+            said: object = (sheet or {}).get("drop_seconds")
+            if _whole(said):
+                self._count_drop(said)
+            self.drop_left, self.drop_at = left, self.clock.time()
         if not sheet or sheet.get("level", -1) < 0:
             return
         cur: dict[str, int] = {k: sheet.get(k, -1) for k in ("contribution", "xp_needed", "level", "merit")}
@@ -574,11 +593,42 @@ class Tally:
             if cur["level"] == prev["level"]:
                 if cur["xp_needed"] >= 0 and prev["xp_needed"] >= 0:
                     part.xp += max(0, prev["xp_needed"] - cur["xp_needed"])
+                    part.xp_lost += max(0, cur["xp_needed"] - prev["xp_needed"])
             elif cur["level"] > prev["level"]:
                 part.levels += cur["level"] - prev["level"]
                 if prev["xp_needed"] >= 0:
                     part.xp += prev["xp_needed"]
         self.sheet = cur
+
+    def _count_drop(self, left: int) -> None:
+        """The drop time used: each fall of the drop time left the game says while the run isn't paused (what the
+        player farms by hand isn't the run's; a job on the way is farming's tail, the drop time runs
+        on a few minutes after the monsters). A small rise is a reading's rounding and changes
+        nothing; a big one, or a reading on another game day, is the day starting again, counted from
+        anew."""
+        base = self.drop_base
+        day = game_day_of(self.clock.time())
+        if base is None or self.doing is None or left > base + DROP_RESET or day != self.drop_day:
+            self.drop_base, self.drop_day = left, day
+        elif left < base:
+            self.drop_used += base - left
+            self.drop_base = left
+
+    def drop_stop(self, margin: float | None) -> None:
+        """The run ends `margin` seconds before the drop time is out (None: not with the drop time):
+        Time remaining counts down to it too."""
+        with self.lock:
+            self.drop_margin = margin
+
+    def _drop_end(self, end: float) -> float | None:
+        """The clock time the drop time stops the run at, from the last sheet seen (counted down
+        since while farming), or None."""
+        if self.drop_margin is None or self.drop_left is None:
+            return None
+        left = self.drop_left - self.drop_margin
+        if self.doing == FARMING and self.map_on:
+            left -= max(0.0, end - self.drop_at)       # (not on a trip, in town: it doesn't fall there)
+        return end + max(0.0, left)
 
     def moved(self, how: str, item: str, n: int) -> None:
         """The bot moved n of item itself: how is one of MOVES (thrown, sold, stored, bought,
@@ -609,7 +659,7 @@ class Tally:
             self.update(bot, force=True)        # outside the lock: it reads the game
         with self.lock:
             now = self.clock.time()
-            self._count_map_time(now, True)
+            self._count_map_time(now, self.map_on)       # (where we are hasn't changed)
             if self.doing is None:
                 self.paused_s += now - self.since
             else:
@@ -694,9 +744,8 @@ class Tally:
             "items": {n: d for n, d in changes.items() if n.lower() != ARNEBIA and not is_shard(n)},
             "picked": picked, "used": used, "moved": moved,
             "arnebia_in": part.arnebia_in, "arnebia_out": part.arnebia_out,
-            "spent": spending(used, self.unit_prices),
             "contribution": part.gains["contribution"], "merit": part.gains["merit"],
-            "experience": part.xp, "levels": part.levels,
+            "experience": part.xp, "experience_lost": part.xp_lost, "levels": part.levels,
             "level": s1.get("level", -1), "xp_needed": s1.get("xp_needed", -1),
         }
         if self.chain:
@@ -704,8 +753,19 @@ class Tally:
         if farming:
             # what the run's own selling jobs brought in, from loot farming picked up
             rec["sales"] = sum(p.arnebia_in for k, p in self.parts.items() if k in SELLING)
+            paid: dict[str, dict[str, int]] = {}
+            for k in (FARMING, RESTOCK):
+                if k in self.parts:
+                    _add_purchases(paid, purchases(self.parts[k].moved["bought"], self.shop_prices))
+            rec["purchases"] = paid
             rec["maps"] = list(self.maps)
             rec["by_map"] = self._by_map(end)
+            # the farming time: on the maps farmed, not the trips, the town or the waits between
+            on_maps = sum(float(m["minutes"]) for m in rec["by_map"].values())
+            if not on_maps and part.kills:
+                on_maps = seconds / 60.0     # fights with no farm of its own (following a player)
+            rec["farm_minutes"] = round(min(on_maps, seconds / 60.0), 1)
+            rec["drop_minutes"] = round(self.drop_used / 60.0, 1) if self.drop_base is not None else None
             rec["combat"] = self.combat.result()
             rec["shard_value"] = sum(v * self.prices.get(n.lower(), 0) for n, v in picked.items() if is_shard(n))
         else:
@@ -716,6 +776,9 @@ class Tally:
             # Time remaining: to the earliest end (a pause doesn't move it - a plan's time limit
             # and its stop time are both clock times), none known: None; a finished run: 0.
             ends = self.ends_at()
+            drop_end = self._drop_end(end) if key == FARMING else None
+            if drop_end is not None:
+                ends = drop_end if ends is None else min(ends, drop_end)
             if self.ended is not None:
                 rec["remaining_minutes"] = 0.0
             elif ends is not None:
@@ -730,7 +793,7 @@ class Tally:
         out: dict[str, dict[str, Any]] = {}
         for mid, mp in self.by_map.items():
             rec = mp.record()
-            if mid == self.farm_map and self.doing == FARMING:
+            if mid == self.farm_map and self.doing == FARMING and self.map_on:
                 rec["minutes"] = round((mp.seconds + max(0.0, end - self.map_since)) / 60.0, 1)
             if rec["minutes"] or rec["kills"]:
                 out[str(mid)] = rec
@@ -753,7 +816,7 @@ class Tally:
         lines: list[str] = []
         for r in records:
             empty = not (r["kills"] or r["deaths"] or r["arnebia"] or r["picked"] or r["used"]
-                         or r["contribution"] or r["experience"])
+                         or r["contribution"] or r["experience"] or r.get("experience_lost"))
             if empty and (r["minutes"] < 0.5 or len(records) > 1):
                 continue                 # nothing happened (a script that only ran the chores); don't clutter
             lines.append(json.dumps(r, ensure_ascii=False) + "\n")
@@ -878,15 +941,16 @@ def adopt_old_file(who: str) -> bool:
 def _merge(old: str, own: str) -> bool:
     """The old file's records ahead of the own file's (they are older), none twice; then the old
     file goes. A failure on the way leaves both whole (the own file is written to a copy first)."""
-    with open(old, encoding="utf-8-sig") as f:
+    # surrogateescape: bytes that aren't text are copied as they are
+    with open(old, encoding="utf-8-sig", errors="surrogateescape") as f:
         before = [line.rstrip("\n") + "\n" for line in f if line.strip()]
-    with open(own, encoding="utf-8-sig") as f:
+    with open(own, encoding="utf-8-sig", errors="surrogateescape") as f:
         after = [line.rstrip("\n") + "\n" for line in f if line.strip()]
     have = {line.strip() for line in after}
     added = [line for line in before if line.strip() not in have]
     if added:
         copy_path = own + ".merging"
-        with open(copy_path, "w", encoding="utf-8") as f:
+        with open(copy_path, "w", encoding="utf-8", errors="surrogateescape") as f:
             f.writelines(added + after)
             f.flush()
             os.fsync(f.fileno())
@@ -911,27 +975,43 @@ def runs(character: str, since: float | None = None, kind: str | None = FARMING,
          until: float | None = None) -> list[Record]:
     """Saved records of a character, oldest first; since/until = the clock times a run must have
     started in (from since, before until); kind = FARMING, TOOL or None for both."""
-    out: list[Record] = []
+    every: list[Record] = []
     seen: set[str] = set()
+    restocks: dict[str, dict[str, Any]] = {}       # a run's start -> what its own restocking bought
     try:
         # utf-8-sig: a byte order mark at the start made the first record unreadable, and it was lost
-        with open(_readable(character), encoding="utf-8-sig") as f:
+        # errors: a byte that isn't text spoils its own line only, not the whole history
+        with open(_readable(character), encoding="utf-8-sig", errors="replace") as f:
             for line in f:
                 r = _record(line)
-                if r is None or (kind is not None and r.get("kind") != kind):
+                if r is None:
                     continue
-                if since is not None or until is not None:
-                    started = start_time(r)
-                    if started is None or (since is not None and started < since) \
-                            or (until is not None and started >= until):
-                        continue        # (a record whose start can't be read can't be in a period)
                 key = line.strip()
                 if key in seen:
                     continue            # the same record written twice: its kills and usage count once
                 seen.add(key)
-                out.append(r)
+                every.append(r)
     except OSError:
         pass
+    # a run carried on after an interruption is one run: none of its parts is put apart for not farming
+    chained = {str(r["chain"]) for r in every if r.get("chain")}
+    out: list[Record] = []
+    for r in every:
+        if not r.get("chain") and str(r.get("start")) not in chained:
+            settle_kind(r)
+        if r.get("tool") == RESTOCK:
+            _add_purchases(restocks.setdefault(str(r.get("start")), {}), _bought(r))
+        if kind is not None and r.get("kind") != kind:
+            continue
+        if since is not None or until is not None:
+            started = start_time(r)
+            if started is None or (since is not None and started < since) \
+                    or (until is not None and started >= until):
+                continue        # (a record whose start can't be read can't be in a period)
+        out.append(r)
+    for r in out:
+        if r.pop("restock_apart", False):
+            _add_purchases(r["purchases"], restocks.get(str(r.get("start"))))
     return out
 
 
@@ -963,9 +1043,26 @@ def _record(line: str) -> Record | None:
     if not json.is_object(raw):
         return None
     try:
-        return upgrade(raw)
+        r = upgrade(raw)
     except (ValueError, AttributeError, TypeError):
         return None
+    return r if _sound(r) else None
+
+
+def _counts(v: object) -> bool:
+    """{name: number}, or nothing."""
+    return v is None or (json.is_object(v) and all(
+        isinstance(n, (int, float)) and not isinstance(n, bool) for n in v.values()))
+
+
+def _sound(r: Record) -> bool:
+    """The record's tables have the shape the reports read."""
+    return (all(_counts(r.get(k)) for k in ("shards", "items", "picked", "used"))
+            and all(r.get(k) is None or (json.is_object(r[k]) and all(json.is_object(v) and _counts(v) for v in r[k].values()))
+                    for k in ("moved", "purchases"))
+            and (r.get("by_map") is None or (json.is_object(r["by_map"])
+                                             and all(str(k).isdecimal() and json.is_object(v) and _counts(v.get("shards"))
+                                                     for k, v in r["by_map"].items()))))
 
 
 def start_time(r: Record) -> float | None:
@@ -1004,34 +1101,77 @@ def upgrade(r: Record) -> Record:
         r["picked"] = {n: d for n, d in net.items() if d > 0}
         r["used"] = {n: -d for n, d in net.items() if d < 0}
         r["moved"] = {}
-    if "spent" not in r:
-        # from before spending was kept: costed at the prices stored now (shown as estimates anyway)
-        used: dict[str, int] = r.get("used") or {}
-        r["spent"] = spending(used, _current_prices())
     if "arnebia_in" not in r:
         # from before the arnebia was kept both ways: only its net change is known
         change: object = r.get("arnebia", 0)
         whole = change if _whole(change) else 0
         r["arnebia_in"], r["arnebia_out"] = max(0, whole), max(0, -whole)
         r["earnings_from_net"] = True
+    if r["kind"] == FARMING and "purchases" not in r:
+        # from before they were kept: what the bot bought, at the shops' fixed prices. A net change
+        # has the purchases in it already. The run's own restocking is a record apart (runs adds it).
+        r["purchases"] = {} if r.get("earnings_from_net") else _bought(r)
+        r["restock_apart"] = True
+    if r["kind"] == FARMING:
+        _farm_time(r)
     return r
 
 
-_price_cache: dict[str, Price] | None = None
+def _is_num(v: object) -> TypeGuard[int | float]:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def _current_prices() -> dict[str, Price]:
-    """unit_prices(), read once rather than once per old record."""
+def _num(v: object) -> float:
+    return float(v) if _is_num(v) else 0.0
+
+
+def _farm_time(r: Record) -> None:
+    """A farming record's farming time (farm_minutes): records from before it was kept have the
+    time on the maps farmed (by_map), else only the run's whole time. Never more than the run's
+    time: a run's map time was once counted several times over (Tally._count_map_time), so its
+    maps are brought down to the run's time, each in its share."""
+    minutes: object = r.get("minutes")
+    run = _num(minutes)
+    maps: object = r.get("by_map")
+    on_maps = sum(_num(m.get("minutes")) for m in maps.values() if json.is_object(m)) if json.is_object(maps) else None
+    if not on_maps and r.get("kills"):
+        on_maps = None                  # fights with no farm of its own (following a player): all its time
+    farm = _num(r["farm_minutes"]) if "farm_minutes" in r else on_maps if on_maps is not None else run
+    if not _is_num(minutes):
+        r["farm_minutes"] = round(farm, 1)        # (no run time to hold it to)
+        return
+    r["farm_minutes"] = round(min(farm, run), 1)
+    if on_maps is not None and on_maps > run + 0.1 and json.is_object(maps):
+        share = run / on_maps
+        r["by_map"] = {k: (dict(m, minutes=round(_num(m.get("minutes")) * share, 1)) if json.is_object(m) else m)
+                       for k, m in maps.items()}
+
+
+def settle_kind(r: Record) -> Record:
+    """A finished farming run that never farmed (no kill, no time on a farmed map: a survey of the
+    NPCs, a script that only walks and talks, a plan stopped on its way to the farm) is no farming: it
+    goes with the other jobs, under its own name, so its time is never farming time."""
+    if r.get("kind") == FARMING and not r.get("kills") and not _num(r.get("farm_minutes")):
+        r["kind"], r["tool"] = TOOL, SCRIPT
+    return r
+
+
+def _bought(r: Record) -> dict[str, dict[str, int]]:
+    """What a saved record's job bought itself, at the shops' prices ({} when it isn't as we write it)."""
+    moved: object = r.get("moved")
+    bought: object = moved.get("bought") if json.is_object(moved) else None
+    return purchases(bought, _shop_prices()) if json.is_object(bought) else {}
+
+
+_price_cache: dict[str, int] | None = None
+
+
+def _shop_prices() -> dict[str, int]:
+    """shop_prices(), read once rather than once per old record (they are the game's, and fixed)."""
     global _price_cache
     if _price_cache is None:
-        _price_cache = unit_prices()
+        _price_cache = shop_prices()
     return _price_cache
-
-
-def forget_prices() -> None:
-    """After the prices changed (the game menu's Update shard prices): old records are costed afresh."""
-    global _price_cache
-    _price_cache = None
 
 
 def _merge_side(dst: dict[str, Any], src: dict[str, Any]) -> None:
@@ -1101,17 +1241,17 @@ def add_up(results: Iterable[Record]) -> Record:
     results = [upgrade(dict(r)) for r in results]
     total: Record = {"runs": len(results), "minutes": 0.0, "paused_minutes": 0.0, "kills": 0, "deaths": 0, "chests": 0,
              "arnebia": 0, "arnebia_in": 0, "arnebia_out": 0, "sales": 0,
-             "shards": {}, "shard_value": 0, "contribution": 0, "merit": 0, "experience": 0,
-             "levels": 0, "items": {}, "picked": {}, "used": {}, "moved": {}, "spent": {}, "level": -1, "xp_needed": -1,
+             "shards": {}, "shard_value": 0, "contribution": 0, "merit": 0, "experience": 0, "experience_lost": 0,
+             "levels": 0, "items": {}, "picked": {}, "used": {}, "moved": {}, "purchases": {}, "level": -1, "xp_needed": -1,
              "combat": None, "kind": results[0]["kind"] if results else FARMING}
     for r in results:
         for k in ("minutes", "paused_minutes", "kills", "deaths", "chests", "arnebia", "arnebia_in", "arnebia_out", "sales",
-                  "shard_value", "contribution", "merit", "experience", "levels"):
+                  "shard_value", "contribution", "merit", "experience", "experience_lost", "levels"):
             v = r.get(k, 0)
             total[k] += v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
         for k in ("shards", "items", "picked", "used"):
             _add(total[k], r.get(k))
-        _add_spending(total["spent"], r.get("spent"))
+        _add_purchases(total["purchases"], r.get("purchases"))
         moved: dict[str, dict[str, int]] = r.get("moved") or {}
         for how, items in moved.items():
             _add(total["moved"].setdefault(how, {}), items)
@@ -1133,6 +1273,13 @@ def add_up(results: Iterable[Record]) -> Record:
                 combat["last_kill"] = c["last_kill"]
     total["minutes"] = round(total["minutes"], 1)
     total["paused_minutes"] = round(total["paused_minutes"], 1)
+    if total["kind"] == FARMING:
+        total["farm_minutes"] = round(sum(_num(r.get("farm_minutes")) for r in results), 1)
+        # the drop time used by the runs that say it (older ones didn't keep it), and how many don't
+        drops = [r.get("drop_minutes") for r in results]
+        known = [_num(d) for d in drops if _is_num(d)]
+        total["drop_minutes"] = round(sum(known), 1) if known else None
+        total["drop_unknown"] = len(drops) - len(known)
     if total["kind"] == TOOL and len({r.get("tool") for r in results}) == 1:
         total["tool"] = results[0].get("tool")
     return total
@@ -1204,25 +1351,43 @@ def _clock(minutes: object, up: bool = False) -> str:
     return "%02d:%02d" % (h, m)
 
 
-def earnings(r: Record) -> tuple[int, int | None, int]:
+def earnings(r: Record) -> tuple[int, int, int]:
     """(earnings so far, total expenses, net earnings) of a farming record, in arnebia. Earnings:
     the arnebia that came into the bag (picked up, sold) and what the run's selling jobs brought;
-    expenses: the items used up at their stored prices (None when nothing used up has a price);
-    items with no stored price are left out, as in the spending lines. Purchases are neither."""
+    expenses: what the run bought at the shops. Items used up, taken out of the storehouse or
+    thrown away cost nothing here, and fares are no purchase."""
     def num(v: object) -> int:
         return v if _whole(v) else 0
     gross = num(r.get("arnebia_in")) + num(r.get("sales"))
-    spent: dict[str, dict[str, Any]] = r.get("spent") or {}
-    costs = [s["cost"] for s in spent.values() if json.is_object(s) and _whole(s.get("cost"))]
-    expenses = sum(costs) if costs else None
-    return gross, expenses, gross - (expenses or 0)
+    bought: dict[str, dict[str, int]] = r.get("purchases") or {}
+    expenses = sum(num(row.get("cost")) for row in bought.values())
+    return gross, expenses, gross - expenses
 
 
 def _time_lines(r: Record) -> list[str]:
-    """Time used (farming time) and kills; a single run's Time remaining, a period's number of runs;
-    the time paused."""
-    out = [_("Time used: {used}, {kills} kills, {deaths} deaths", used=_clock(r.get("minutes", 0) or 0),
+    """Farming time (on the maps farmed) and kills; the run's time apart from its jobs and pauses,
+    with what of it went to trips and waits; the day's drop time used; a single run's Time remaining,
+    a period's number of runs; the time paused."""
+    from .engine.plan import DROP_DAY       # here: the plans module reads the atlas
+    farm = _num(r.get("farm_minutes", r.get("minutes")))
+    out = [_("Farming time: {used}, {kills} kills, {deaths} deaths", used=_clock(farm),
              kills=r.get("kills", 0), deaths=r.get("deaths", 0))]
+    run = _num(r.get("minutes"))
+    other = round(run) - round(farm)        # (as the two times read: 06:49 and 06:42 leave 00:07)
+    if other >= 1:
+        out.append(_("Time apart from jobs and pauses: {run}, of which {other} trips and waits", run=_clock(run),
+                     other=_clock(other)))
+    else:
+        out.append(_("Time apart from jobs and pauses: {run}", run=_clock(run)))
+    drop = r.get("drop_minutes")
+    unknown = r.get("drop_unknown")
+    if _is_num(drop) and _whole(unknown) and unknown > 0:
+        out.append(_("Drop time used: {used} ({n} of the runs don't say)", used=_clock(drop), n=unknown))
+    elif _is_num(drop) and ("runs" in r or drop > DROP_DAY):
+        # (several runs, or one across the start of a game day: more than one day's)
+        out.append(_("Drop time used: {used}", used=_clock(drop)))
+    elif _is_num(drop):
+        out.append(_("Drop time used: {used} (the game gives {day} a day)", used=_clock(drop), day=_clock(DROP_DAY)))
     if r.get("chests"):
         out.append(_("Chests opened: {n}", n=r["chests"]))
     if "runs" in r:
@@ -1238,22 +1403,17 @@ def _time_lines(r: Record) -> list[str]:
 
 def _earnings_lines(r: Record) -> list[str]:
     gross, expenses, net = earnings(r)
-    spent: dict[str, dict[str, Any]] = r.get("spent") or {}
-    shards = any(json.is_object(s) and s.get("source") == SHARD and _whole(s.get("cost")) for s in spent.values())
-    unpriced = sum(s.get("unpriced", 0) if _whole(s.get("cost")) else (s.get("n") or 0)
-                   for s in spent.values() if json.is_object(s))
+    bought: dict[str, dict[str, int]] = r.get("purchases") or {}
+    unpriced = sum(row.get("unpriced") or 0 for row in bought.values())
     out = [_("Earnings so far: {n} arnebia (picked up and sold)", n=_n(gross))]
-    line = _("Total expenses: {n} arnebia (items used up, at their stored prices)", n=_n(expenses or 0))
-    if shards:
-        line += _(" - estimated: it includes shards")
+    line = _("Total expenses: {n} arnebia (bought at the shops)", n=_n(expenses))
     if unpriced:
-        line += _(" - {n} used up with no stored price, not counted", n=_n(unpriced))
+        line += _(" - {n} bought with no stored price, not counted", n=_n(unpriced))
     out.append(line)
     out.append(_("Net earnings: {n} arnebia", n=("+" if net > 0 else "") + _n(net)))
     paid = r.get("arnebia_out")
     if _whole(paid) and paid > 0:
-        out.append(_("Arnebia paid out at shops and for fares: {n} (a bought item is an expense once it is used up)",
-                     n=_n(paid)))
+        out.append(_("Arnebia paid out while farming, fares included: {n}", n=_n(paid)))
     if r.get("earnings_from_net"):
         out.append(_("Older runs kept only the bag's net arnebia change: their earnings are counted from that"))
     return out
@@ -1399,40 +1559,14 @@ def _moved_lines(moved: dict[str, dict[str, int]], hows: Iterable[str]) -> list[
     return out
 
 
-def _spent_line(name: str, s: dict[str, Any]) -> str:
-    each = _("about {price}", price=_n(s["price"])) if s.get("varied") else _n(s["price"])
-    line = _("{item}: {n} used x {price} = {cost} arnebia", item=name, n=_n(s["n"]), price=each, cost=_n(s["cost"]))
-    if s.get("unpriced"):
-        line += " " + _("(and {n} more with no price then)", n=_n(s["unpriced"]))
-    return "    " + line
-
-
-def _spending_lines(spent: dict[str, dict[str, Any]] | None) -> list[str]:
-    """What the used-up items cost, from the prices stored when the run was saved: shop items at
-    the shop's fixed price, shards at the Shard Market price last read - which changes, so those
-    are said to be estimates before they are listed. Items used without a stored price are named,
-    never counted as free. Bought items are not here: buying is not using."""
-    spent = spent or {}
-    priced = {n: s for n, s in spent.items() if _whole(s.get("cost")) and _whole(s.get("price")) and s.get("n")}
-    unpriced = sorted((n for n, s in spent.items() if n not in priced and s.get("n")), key=str.lower)
-    if not priced and not unpriced:
-        return []
-    out = [_("Arnebia spent on items used up (from the stored prices; bought items are not counted here):")]
-    shop = _biggest({n: s["cost"] for n, s in priced.items() if s.get("source") != SHARD})
-    shards = _biggest({n: s["cost"] for n, s in priced.items() if s.get("source") == SHARD})
-    if shop:
-        out.append(_("At the shops' fixed prices:"))
-        out += [_spent_line(n, priced[n]) for n, _c in shop]
-    if shards:
-        out.append(_("Shard prices change at the Shard Market, so these prices are estimated:"))
-        out += [_spent_line(n, priced[n]) for n, _c in shards]
-    if priced:
-        total = sum(s["cost"] for s in priced.values())
-        out.append(_("Total arnebia spent on items used: {n}", n=_n(total)) +
-                   (_(" (estimated: it includes shards)") if shards else ""))
-    if unpriced:
-        out.append(_("No price stored, not counted: {list}", list=", ".join(
-            "%s %s" % (_n(spent[n]["n"]), n) for n in unpriced)))
+def _purchase_lines(bought: dict[str, dict[str, int]] | None) -> list[str]:
+    """What the run bought, the dearest first, each with what it cost."""
+    rows = sorted((bought or {}).items(), key=lambda kv: (-(kv[1].get("cost") or 0), kv[0].lower()))
+    out = [_("Bought:")] if rows else []
+    for name, row in rows:
+        n, cost = _n(row.get("n") or 0), row.get("cost") or 0
+        out.append("    " + (_("{n} {item} for {cost} arnebia", n=n, item=name, cost=_n(cost)) if cost
+                             else "%s %s" % (n, name)))
     return out
 
 
@@ -1444,7 +1578,7 @@ def report(r: Record, title: str) -> str:
     r = upgrade(dict(r))
     if r.get("kind") == TOOL:
         return _tool_report(r, title)
-    m = r.get("minutes", 0) or 0
+    m = _num(r.get("farm_minutes"))         # what "an hour" is worked out from: the farming time
     lines = [title] + _time_lines(r)
     head = len(lines)
 
@@ -1457,6 +1591,8 @@ def report(r: Record, title: str) -> str:
 
     line(_("Contribution"), r.get("contribution", 0))
     line(_("Experience"), r.get("experience", 0))
+    if r.get("experience_lost"):
+        lines.append(_("Experience lost (deaths): {n}", n="-" + _n(r["experience_lost"])))
     if r.get("levels"):
         lines.append(_("Levels gained: {n}, now level {level}", n=r["levels"], level=r.get("level")))
     if r.get("xp_needed", -1) > 0:
@@ -1488,19 +1624,19 @@ def report(r: Record, title: str) -> str:
         for n, v in other:
             fate = _fate(n, moved)
             lines.append("    +%s %s%s" % (_n(v), n, " (%s)" % fate if fate else ""))
-    lines += _moved_lines(moved, IN)
+    lines += _purchase_lines(r.get("purchases"))
+    lines += _moved_lines(moved, ("withdrawn",))
     used = _biggest(r.get("used"))
     if used:
         lines.append(_("Used up:"))
         lines += ["    %s %s" % (_n(v), n) for n, v in used]
-    lines += _spending_lines(r.get("spent"))
     if not gained and len(lines) == loot:
         lines.append(_("Nothing gained yet."))
     if "combat" in r:
         lines.append(_("Fighting:"))
         lines += _combat_lines(r.get("combat"))
-        lines += _skill_lines(r.get("combat"), m)
-        lines += _heal_lines(r.get("combat"), m)
+        lines += _skill_lines(r.get("combat"), _num(r.get("minutes")))     # (cast on the way too)
+        lines += _heal_lines(r.get("combat"), _num(r.get("minutes")))
     return "\n".join(lines)
 
 
@@ -1516,6 +1652,10 @@ def _tool_report(r: Record, title: str) -> str:
         v = r.get(k, 0)
         if v:
             lines.append(label + ": " + ("+" if v > 0 else "") + _n(v))
+    if r.get("experience_lost"):
+        lines.append(_("Experience lost: {n}", n="-" + _n(r["experience_lost"])))
+    if r.get("deaths"):
+        lines.append(_("Deaths: {n}", n=_n(r["deaths"])))
     made = _biggest(r.get("picked"))
     if made:
         lines.append(_("Made or received:"))
@@ -1524,9 +1664,8 @@ def _tool_report(r: Record, title: str) -> str:
     if used:
         lines.append(_("Used up:"))
         lines += ["    %s %s" % (_n(v), n) for n, v in used]
-    lines += _spending_lines(r.get("spent"))
     lines += _moved_lines(r.get("moved") or {}, IN + OUT)
-    if len(lines) <= 2:
+    if len(lines) <= 2 + ("runs" in r):
         lines.append(_("Nothing changed in the bag."))
     return "\n".join(lines)
 
@@ -1535,14 +1674,20 @@ def report_tools(results: Iterable[Record], title: str) -> str:
     """The jobs that aren't farming over a period: one text per job (all Gem Maker runs added
     up, then the Equipment Enhancer's...)."""
     by: dict[str, list[Record]] = {}
+    names: dict[str, str] = {}
     for r in results:
         r = upgrade(dict(r))
-        by.setdefault(r.get("tool") or tool_of(r.get("run")) or r.get("run") or "?", []).append(r)
+        key = r.get("tool") or tool_of(r.get("run")) or r.get("run") or "?"
+        if key == SCRIPT:
+            # each run that never farmed under its own name
+            key = SCRIPT + ":" + str(r.get("run") or "")
+            names[key] = _("{name} (never farmed)", name=r.get("run") or "?")
+        by.setdefault(key, []).append(r)
     if not by:
-        return title + "\n" + _("No Gem Maker, Equipment Enhancer or chores runs.")
+        return title + "\n" + _("No other jobs.")
     parts = [title]
-    for key in sorted(by, key=lambda k: tool_name(k).lower()):
-        parts.append(_tool_report(add_up(by[key]), tool_name(key)))
+    for key in sorted(by, key=lambda k: (names.get(k) or tool_name(k)).lower()):
+        parts.append(_tool_report(add_up(by[key]), names.get(key) or tool_name(key)))
     return "\n\n".join(parts)
 
 
@@ -1571,7 +1716,9 @@ def short(r: Record, drop: int | None = None) -> str:
     night is judged by. A job: what it made, used and earned."""
     r = upgrade(dict(r))
     if r.get("kind") == TOOL:
-        bits = [r.get("run") or tool_name(r.get("tool") or "?")]
+        tool = str(r.get("tool") or "?")
+        run = r.get("run")
+        bits = [tool_name(tool) if not run or run == tool else str(run)]
         picked: dict[str, int] = r.get("picked") or {}
         spent: dict[str, int] = r.get("used") or {}
         made, used = sum(picked.values()), sum(spent.values())
@@ -1581,9 +1728,12 @@ def short(r: Record, drop: int | None = None) -> str:
             bits.append(_("{n} used up", n=_n(used)))
         if r.get("arnebia"):
             bits.append(_("{n} arnebia", n=_n(r["arnebia"])))
+        if r.get("deaths"):
+            bits.append(_("{n} deaths", n=_n(r["deaths"])))
+        if r.get("experience_lost"):
+            bits.append(_("{n} experience lost", n=_n(r["experience_lost"])))
         return ", ".join(bits)
-    minutes: object = r.get("minutes", 0)
-    bits = [_("farmed {time}", time=spoken_time(60 * (minutes if isinstance(minutes, (int, float)) else 0)))]
+    bits = [_("farmed {time}", time=spoken_time(60 * _num(r.get("farm_minutes"))))]
     if drop is not None:
         bits.append(_("drop time left {time}", time=spoken_time(drop)))
     bits.append(_("{n} kills", n=r.get("kills", 0)))

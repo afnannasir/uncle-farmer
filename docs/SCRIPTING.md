@@ -838,6 +838,8 @@ If you've configured these tools in Uncle Farmer, you can run them directly from
     gem_breaker check  only look: say what would be broken, break nothing
     potion_maker       make and fuse potions as set up in Tools, Potion Maker
     potion_maker check only look: read the Pharmacist's fees, make and buy nothing
+    craft_equipment    craft the list set up in Tools, Craft equipment
+    craft_equipment check  only look: read each line's fee at the artisan, craft and buy nothing
     enhance            run the Equipment Enhancer as set up in Tools
     enhance check      only look
 
@@ -1032,6 +1034,7 @@ Here are the available forms:
     survey everything            every map you can walk out of, farming fields too (it can take days)
     survey <map>                 one map
     survey here                  the map you are on, even one you can't walk to (your gang's base, a dungeon)
+    survey <any of these> brief  only each NPC's first menu: much quicker, and nothing in a menu is pressed
 
 **What does a survey collect?**
 
@@ -1040,6 +1043,7 @@ A survey walks each map so every part of it comes into view. It records:
 - Every NPC, including the game's own description of it.
 - Every kind of monster, including its level.
 - Each NPC's menu and the information available through it.
+- With the newest agent, the game's own numbers for them: what the NPC looks like, the name the server gave it, and which service its menu belongs to.
 
 When reading menus, the bot only presses entries that show more information. It never selects an entry that buys, sells, takes, teleports, enters, or confirms.
 

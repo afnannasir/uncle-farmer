@@ -23,6 +23,7 @@ from collections.abc import Sequence
 from typing import Any, TYPE_CHECKING
 
 from ..i18n import _
+from . import restarts
 from .botparts.base import Stopped
 
 if TYPE_CHECKING:
@@ -65,6 +66,9 @@ def check(bot: Bot, map_id: int, area: Sequence[float] | None, hunting: bool = F
         bot.finish()
         raise Stopped(_("no kill for {n} minutes", n=int(minutes * STOP_AFTER)))
     warned: int = st["warned"]
+    silent = restarts.quiet(bot)
+    if silent is not None and silent > 30:       # a server that froze (2026-12-01) keeps the connection open
+        bot.log(_("the server has sent nothing for {n} seconds", n=int(silent)))
     bot.log(_("no kill for {n} minutes - trying another part of the map", n=int(minutes * warned)),
             speak=True)
     cell = elsewhere(bot, map_id, area)

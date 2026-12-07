@@ -115,7 +115,8 @@ def test_each_farmed_map_counts_on_its_own() -> None:
     b.rows, b.kills = bag(1300, 4), 40
     t.update(as_parts(b), force=True)
     by = t.result()["by_map"]
-    assert by["5361"] == {"minutes": 11.0, "kills": 30, "deaths": 0, "chests": 1, "arnebia": 1000,
+    # (the minute after the town is its way back: from a reading in town to one on the map, no farming)
+    assert by["5361"] == {"minutes": 10.0, "kills": 30, "deaths": 0, "chests": 1, "arnebia": 1000,
                           "shards": {"Level 1 Ruby Shard": 4}}
     assert by["5281"]["minutes"] == 20.0 and by["5281"]["kills"] == 10 and by["5281"]["arnebia"] == 800
 

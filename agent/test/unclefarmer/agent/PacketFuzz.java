@@ -27,7 +27,7 @@ public final class PacketFuzz {
         }
 
         for (int length = 0; length <= 100; length++) {
-            for (int op : new int[] {6, 12, 22, 23, 32, 36, 37, 41, 51, 56, 59, 60, 62}) {
+            for (int op : new int[] {6, 12, 22, 23, 32, 33, 34, 36, 37, 41, 42, 51, 56, 59, 60, 62}) {
                 byte[] packet = new byte[length];
                 random.nextBytes(packet);
                 if (length > 0) packet[0] = (byte) op;
@@ -55,6 +55,7 @@ public final class PacketFuzz {
             Team.snapshot();
             Said.since(0L);
             PrivateChat.since(0L);
+            MenuLog.since(0L);
         } catch (Throwable t) {
             throw new AssertionError("a world reader threw after fuzzing", t);
         }
@@ -85,6 +86,10 @@ public final class PacketFuzz {
             Said.inbound(packet);
             PrivateChat.inbound(packet);
             Team.inbound(packet);
+            Names.appeared(packet);
+            Names.gone(packet);
+            Names.changed(packet);
+            MenuLog.inbound(packet);
         } catch (Throwable t) {
             throw new AssertionError("packet parser threw for " + label, t);
         }

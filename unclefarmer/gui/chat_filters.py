@@ -8,7 +8,7 @@ import wx
 
 from .. import chat, chat_filters as filters
 from ..i18n import _
-from .common import Dialog, buttons, error, labeled, ok_cancel, opens, page, tabs
+from .common import CONTROL_GAP, Dialog, MARGIN, buttons, error, labeled, ok_cancel, opens, page, tabs
 
 
 def describe(rule: filters.Filter) -> str:
@@ -21,6 +21,7 @@ class FilterEditor(Dialog):
     def __init__(self, parent: wx.Window, rule: filters.Filter | None = None) -> None:
         super().__init__(parent, title=_("Edit filter") if rule else _("Add new filter"))
         self.rule = rule
+        root = wx.BoxSizer(wx.VERTICAL)
         box = wx.BoxSizer(wx.VERTICAL)
         self.mode = labeled(self, box, _("Matching &type:"),
                             lambda w: wx.Choice(w, choices=[_(n) for n in filters.MODE_NAMES]))
@@ -28,19 +29,20 @@ class FilterEditor(Dialog):
         self.text = labeled(self, box, _("Filter text or &pattern:"), lambda w: wx.TextCtrl(w, size=wx.Size(420, -1)))
         self.text.SetValue(rule.text if rule else "")
         box.Add(wx.StaticText(self, label=_("Wildcards: * matches any text; ? matches one character. Not a regular expression.")),
-                0, wx.TOP, 8)
+                0, wx.TOP, CONTROL_GAP)
         self.enabled = wx.CheckBox(self, label=_("&Enabled"))
         self.enabled.SetValue(rule.enabled if rule else True)
-        box.Add(self.enabled, 0, wx.TOP, 8)
+        box.Add(self.enabled, 0, wx.TOP, CONTROL_GAP)
         self.case = wx.CheckBox(self, label=_("Match &case"))
         self.case.SetValue(rule.case_sensitive if rule else True)
-        box.Add(self.case, 0, wx.TOP, 8)
+        box.Add(self.case, 0, wx.TOP, CONTROL_GAP)
         self.sample = labeled(self, box, _("Test &message:"), lambda w: wx.TextCtrl(w))
         buttons(self, box, (_("&Test filter"), lambda e: self.test()))
         self.result = wx.StaticText(self, label="")
-        box.Add(self.result, 0, wx.TOP, 8)
-        ok_cancel(self, box)
-        self.SetSizerAndFit(box)
+        box.Add(self.result, 0, wx.TOP, CONTROL_GAP)
+        root.Add(box, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
+        ok_cancel(self, root)
+        self.SetSizerAndFit(root)
         self.Bind(wx.EVT_BUTTON, self.on_ok, id=wx.ID_OK)
 
     def value(self) -> filters.Filter:
@@ -74,15 +76,14 @@ class FilterManager(Dialog):
         self.hidden: list[chat.Line] = []
         box = wx.BoxSizer(wx.VERTICAL)
         self.nb = tabs(self)
-        box.Add(self.nb, 1, wx.EXPAND)
+        box.Add(self.nb, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
         panel, body = page(self.nb, _("Filter list"))
-        body.Add(wx.StaticText(panel, label=_("Hidden messages stay in the current chat buffers. Only filter rules are saved.")),
-                 0, wx.TOP, 8)
+        body.Add(wx.StaticText(panel, label=_("Hidden messages stay in the current chat buffers. Only filter rules are saved.")))
         self.messages = labeled(panel, body, _("Hidden &messages and matching filters:"),
                                 lambda w: wx.ListBox(w, size=wx.Size(570, 230)), 1)
         self.restore_button = buttons(panel, body, (_("&Restore selected message"), lambda e: self.restore_selected()))[0]
         body.Add(wx.StaticText(panel, label=_("Restoring disables all matching rules, also restoring other messages they hide.")),
-                 0, wx.TOP, 8)
+                 0, wx.TOP, CONTROL_GAP)
         panel, body = page(self.nb, _("Filter settings"))
         self.list = labeled(panel, body, _("&Filters:"), lambda w: wx.ListBox(w, size=wx.Size(570, 230)), 1)
         self.rule_buttons = buttons(panel, body, (opens(_("&Add new filter")), lambda e: self.edit()),
@@ -91,7 +92,7 @@ class FilterManager(Dialog):
                 (_("Enable/&disable filter"), lambda e: self.toggle()))
         self.list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.edit(self.selected()))
         self.status = wx.StaticText(self, label=_("Changes apply when you save."))
-        box.Add(self.status, 0, wx.ALL, 8)
+        box.Add(self.status, 0, wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
         ok_cancel(self, box, _("&Save"))
         self.SetSizerAndFit(box)
         self.Bind(wx.EVT_BUTTON, self.on_save, id=wx.ID_OK)

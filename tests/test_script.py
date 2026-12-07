@@ -475,6 +475,10 @@ def test_parse_survey_scopes() -> None:
     assert S.parse("survey all")[0][0].opts["scope"] == "all"
     assert S.parse("survey here")[0][0].opts["scope"] == "here"
     assert S.parse("survey 5121")[0][0].opts["scope"] == [5121]
+    assert S.parse("survey 5121")[0][0].opts["brief"] is False
+    for line, scope in (("survey 5121 brief", [5121]), ("survey brief", "cities"), ("survey here Brief", "here")):
+        opts = S.parse(line)[0][0].opts
+        assert opts["scope"] == scope and opts["brief"] is True, line
     with pytest.raises(S.ScriptError, match="survey"):
         S.parse("survey nowhere")
 

@@ -144,6 +144,24 @@ def test_a_login_that_keeps_failing_ends_the_run() -> None:
     assert sum(1 for x in link.sent if x.startswith("autologin ")) == logout.TRIES
 
 
+def test_a_server_away_when_the_wait_is_over_is_waited_for() -> None:
+    link = Link()
+    away = [30]                                      # tries: the five of another failure wouldn't do
+    real = link.json
+
+    def json(line: str) -> dict[str, Any]:
+        if line == "autologinstatus" and away[0]:
+            away[0] -= 1
+            return {"ok": True, "running": False, "status": "the server doesn't answer"}
+        return real(line)
+    link.json = json                                 # type: ignore[method-assign]
+    bot = Bot(link)
+    told: list[str] = []
+    logout.wait_out(as_bot(bot), 5, "Bob", told.append)
+    assert link.inside and bot.logins_after == 1
+    assert len([x for x in bot.lines if "the server doesn't answer" in x]) == 1
+
+
 def test_stop_during_the_wait_leaves_the_character_out() -> None:
     link = Link()
     bot = Bot(link)

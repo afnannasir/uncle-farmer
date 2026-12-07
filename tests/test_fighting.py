@@ -1347,7 +1347,7 @@ def test_a_switch_to_another_attack_key_waits_out_the_games_switch_gap(clock: Cl
     b.press_slot("j")
     assert b.slept == []                                 # the same key again is never dropped
     b.press_slot("u")
-    assert b.slept == [pytest.approx(0.12)]              # 0.12 s after the last press, not the first
+    assert b.slept == [pytest.approx(0.15)]              # 0.15 s after the last press, not the first
     b.slept.clear()
     clock.now = 10.5
     b.press_slot("shift+u")                              # the self-attack path is another slot...
@@ -1355,7 +1355,7 @@ def test_a_switch_to_another_attack_key_waits_out_the_games_switch_gap(clock: Cl
     clock.now = 10.52
     b.press_slot("r")                                    # not an attack key: no wait, not counted
     b.press_slot("alt+u")                                # Alt presses u's own slot
-    assert b.slept == [pytest.approx(0.10)]
+    assert b.slept == [pytest.approx(0.13)]
 
 
 def test_a_page_turn_makes_the_next_attack_press_wait(clock: Clock) -> None:
@@ -1364,7 +1364,7 @@ def test_a_page_turn_makes_the_next_attack_press_wait(clock: Clock) -> None:
     b.press_slot("j")
     b.note_page_turn()                                   # Caps Lock: j is on another slot now
     b.press_slot("j")
-    assert b.slept == [pytest.approx(0.12)]
+    assert b.slept == [pytest.approx(0.15)]
 
 
 def test_a_good_slot_answer_forgives_the_odd_refusal(clock: Clock) -> None:

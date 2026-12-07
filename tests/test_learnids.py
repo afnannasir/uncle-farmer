@@ -131,7 +131,8 @@ def test_a_save_adds_to_the_file_and_a_broken_one_is_put_aside(english: list[str
 
 
 def test_saves_wait_five_minutes_while_notes_come(english: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
-    clock = [learnids._notes.saved_at]
+    clock = [1000.0]                 # whole: (t + 300.0) - t is a hair under 300 for some t, as on a PC just started
+    monkeypatch.setattr(learnids._notes, "saved_at", clock[0])
     monkeypatch.setattr(learnids.time, "monotonic", stand_in(learnids.time.monotonic, lambda: clock[0]))
     learnids.note("mem bagfull", [{"type": 1001, "name": "A"}])
     assert not os.path.exists(learnids.path())

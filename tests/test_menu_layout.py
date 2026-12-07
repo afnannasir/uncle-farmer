@@ -86,7 +86,7 @@ def test_only_three_context_groups_and_no_standalone_duplicates(frame: Any) -> N
     bar = frame.GetMenuBar()
     assert [bar.GetMenuLabelText(index) for index in range(bar.GetMenuCount())] == [
         "File", "View", "Game", "Messages", "Help"]
-    assert frame.action_menus["tools"].GetMenuItemCount() == 21       # + Arnebia transfer
+    assert frame.action_menus["tools"].GetMenuItemCount() == 22       # + Arnebia transfer, Craft equipment
     tool_labels = [item.GetItemLabelText() for item in frame.action_menus["tools"].GetMenuItems()]
     assert tool_labels.count("Sound Silencer") == 1
     assert tool_labels.count("Keyboard Manager") == 1
@@ -102,6 +102,7 @@ def test_only_three_context_groups_and_no_standalone_duplicates(frame: Any) -> N
 
 @pytest.mark.parametrize("key,handler,args", [
     ("tools_gem", "open_tool", ("gem",)), ("tools_enhance", "open_tool", ("enhance",)),
+    ("tools_craftgear", "open_tool", ("craftgear",)),
     ("tools_chores", "open_tool", ("chores",)), ("tools_gather", "open_tool", ("gather",)),
     ("tools_dungeon", "open_tool", ("dungeon",)), ("tools_xploss", "open_tool", ("xploss",)),
     ("tools_market", "open_market", ()), ("tools_bounties", "open_tool", ("bounties",)),
@@ -181,7 +182,7 @@ def test_popup_reopens_without_duplicating_or_destroying_its_submenus(
         frame.game_context_menu(event)
     assert shown == [frame.context_menu] * 3
     assert frame.context_menu.GetMenuItemCount() == 3
-    assert frame.action_menus["tools"].GetMenuItemCount() == 21       # + Arnebia transfer
+    assert frame.action_menus["tools"].GetMenuItemCount() == 22       # + Arnebia transfer, Craft equipment
     tool_labels = [item.GetItemLabelText() for item in frame.action_menus["tools"].GetMenuItems()]
     assert tool_labels.count("Sound Silencer") == 1
     assert tool_labels.count("Keyboard Manager") == 1
