@@ -867,6 +867,10 @@ class FightingMixin(Parts):
                 r = self._game.send("key %s 30" % key)
                 if not r.startswith("tapped"):
                     raise Stopped(_("key {key} didn't work: {why}", key=key, why=r), final=True)
+            if not n:
+                note = getattr(sb, "note_first_burst_send", None)
+                if callable(note):
+                    note(self.clock.time())
             if self.clock.wait(self.stop_event, combat.SLOT_GAP if slotted else combat.BURST_GAP):
                 raise Stopped(_("stopped by you"), final=True)
             n += 1
