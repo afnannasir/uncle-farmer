@@ -327,3 +327,149 @@ def app() -> Any:
     a = wx.GetApp() or wx.App(False)
     yield a
     a.ProcessPendingEvents()
+
+
+# ------------------------------------------------------------------ scoped dispatch & held-key safety (issue #266)
+def test_existing_games_scope_is_preserved_alongside_global_and_inapp() -> None:
+    assert shortcuts.WHERE == (shortcuts.EVERYWHERE, shortcuts.IN_GAMES, shortcuts.IN_APP)
+    assert shortcuts.IN_GAMES == "games"
+
+
+def test_queued_in_games_hotkey_is_dropped_after_focus_leaves_managed_game(
+    monkeypatch: pytest.MonkeyPatch, said: list[str],
+) -> None:
+    f = games_frame(game_next="F11")
+    keys.KeysMixin.register_hotkeys(cast(Any, f))
+    keys.KeysMixin.follow_front_keys(cast(Any, f), 11)
+
+    press(f, "game_next", 11, monkeypatch)
+    assert f.done == ["game_next"]
+
+    # Source replay: focus moved to an unrelated process or desktop before callback ran.
+    press(f, "game_next", 999, monkeypatch)
+    press(f, "game_next", None, monkeypatch)
+    f.games = [g for g in f.games if g[0] != 22]
+    press(f, "game_next", 22, monkeypatch)
+    assert f.done == ["game_next"] and said == [] and f.raised == 0
+
+    # In Uncle Farmer itself, non-modal is allowed; behind a modal dialog it is dropped.
+    press(f, "game_next", os.getpid(), monkeypatch)
+    assert f.done == ["game_next", "game_next"]
+    f.enabled = False
+    press(f, "game_next", os.getpid(), monkeypatch)
+    assert f.done == ["game_next", "game_next"]
+
+
+def test_queued_hotkey_rechecks_foreground_window_process_instance_and_config(
+    monkeypatch: pytest.MonkeyPatch, said: list[str],
+) -> None:
+    bound: dict[int, Any] = {}
+
+    def bind_fn(_evt: object, fn: Any, id: int = 0) -> None:
+        bound[id] = fn
+
+    def inst_of(pid: int) -> int | None:
+        return instances.get(pid)
+
+    f = games_frame(game_next="F11")
+    f.__dict__["Bind"] = bind_fn
+    instances = {22: 1001}
+    fg_window: tuple[int, int] | None = (5001, 22)
+    monkeypatch.setattr(keys, "foreground_pid", lambda: fg_window[1] if fg_window else None)
+    monkeypatch.setattr(keys, "foreground_window", lambda: fg_window)
+    monkeypatch.setattr(keys, "process_instance", inst_of)
+
+    keys.KeysMixin.register_hotkeys(cast(Any, f))
+    keys.KeysMixin.follow_front_keys(cast(Any, f), 22)
+    next_hid = keys.HOTKEY_BASE + next(i for i, a in enumerate(shortcuts.ACTIONS) if a.id == "game_next")
+    queued_cb = bound[next_hid]
+
+    queued_cb(None)
+    assert f.done == ["game_next"]
+
+    # PID reused by a new process instance: rejected both on dispatch and on next focus poll.
+    instances[22] = 2002
+    queued_cb(None)
+    assert f.done == ["game_next"]
+    keys.KeysMixin.follow_front_keys(cast(Any, f), 22)
+    assert F11 not in held_vks(f)
+
+    # Restore valid instance, then simulate explicit HWND swap or disappearance before queued delivery.
+    instances[22] = 1001
+    keys.KeysMixin.follow_front_keys(cast(Any, f), 22)
+    old_focus = keys.foreground_focus()
+    assert old_focus is not None and old_focus.hwnd == 5001
+    fg_window = (5002, 22)
+    keys.KeysMixin.on_hotkey(cast(Any, f), "game_next", expected_focus=old_focus)
+    assert f.done == ["game_next"]
+
+    # Stale callback after binding configuration changed must not run the old command.
+    fg_window = (5001, 22)
+    queued_cb = bound[next_hid]
+    f.shortcut_table["game_next"] = Shortcut("F9", IN_APP)
+    keys.KeysMixin.register_hotkeys(cast(Any, f))
+    queued_cb(None)
+    assert f.done == ["game_next"] and said == []
+
+
+def test_physically_held_key_does_not_activate_when_bindings_change(monkeypatch: pytest.MonkeyPatch) -> None:
+    held: set[int] = {F11, 0x78}  # F11 and F9 physically held
+
+    def is_held(vk: int) -> bool:
+        return vk in held
+
+    monkeypatch.setattr(keys, "key_held", is_held)
+    monkeypatch.setattr(keys, "foreground_pid", lambda: 22)
+
+    f = games_frame()
+    keys.KeysMixin.register_hotkeys(cast(Any, f))
+    keys.KeysMixin.follow_front_keys(cast(Any, f), 22)
+
+    # Replacing bindings while F11 (IN_GAMES) and F9 (EVERYWHERE) are held does not arm them yet.
+    f.shortcut_table["game_next"] = Shortcut("F11", IN_GAMES)
+    f.shortcut_table["game_previous"] = Shortcut("F9", shortcuts.EVERYWHERE)
+    keys.KeysMixin.register_hotkeys(cast(Any, f))
+    keys.KeysMixin.follow_front_keys(cast(Any, f), 22)
+    assert F11 not in held_vks(f) and 0x78 not in held_vks(f)
+
+    keys.KeysMixin.on_hotkey(cast(Any, f), "game_next")
+    keys.KeysMixin.on_hotkey(cast(Any, f), "game_previous")
+    assert f.done == []
+
+    # Once physically released, the next focus/poll pass arms them so a fresh press works.
+    held.clear()
+    keys.KeysMixin.follow_front_keys(cast(Any, f), 22)
+    assert F11 in held_vks(f) and 0x78 in held_vks(f)
+    keys.KeysMixin.on_hotkey(cast(Any, f), "game_next")
+    keys.KeysMixin.on_hotkey(cast(Any, f), "game_previous")
+    assert f.done == ["game_next", "game_previous"]
+
+
+def test_open_shortcuts_drops_held_game_hotkeys_for_pass_through(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.gui import shortcutkeys
+
+    f = games_frame(game_next="F11")
+    keys.KeysMixin.register_hotkeys(cast(Any, f))
+    keys.KeysMixin.follow_front_keys(cast(Any, f), 22)
+    assert F11 in held_vks(f)
+
+    observed_during_modal: list[int] = []
+
+    class FakeDialog:
+        def __init__(self, _parent: Any, table: Any) -> None:
+            self.table = table
+
+        def __enter__(self) -> "FakeDialog":
+            return self
+
+        def __exit__(self, *_a: Any) -> None:
+            pass
+
+        def ShowModal(self) -> int:  # noqa: N802
+            observed_during_modal.extend(held_vks(f))
+            return wx.ID_CANCEL
+
+    monkeypatch.setattr(shortcutkeys, "ShortcutsDialog", FakeDialog)
+    keys.KeysMixin.open_shortcuts(cast(Any, f))
+    assert F11 not in observed_during_modal
+    assert not getattr(f, "game_keys_on", False)

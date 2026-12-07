@@ -99,6 +99,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.sound_restorer = SoundRestore()
         self.pending_update: updater.ApplyProcess | None = None
         self.games = []          # [(pid, character, map name)]
+        self.game_instances = {}
         self.killing_games: set[int] = set()
         self.unavailable_agents = {}  # pid -> (port, secret) for stale or unreachable agent records
         self.items = []          # [("plan"|"script", name)]
