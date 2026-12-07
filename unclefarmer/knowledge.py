@@ -13,6 +13,9 @@ from . import jsonio as json, paths
 
 _k: dict[str, Any] | None = None
 _lock = threading.Lock()
+# The data folder each table was read from: read again from another one. The app's never moves, but
+# a table read once while a test pointed it elsewhere stayed empty for every test after it.
+_k_from = _lists_from = _lacks_from = ""
 
 # Which shop sells what (the potion sellers are called Apothecary / Pharmacist / Potion Merchant,
 # role "potions"; everything else everyday comes from the Grocer).
@@ -39,9 +42,10 @@ _NONCOLLECTION_DROPS = re.compile(
 
 
 def data() -> dict[str, Any]:
-    global _k
+    global _k, _k_from
     with _lock:
-        if _k is None:
+        if _k is None or _k_from != paths.DATA:
+            _k_from = paths.DATA
             path = os.path.join(paths.DATA, "knowledge.json")
             k: dict[str, Any]
             if os.path.exists(path):
@@ -82,9 +86,10 @@ _lists: dict[str, dict[str, int]] | None = None
 def shop_lists() -> dict[str, dict[str, int]]:
     """{role: {lower-cased item: unit price}}: what every town shop of that kind sells, read from
     their menus in the game (data/shop_lists.json). A role missing here has no list."""
-    global _lists
+    global _lists, _lists_from
     with _lock:
-        if _lists is None:
+        if _lists is None or _lists_from != paths.DATA:
+            _lists_from = paths.DATA
             raw: object = json.read(os.path.join(paths.DATA, "shop_lists.json"), {}, encoding="utf-8")
             lists: object = raw.get("lists") if json.is_object(raw) else None
             out: dict[str, dict[str, int]] = {}
@@ -103,9 +108,10 @@ _lacks: dict[tuple[int, str], set[str]] | None = None
 def listed_lacks(npc_map: int, npc: str, item: str | None) -> bool:
     """The shop lists name this one town shop as lacking the item although its kind's list has it
     (data/shop_lists.json "except": Sunset City's Pharmacist Dani sells no Large potions)."""
-    global _lacks
+    global _lacks, _lacks_from
     with _lock:
-        if _lacks is None:
+        if _lacks is None or _lacks_from != paths.DATA:
+            _lacks_from = paths.DATA
             raw: object = json.read(os.path.join(paths.DATA, "shop_lists.json"), {}, encoding="utf-8")
             rows: object = raw.get("except") if json.is_object(raw) else None
             out: dict[tuple[int, str], set[str]] = {}
