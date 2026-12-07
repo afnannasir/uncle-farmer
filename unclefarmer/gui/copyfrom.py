@@ -9,7 +9,7 @@ import wx
 
 from .. import settings
 from ..i18n import _
-from .common import Dialog, Form, error, labeled, ok_cancel
+from .common import MARGIN, SECTION_GAP, Dialog, Form, error, labeled, ok_cancel
 
 
 def other_characters(character: str) -> list[str]:
@@ -25,14 +25,16 @@ class CopyFromDialog(Dialog):
         self.others = list(others)
         self.keys = [k for k, _l in parts]
         root = wx.BoxSizer(wx.VERTICAL)
+        body = wx.BoxSizer(wx.VERTICAL)
         f = Form(self)
         self.who = f.choice(_("Copy &from:"), [settings.profile_display(k) for k in self.others], 0)
         self.how = f.choice(_("&How:"), [_("Add to this character's lists (what is only here stays)"),
                                           _("Replace this character's lists with theirs")], 0)
-        root.Add(f.grid, 0, wx.EXPAND | wx.ALL, 12)
-        self.parts = labeled(self, root, _("&What to copy:"),
+        body.Add(f.grid, 0, wx.EXPAND | wx.BOTTOM, SECTION_GAP)
+        self.parts = labeled(self, body, _("&What to copy:"),
                              lambda w: wx.CheckListBox(w, choices=[_(label) for _k, label in parts],
                                                        size=wx.Size(-1, 140)), 1)
+        root.Add(body, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
         self.parts.Check(0, True)
         ok_cancel(self, root, _("Copy"))
         self.SetSizerAndFit(root)

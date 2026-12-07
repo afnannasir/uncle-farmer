@@ -14,7 +14,7 @@ import wx
 from .. import atlas, settings
 from ..engine import gathering
 from ..i18n import _
-from .common import (Dialog, Reader, standing, with_code, Form, buttons, error, group, info, labeled, modal, opens,
+from .common import (CONTROL_GAP, Dialog, Reader, standing, with_code, Form, buttons, error, group, info, labeled, modal, opens,
                      page, popup_actions, save_file, tabs)
 from .crafting import CHECK, START
 from .plan import NOT_SEEN
@@ -50,7 +50,7 @@ class GatheringDialog(Dialog):
         nb = tabs(self)
 
         panel, box = page(nb, _("Gangs"))
-        box.Add(wx.StaticText(panel, label=line), 0, wx.BOTTOM, 6)
+        box.Add(wx.StaticText(panel, label=line), 0, wx.BOTTOM, CONTROL_GAP)
         f = group(panel, box, _("Gangs' production areas (a Lake, Mining Area or Herbal Garden)"), 1)
         self.gang = f.check(_("Gather in &gangs' areas first, each once a game day (30 minutes inside)"), c["gang"])
         self.gangs: list[str] = list(gathering.gangs(c))

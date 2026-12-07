@@ -8,7 +8,7 @@ import wx
 
 from .. import messages, trust
 from ..i18n import _
-from .common import Dialog, group, labeled, ok_cancel, page, save_file, tabs
+from .common import CONTROL_GAP, Dialog, group, labeled, ok_cancel, page, save_file, tabs
 
 MODES = ["running", "always", "never"]
 SPEAK = ["trusted", "everyone", "never"]
@@ -48,7 +48,7 @@ class MessagesDialog(Dialog):
         f.box.Add(wx.StaticText(f.parent, label=_(
             "A name can belong to another player on another server: the names you add get the selected "
             "character's server (Kim@S1). A name or id without a server is trusted on every server.")),
-            0, wx.TOP, 6)
+            0, wx.TOP, CONTROL_GAP)
         f = group(panel, box, _("Speech"))
         self.speak = f.choice(_("S&peak incoming messages:"), [_("From trusted players"), _("From everyone"),
                                                                _("Never")],

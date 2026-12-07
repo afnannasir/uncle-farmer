@@ -20,7 +20,7 @@ from .. import settings, speech, stats
 from ..clock import CLOCK, Clock
 from ..i18n import N_, _
 from ..stats import Tally
-from .common import Dialog, Form, copy_text
+from .common import CONTROL_GAP, Dialog, Form, MARGIN, copy_text, labeled
 
 PERIODS = ("run", "today", "yesterday", "day", "week", "month", "all")
 SHOW = (stats.FARMING, stats.TOOL)
@@ -55,6 +55,7 @@ class ResultsDialog(Dialog):
             names.insert(0, character)
         self.names = names or [_("nobody yet")]
         root = wx.BoxSizer(wx.VERTICAL)
+        body = wx.BoxSizer(wx.VERTICAL)
         form = Form(self)
         # the names are the characters' keys (their own results files): said as "Hero - S1"
         self.who = form.choice(_("&Character:"), [settings.profile_display(n) for n in self.names],
@@ -66,23 +67,22 @@ class ResultsDialog(Dialog):
         self.day = form.choice(_("&Day:"), [_("no runs yet")], 0)
         self.what = form.choice(_("S&how:"), [_("Farming"), _("Other jobs (Gem Maker, selling, restocking, chores, "
                                                                "runs that never farmed...)")], 0)
-        root.Add(form.grid, 0, wx.EXPAND | wx.ALL, 10)
-        root.Add(wx.StaticText(self, label=_("&Results:")), 0, wx.LEFT, 10)
-        self.text = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_DONTWRAP)
-        self.text.SetName(_("Results"))
-        root.Add(self.text, 1, wx.EXPAND | wx.ALL, 10)
+        body.Add(form.grid, 0, wx.EXPAND)
+        self.text = labeled(self, body, _("&Results:"),
+                            lambda w: wx.TextCtrl(w, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_DONTWRAP), 1)
+        root.Add(body, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
 
         row = wx.BoxSizer(wx.HORIZONTAL)
         for label, handler in ((_("&Speak"), self.on_speak), (_("C&opy"), self.on_copy),
                                (_("Open the &folder"), self.on_folder)):
             b = wx.Button(self, label=label)
             b.Bind(wx.EVT_BUTTON, handler)
-            row.Add(b, 0, wx.RIGHT, 6)
+            row.Add(b, 0, wx.RIGHT, CONTROL_GAP)
         close = wx.Button(self, wx.ID_CLOSE, _("Close"))
         close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
         row.Add(close)
         self.SetEscapeId(wx.ID_CLOSE)
-        root.Add(row, 0, wx.ALL, 10)
+        root.Add(row, 0, wx.ALL, MARGIN)
         self.SetSizer(root)
 
         self.who.Bind(wx.EVT_CHOICE, lambda e: self.fill_days())
