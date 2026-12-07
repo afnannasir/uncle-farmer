@@ -24,6 +24,14 @@ SHOP_FOR_CATEGORY: dict[str, str] = {
 }
 # Who buys what you sell.
 BUYER_FOR_CATEGORY: dict[str, str] = {"fish": "fish_buyer", "shard": "shard_market", "gem": "shard_market"}
+# Categories that gathering collects vs categories confirmed never to go to a collection buyer.
+COLLECTION_CATEGORIES: frozenset[str] = frozenset({"fish", "herb", "ore"})
+NONCOLLECTION_CATEGORIES: frozenset[str] = frozenset({
+    *SHOP_FOR_CATEGORY,
+    "card", "container", "crystal", "enhance_crystal", "gem",
+    "pet_soul_stone", "resurrection", "rune", "shard", "skill_crystal",
+})
+CURRENCIES: frozenset[str] = frozenset({"arnebia", "gold coin"})
 
 
 def data() -> dict[str, Any]:
@@ -128,6 +136,19 @@ def buyer_role(name: str | None) -> str | None:
     if c in BUYER_FOR_CATEGORY:
         return BUYER_FOR_CATEGORY[c]
     return {"herb": "herb_buyer", "ore": "ore_buyer"}.get(c)
+
+
+def is_noncollection(name: str | None) -> bool:
+    """True only when catalog data confirms the item is not a gathering collection good."""
+    want = (name or "").strip().lower()
+    if not want or want in CURRENCIES:
+        return True
+    cat = category(want)
+    if cat in COLLECTION_CATEGORIES:
+        return False
+    if cat in NONCOLLECTION_CATEGORIES:
+        return True
+    return listed_role(want) is not None or any(t[5] == "arnebia" for t in traders(want, "sell"))
 
 
 def cities() -> list[dict[str, Any]]:

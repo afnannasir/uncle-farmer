@@ -899,6 +899,16 @@ def _collection_remaining(b: Bot, bag: dict[str, int], items: set[str]) -> list[
     return collection_left(b.p, [(bag.get(item, 0), item, 0) for item in sorted(items)])
 
 
+def _is_known_noncollection(item: str, known_goods: set[str]) -> bool:
+    """True when item is not a recognized collection good and catalog data confirms non-collection."""
+    key = item.strip().lower()
+    if key in known_goods:
+        return False
+    if knowledge.is_noncollection(key):
+        return True
+    return knowledge.item(key) is not None and bool(bagrules.SUPPLY.search(key))
+
+
 def _collection_sale(b: Bot, kind: str, candidates: Sequence[Npc],
                      required: set[str] | None) -> tuple[int, list[tuple[str, int]]]:
     try:
@@ -927,17 +937,30 @@ def sell_collection(b: Bot, kinds: tuple[str, ...] | None = None, *, require_emp
     """Sell the specified collection, or choose its buyer from the character's activity.
 
     The buyer lists the qualifying bag rows. Apply the bag manager's keep rules and count the
-    arnebia received for verified sales. When a gathering trip requires a clear bag, check all
-    collection buyers so items missing from the catalog are also seen and verified.
+    arnebia received for verified sales. When a gathering trip requires a clear bag, skip confirmed
+    non-collection items and only expand to all collection buyers when unclassified items remain.
     """
     selected = _collection_kinds(b) if kinds is None else kinds
     groups: dict[str, set[str]] = {}
     if require_empty:
         bag = counts(b)
-        if not _collection_remaining(b, bag, set(bag) - {"arnebia"}):
+        candidates_in_bag = _collection_remaining(b, bag, set(bag) - {"arnebia", "gold coin"})
+        if not candidates_in_bag:
             return 0
         groups = _collection_items(bag)
-        selected = tuple(dict.fromkeys((*selected, *COLLECTION_BUYERS)))
+        known_goods: set[str] = {name.strip().lower() for items in groups.values() for name in items}
+        remaining_items = [item for item, _count in candidates_in_bag]
+        if all(_is_known_noncollection(item, known_goods) for item in remaining_items):
+            return 0
+        has_unknown = any(
+            item.strip().lower() not in known_goods and not _is_known_noncollection(item, known_goods)
+            for item in remaining_items
+        )
+        ordered = dict.fromkeys((*selected, *COLLECTION_BUYERS))
+        if has_unknown:
+            selected = tuple(ordered)
+        else:
+            selected = tuple(kind for kind in ordered if COLLECTION_BUYERS[kind] in groups)
     earned = 0
     for kind in selected:
         role = COLLECTION_BUYERS[kind]
