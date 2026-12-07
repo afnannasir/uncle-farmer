@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+**Construction scanner: send the whole report**
+
+- New checkbox in Tools, Construction scanner: "Send the whole report, up to 1000 characters".
+  It is off by default.
+- Without it, a published report stops at 180 characters, as before, and ends with "and N more".
+  With it, the report can be up to 1000 characters, the game's limit for a gang announcement, a
+  broadcast and a system message. That fits every camp and highland a gang can have.
+- The setting also applies to Copy and to schedules.
+- Tested in the game: a broadcast and a system message of 644 characters and an announcement of
+  629 characters went out in full. With the box ticked, the app published a real 182-character
+  announcement in full, one line per place. Before, its last place would have been left out.
+
 **The bot learns more from the game, and asks the server nothing for it**
 
 - A piece of equipment lying on the ground in sight no longer makes the bot's whole reading of the

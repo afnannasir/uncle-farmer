@@ -111,6 +111,42 @@ class Game:
         return True
 
 
+# ---------------------------------------------------------------- the whole report, up to the game's 1000
+def biggest_report() -> dict[str, Any]:
+    """The most a gang can have open: both camps, and 14 highlands (4 of its own, 10 taken) with turret and wall."""
+    rows: list[list[Any]] = [["Level 5 Magic Cannon", 12.3], ["Level 5 Supply Camp", 45.6]]
+    for n in range(100, 114):
+        rows += [["highland %d turret" % n, 91.2], ["highland %d wall" % n, 92.3]]
+    return {"rows": rows}
+
+
+def test_by_default_a_report_stops_at_180_characters() -> None:
+    assert hr.most_text() == hr.MOST_TEXT == 180
+    assert hr.message(biggest_report()).endswith("more") and hr.message_lines(biggest_report())[-1].endswith("more")
+
+
+def test_the_whole_report_fits_in_the_game_s_1000_characters_when_asked() -> None:
+    text = hr.message(biggest_report(), True)
+    lines = hr.message_lines(biggest_report(), True)
+    assert hr.MOST_TEXT < len(text) <= hr.LONG_TEXT and "more" not in text and "highland 113 wall 92.3%" in text
+    assert len(lines) == 17 and lines[-1] == "highland 113: turret 91.2%, wall 92.3%"
+    assert len("\n".join(lines)) <= hr.LONG_TEXT
+
+
+def test_the_setting_picks_the_limit_and_the_call_can_overrule_it() -> None:
+    hr.settings.update_app({"construction_long": True})
+    assert hr.most_text() == hr.LONG_TEXT and hr.most_text(False) == hr.MOST_TEXT
+    assert "more" not in hr.message(biggest_report()) and hr.message(biggest_report(), False).endswith("more")
+
+
+def test_even_a_long_report_stops_at_1000_and_says_how_many_are_left_out() -> None:
+    rows = {"rows": [["highland %d wall" % n, 50.0 + n / 1000] for n in range(100, 300)]}
+    text = hr.message(rows, True)
+    lines = hr.message_lines(rows, True)
+    assert len(text) <= hr.LONG_TEXT and re.search(r" and \d+ more$", text)
+    assert len("\n".join(lines)) <= hr.LONG_TEXT and re.fullmatch(r"and \d+ more", lines[-1])
+
+
 @pytest.fixture
 def typed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     got: list[str] = []
@@ -139,7 +175,7 @@ def test_everything_at_100_percent_says_so() -> None:
 
 
 def test_a_long_report_stays_short_and_says_how_many_are_left_out() -> None:
-    text = hr.message({"rows": [["highland %d wall" % n, 50.0 + n / 10] for n in range(100, 140)]})
+    text = hr.message({"rows": [["highland %d wall" % n, 50.0 + n / 10] for n in range(100, 200)]})
     assert len(text) <= hr.MOST_TEXT and text.startswith(hr.TITLE + ": highland 100 wall") and re.search(r" and \d+ more$", text)
 
 
@@ -180,6 +216,18 @@ def test_publishing_chooses_only_that_entry_and_types_the_report(typed: list[str
     hr.publish(as_bot(g), kind)
     assert g.chosen[0] == entry and typed == [text]
     assert "disband" not in g.chosen and "transfer the gang" not in g.chosen
+
+
+@pytest.mark.parametrize("long", [False, True])
+def test_publishing_types_the_whole_report_only_when_asked(typed: list[str], long: bool) -> None:
+    keep(biggest_report()["rows"])
+    hr.settings.update_app({"construction_long": long})
+    g = Game()
+    g.log = lambda line, speak=False: None  # type: ignore[attr-defined]
+    whole = hr.message(biggest_report(), True)
+    g.chat = [{"name": "Hero", "text": whole if long else hr.message(biggest_report(), False)}]
+    hr.publish(as_bot(g), "broadcast")
+    assert (typed == [whole]) is long and len(typed[0]) <= (hr.LONG_TEXT if long else hr.MOST_TEXT)
 
 
 def test_a_character_without_the_rights_is_told_and_nothing_is_typed(typed: list[str]) -> None:
@@ -307,7 +355,7 @@ def test_a_finished_report_is_still_the_one_line_that_says_so() -> None:
 
 
 def test_a_long_report_by_lines_stays_short_and_counts_places_left_out() -> None:
-    lines = hr.message_lines({"rows": [["highland %d wall" % n, 50.0 + n / 10] for n in range(100, 140)]})
+    lines = hr.message_lines({"rows": [["highland %d wall" % n, 50.0 + n / 10] for n in range(100, 200)]})
     assert len("\n".join(lines)) <= hr.MOST_TEXT and lines[1].startswith("highland 100: wall")
     assert re.fullmatch(r"and \d+ more", lines[-1])
 
@@ -454,7 +502,7 @@ def test_a_schedule_passes_taken_on_to_the_scan(typed: list[str], monkeypatch: p
 
 
 def test_the_new_settings_are_off_by_default() -> None:
-    for key in ("construction_taken", "construction_publish"):
+    for key in ("construction_taken", "construction_publish", "construction_long"):
         assert hr.settings.APP_DEFAULTS[key] is False
 
 

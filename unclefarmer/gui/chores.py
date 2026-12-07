@@ -516,6 +516,8 @@ class ConstructionScanDialog(Dialog):
                                         app.get("construction_publish", False))
         self.publish_after.Bind(wx.EVT_CHECKBOX, self.on_publish_after)
         self.publish_after.Enable(can_act)
+        self.long = form.check(_("Send the &whole report, up to 1000 characters"), app.get("construction_long", False))
+        self.long.Bind(wx.EVT_CHECKBOX, self.on_long)
         root.Add(form.grid, 0, wx.LEFT | wx.RIGHT, 12)
         if not can_act:
             root.Add(wx.StaticText(self, label=_("To scan or publish, log in to the character in the game and stop "
@@ -553,13 +555,18 @@ class ConstructionScanDialog(Dialog):
     def on_publish_after(self, _event: wx.CommandEvent) -> None:
         save_file(self, settings.update_app, {"construction_publish": self.publish_after.GetValue()})
 
+    def on_long(self, _event: wx.CommandEvent) -> None:
+        save_file(self, settings.update_app, {"construction_long": self.long.GetValue()})
+
     def report_text(self, announcement: bool = True) -> str:
-        """The report as it would go out: a line to a place when ticked (and it is an announcement)."""
+        """The report as it would go out: a line to a place when ticked (and it is an announcement), and
+        cut at 180 characters or the game's 1000 as ticked."""
         if self.report is None:
             return ""
+        long = self.long.GetValue()
         if announcement and self.per_line.GetValue():
-            return "\n".join(constructionscan.message_lines(self.report))
-        return constructionscan.message(self.report)
+            return "\n".join(constructionscan.message_lines(self.report, long))
+        return constructionscan.message(self.report, long)
 
     def on_copy(self, _event: wx.CommandEvent) -> None:
         if self.report is not None and not copy_text(self.report_text()):
