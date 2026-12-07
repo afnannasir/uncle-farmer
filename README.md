@@ -149,20 +149,7 @@ uv run python agent/java_tests.py       # The agent's own tests, followed by the
 uv run UncleFarmer.pyw
 ```
 
-`uv sync` installs the exact package versions recorded in `uv.lock` into `.venv`. This includes the packages needed by the app, the development tools, and Nuitka. The project's dependencies are listed in `pyproject.toml`.
-
-#### Running without uv
-
-If you'd rather use pip, install Python 3.14 from [python.org](https://www.python.org/) and run:
-
-```text
-py -3.14 -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python agent/build_agent.py
-.venv\Scripts\python UncleFarmer.pyw
-```
-
-`requirements.txt` contains the packages needed to run the app. `requirements-dev.txt` adds the development tools used by `python check.py` and Nuitka, which is used by `python build_exe.py`.
+`uv sync` installs the exact package versions recorded in `uv.lock` into `.venv`. This includes the packages needed by the app, the development tools, and Nuitka. The project's dependencies are listed in `pyproject.toml`, and `uv` is the only supported way to manage them from source.
 
 #### Building the application
 

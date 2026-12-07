@@ -342,25 +342,6 @@ Upgrade only one package:
 uv lock --upgrade-package numpy
 ```
 
-Refresh the pip requirements files after changing the lock:
-
-```powershell
-uv run python export_requirements.py
-```
-
-### Requirements files
-
-The project also provides two files for people who use pip instead of uv:
-
-- `requirements.txt`: Packages needed to run the application.
-- `requirements-dev.txt`: Application packages, development tools, and Nuitka.
-
-These files contain pinned versions and hashes exported from `uv.lock`.
-
-Do not edit them by hand. Always generate them using `export_requirements.py`.
-
-`tests/test_requirements.py` checks that both files match `uv.lock`. `release.py` also exports them again when setting a version.
-
 ### Checking for vulnerable dependencies
 
 To check the locked package versions for known vulnerabilities, run:
@@ -753,14 +734,6 @@ It creates:
 It allows up to five open pull requests per ecosystem.
 
 These pull requests go through the same checks as other changes. They are never merged automatically.
-
-For a Python dependency update, run this on the Dependabot branch:
-
-```powershell
-uv run python export_requirements.py
-```
-
-Then commit and push the updated requirements files. The tests fail until these files match `uv.lock`.
 
 ## Releasing
 
