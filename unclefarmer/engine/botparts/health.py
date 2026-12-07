@@ -28,6 +28,7 @@ MP_TOP_UP = 2         # blue potions drunk at most before a cast that needs MP (
 MP_TOP_UP_WAIT = 15.0  # seconds at most waited for a blue potion's cooldown then
 MP_TAKES = 1.0        # seconds for a potion's MP to show
 SHEET_WAIT = 2.0     # how long a forced keyless reading waits for the sheet (it comes in ~0.3 s)
+STARTUP_VITALS_WAIT = 3.0  # seconds to wait for the first async ask vitals reply before ending startup check
 
 
 class HealthMixin(Parts):
@@ -58,6 +59,7 @@ class HealthMixin(Parts):
     no_rest_until: float
     resting: bool
     _init_health_done: bool
+    _init_health_started_at: float | None
     _combat_vitals_armed: bool
     _attack_vitals_until: float
     pet_vitals_at: float
@@ -605,22 +607,40 @@ class HealthMixin(Parts):
             return False
         return self.map_id() == farm
 
-    def _vitals_due(self, now: float) -> bool:
-        """Whether HP/MP/healing checks should run on this tick, handling one-time start and combat transitions."""
-        if not self.p.get("health_only_in_combat", False):
+    def _hp_below_limit(self, me: dict[str, Any], top: float, share: float, now: float) -> bool:
+        """True when current HP is already under any configured healing, rest, panic, or potion limit."""
+        p = self.p
+        if getattr(self, "dying_on_purpose", False):
+            return False
+        if share < p.get("rest_below", 60):
             return True
+        if share < p["panic_below"] and (p.get("stop_on_panic", False) or p.get("flee_on_panic", False)):
+            return True
+        if (not self.walk_only and p.get("heal_with_skill", True) and p.get("smart_skills", True)
+                and share < p.get("heal_below", 85) and self.heal_with_skill(me, share, now)):
+            return True
+        hp_key, hp_name = self.potion("hp")
+        if hp_key or hp_name:
+            below, _gap, _inf = self.potion_plan("hp", top)
+            if getattr(self, "_heals", False):
+                below = min(below, p.get("heal_potion_below", 50))
+            if share < below:
+                return True
+        return False
+
+    def _vitals_due(self, now: float) -> tuple[bool, bool]:
+        """Return (startup_or_combat_active, in_startup_check) when health_only_in_combat is enabled."""
+        if not self.p.get("health_only_in_combat", False):
+            return True, False
         init_done = bool(getattr(self, "_init_health_done", False))
-        active = not init_done or combat.vitals_active(self, now)
-        if not init_done:
-            self._init_health_done = True
-            self._combat_vitals_armed = False
-        elif active and not getattr(self, "_combat_vitals_armed", False):
+        combat_active = combat.vitals_active(self, now)
+        if combat_active and not getattr(self, "_combat_vitals_armed", False):
             self._combat_vitals_armed = True
             self.last_vitals_key = 0.0
             self.pet_vitals_at = 0.0
-        elif not active:
+        elif not combat_active:
             self._combat_vitals_armed = False
-        return active
+        return (not init_done or combat_active), (not init_done)
 
     def _check_panic(self, share: float, now: float) -> None:
         p = self.p
@@ -635,6 +655,21 @@ class HealthMixin(Parts):
                                 pct=p["panic_below"], secs=int(p["panic_after"])), final=True)
         else:
             self.low_since = None
+
+    def _finish_startup_vitals(self, me: dict[str, Any], now: float) -> None:
+        p = self.p
+        need_mp = p.get("mp_use", True) and bool(p.get("vitals_key") or self.agent_ask)
+        waiting_async = need_mp and self.agent_ask and self.mp_now(me, now) is None
+        started = getattr(self, "_init_health_started_at", None)
+        if not waiting_async:
+            self._init_health_done = True
+            self._init_health_started_at = None
+            return
+        if started is None:
+            self._init_health_done = False
+            self._init_health_started_at = now
+        elif now - started >= STARTUP_VITALS_WAIT:
+            self._init_health_done = True
 
     def look_after(self, me: dict[str, Any] | None = None) -> dict[str, Any]:
         """Heal, refresh the sheet, check stop rules. Runs inside every loop."""
@@ -658,17 +693,25 @@ class HealthMixin(Parts):
             self._attack_vitals_until = now + 4.0
         self.hp_seen = me.get("hp")
 
-        active = self._vitals_due(now)
-        if active:
+        base_active, in_startup = self._vitals_due(now)
+        hp_active = base_active or self._hp_below_limit(me, top, share, now)
+        mp_active = base_active or (
+            p.get("mp_use", True) and self.mp_share is not None and self.mp_share < getattr(self, "mp_mark", 80.0)
+        )
+        if hp_active:
             # Keep HP near full: drink as soon as one potion's worth is missing (potion_plan), as
             # often as the potion's cooldown allows.
             healer = self.heal_with_skill(me, share, now)
-            self.support_between_fights(me, now)
             self._hp_potion(hp, top, share, now, healer)
+        self.support_between_fights(me, now)
+        if mp_active:
             self._mp_potion(me, now)
             if p.get("mp_use", True):
                 self.check_mp(now)
+        if hp_active or mp_active:
             self.watch_potions(now)
+        if in_startup:
+            self._finish_startup_vitals(me, now)
 
         # The game's first "about to break" warning: one toolbox mends everything we wear.
         repair.check(as_bot(self))
@@ -676,10 +719,7 @@ class HealthMixin(Parts):
         if not self.requests.empty():
             self.run_requests()
 
-        if active:
-            self._check_panic(share, now)
-        else:
-            self.low_since = None
+        self._check_panic(share, now)
 
         for cond, message in self.watches:
             if cond():
@@ -771,8 +811,6 @@ class HealthMixin(Parts):
         instead of pulling a new one (and its friends) at half HP."""
         share = combat.hp_pct(me)
         if share >= self.p.get("rest_below", 60) or self.attackers():
-            return False
-        if self.p.get("health_only_in_combat", False) and not combat.vitals_active(self, self.clock.time()):
             return False
         if self.clock.time() < getattr(self, "no_rest_until", 0):
             return False          # resting just did nothing: fight (and try resting again later)

@@ -57,7 +57,13 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.last_mp_key = 0.0
         self.pet_vitals_at = 0.0
         self._init_health_done = False
+        self._init_health_started_at = None
         self.init_pet_done = False
+        self.init_pet_id = None
+        self.init_pet_started_at = None
+        self.pet_seen_hp = None
+        self.pet_attack_until = -1e9
+        self.pet_mp_low = False
         self._combat_vitals_armed = False
         self._attack_vitals_until = -1e9
         self.mp_added = 0.0

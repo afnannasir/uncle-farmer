@@ -541,6 +541,57 @@ def suspects(b: Bot) -> set[int]:
     return set(getattr(b, "pet_suspects", set()))
 
 
+def _pet_hp_low(b: Bot, share: float, maxhp: float) -> bool:
+    """True when the pet's HP is below its configured skill-heal or pet-potion limit."""
+    if b.p.get("pet_heal_with_skill", True) and not getattr(b, "walk_only", False):
+        sb = getattr(b, "skillbook", None)
+        if sb is not None and getattr(sb, "ok", False) and sb.healer():
+            below = b.p.get("pet_heal_below", 85)
+            mark = 85.0 if potions.auto(below) else float(below)
+            if share < mark:
+                return True
+    key, name = b.potion("pet_hp")
+    return bool(key or name) and share < _below(b, "pet_hp", potions.info(name), maxhp)
+
+
+def _pet_vitals_gate(b: Bot, pet: dict[str, Any], now: float) -> tuple[bool, bool, bool]:
+    """Return (should_check_pet, read_pet_vitals, in_startup) for health_only_in_combat gating."""
+    pet_id: int | None = pet.get("id")
+    cur_hp = pet.get("hp")
+    if cur_hp is not None:
+        prev = getattr(b, "pet_seen_hp", None)
+        if prev is not None and prev[0] == pet_id and float(cur_hp) < prev[1]:
+            b.pet_attack_until = now + 4.0
+        b.pet_seen_hp = (int(pet_id or 0), float(cur_hp))
+    only_combat = bool(b.p.get("health_only_in_combat", False))
+    if pet_id != getattr(b, "init_pet_id", None):
+        b.init_pet_id = pet_id
+        b.init_pet_done = False
+        b.init_pet_started_at = None
+        b.pet_mp_low = False
+    share = 100.0 * float(cur_hp if cur_hp is not None else pet["maxhp"]) / float(pet["maxhp"])
+    combat_active = combat.vitals_active(b, now) or now < float(getattr(b, "pet_attack_until", -1e9))
+    hp_low = _pet_hp_low(b, share, float(pet["maxhp"]))
+    mp_low = bool(getattr(b, "pet_mp_low", False))
+    init_done = bool(getattr(b, "init_pet_done", False))
+    if only_combat and init_done and not (combat_active or hp_low or mp_low):
+        return False, False, False
+    return True, (not only_combat or not init_done or combat_active or mp_low), (only_combat and not init_done)
+
+
+def _finish_pet_startup(b: Bot, n: dict[str, Any], now: float) -> None:
+    waiting_async = bool(getattr(b, "agent_ask", False)) and n["mp"] is None
+    started = getattr(b, "init_pet_started_at", None)
+    if not waiting_async:
+        b.init_pet_done = True
+        b.init_pet_started_at = None
+        return
+    if started is None:
+        b.init_pet_started_at = now
+    elif now - started >= 3.0:
+        b.init_pet_done = True
+
+
 def look_after(b: Bot, snap: dict[str, Any]) -> None:
     """Keep the pet out alive and willing: its red potion by its HP, its blue potion by its MP,
     and a Rice Roll when its amiability is low. Its HP is watched for an attack too (watch)."""
@@ -555,14 +606,18 @@ def look_after(b: Bot, snap: dict[str, Any]) -> None:
             b.told_pet_unseen = True
             b.log(_("{pet} is out, but not in sight - its potions wait until it is", pet=out["name"]))
         return
-    only_combat = bool(b.p.get("health_only_in_combat", False))
-    init_done = bool(getattr(b, "init_pet_done", False))
-    if only_combat and init_done and not combat.vitals_active(b, now):
+    active, read_vitals, in_startup = _pet_vitals_gate(b, pet, now)
+    if not active:
         return
-    if only_combat and not init_done:
-        b.init_pet_done = True
-    _read(b, snap["self"], now)
+    if read_vitals:
+        _read(b, snap["self"], now)
     n = numbers(b, snap, pet)
+    if n["mp"] is not None and n["maxmp"]:
+        mp_key, mp_name = b.potion("pet_mp")
+        mp_share = 100.0 * n["mp"] / n["maxmp"]
+        b.pet_mp_low = bool(mp_key or mp_name) and mp_share < _below(b, "pet_mp", potions.info(mp_name), n["maxmp"])
+    if in_startup:
+        _finish_pet_startup(b, n, now)
     if not getattr(b, "told_pet_seen", None) == pet["id"]:
         b.told_pet_seen = pet["id"]
         b.log(_("looking after {pet}: HP {hp}/{max}", pet=pet.get("name", "").split(" belongs to ")[0],
