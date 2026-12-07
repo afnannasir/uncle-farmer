@@ -14,6 +14,7 @@ from ..i18n import _
 from .common import Dialog, Form, enable_label, error, labeled, ok_cancel, page, tabs
 
 NOT_SEEN = _("The game isn't readable. Is it running, with a character logged in?")
+_CITY_SQUARES: dict[int, tuple[int, int]] = {mid: (x, y) for mid, x, y in travel.SQUARES.values()}
 
 
 def _quote(text: str) -> str:
@@ -162,7 +163,7 @@ class WalkDialog(Dialog):
         mid = self.map_choice()
         if mid is None:
             return None
-        cell = (self.cx.GetValue(), self.cy.GetValue()) if self.cell_on.GetValue() else None
+        cell = (self.cx.GetValue(), self.cy.GetValue()) if self.cell_on.GetValue() else _CITY_SQUARES.get(mid)
         return mid, cell, None, atlas.label(mid)
 
     def on_route(self, _evt: wx.Event) -> None:
