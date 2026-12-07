@@ -12,6 +12,7 @@ import hashlib
 import io
 import os
 import re
+import ssl
 import stat
 import time
 import urllib.error
@@ -834,18 +835,50 @@ def test_open_sends_the_token_only_when_set(monkeypatch: pytest.MonkeyPatch) -> 
             captured["req"], captured["timeout"] = req, timeout
             return "resp"
 
-    monkeypatch.setattr(updater.urllib.request, "build_opener", stand_in(updater.urllib.request.build_opener, lambda *handlers: as_kind(urllib.request.OpenerDirector, Opener())))
+    def capture_opener(*handlers: object) -> urllib.request.OpenerDirector:
+        captured["handlers"] = handlers
+        return as_kind(urllib.request.OpenerDirector, Opener())
+
+    monkeypatch.setattr(updater.urllib.request, "build_opener",
+                        stand_in(updater.urllib.request.build_opener, capture_opener))
     monkeypatch.delenv("UNCLEFARMER_GITHUB_TOKEN", raising=False)
     assert updater._open("https://x", "application/json", 5) == "resp"
     headers = {k.lower(): v for k, v in captured["req"].headers.items()}
     assert "authorization" not in headers
     assert headers["user-agent"].startswith("UncleFarmer/")
     assert captured["timeout"] == 5
+    https = next(h for h in captured["handlers"] if isinstance(h, urllib.request.HTTPSHandler))
+    tls_context = cast(ssl.SSLContext, vars(https)["_context"])
+    assert tls_context.verify_mode == ssl.CERT_REQUIRED
+    assert tls_context.check_hostname is True
+    assert tls_context.cert_store_stats()["x509_ca"] >= 100
     monkeypatch.setenv("UNCLEFARMER_GITHUB_TOKEN", "secret")
     updater._open("https://x", "application/json", 5)
     assert captured["req"].get_header("Authorization") is None
     updater._open("https://api.github.com/repos/owner/repo", "application/json", 5)
     assert captured["req"].get_header("Authorization") == "Bearer secret"
+
+
+def test_tls_context_survives_broken_env_and_default_cert_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SSL_CERT_FILE", r"C:\nonexistent-ca-bundle-for-test.pem")
+    seen_cafile: list[str | None] = []
+    real_create = ssl.create_default_context
+
+    def fail_store(*_args: object, **_kwargs: object) -> NoReturn:
+        raise OSError("store unavailable")
+
+    def wrap_create(*args: Any, **kwargs: Any) -> ssl.SSLContext:
+        seen_cafile.append(kwargs.get("cafile"))
+        ctx = real_create(*args, **kwargs)
+        monkeypatch.setattr(ctx, "load_default_certs", fail_store)
+        return ctx
+
+    monkeypatch.setattr(updater.ssl, "create_default_context", wrap_create)
+    ctx = updater._tls_context()
+    assert seen_cafile == [updater.certifi.where()]
+    assert ctx.verify_mode == ssl.CERT_REQUIRED
+    assert ctx.check_hostname is True
+    assert ctx.cert_store_stats()["x509_ca"] >= 100
 
 
 @pytest.mark.parametrize("update_channel, body, url", [

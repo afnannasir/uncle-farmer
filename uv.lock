@@ -684,6 +684,7 @@ version = "1.2.3"
 source = { virtual = "." }
 default-groups = ["build", "dev"]
 dependencies = [
+    { name = "certifi" },
     { name = "numpy" },
     { name = "orjson" },
     { name = "pydantic" },
@@ -710,6 +711,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "certifi", specifier = ">=2026" },
     { name = "numpy", specifier = ">=2" },
     { name = "orjson", specifier = ">=3.10" },
     { name = "pydantic", specifier = ">=2.6" },

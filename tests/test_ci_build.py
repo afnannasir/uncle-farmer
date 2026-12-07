@@ -185,6 +185,15 @@ def test_the_self_test_fails_when_the_help_texts_are_gone(tmp_path: Path, monkey
     assert row["ok"] is False and "messages" in row["detail"]
 
 
+def test_the_self_test_fails_when_certifi_bundle_is_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import certifi
+    monkeypatch.setattr(certifi, "where", lambda: str(tmp_path / "missing-cacert.pem"))
+    path = tmp_path / "report.json"
+    assert selftest.run(str(path)) == 1
+    row = next(r for r in json.loads(path.read_text(encoding="utf-8"))["checks"] if r["check"] == "imports")
+    assert row["ok"] is False and "certifi" in row["detail"]
+
+
 def test_upx_comes_from_upx_dir_or_path_never_a_local_drive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "upx.exe").write_bytes(b"")
     monkeypatch.setenv("UPX_DIR", str(tmp_path))

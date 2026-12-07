@@ -28,7 +28,7 @@ def test_the_file_matches_the_lock(name: str):
 
 def test_the_app_file_holds_only_what_the_app_runs_on():
     text = export_requirements.exported("requirements.txt")
-    for runtime in ("wxpython==", "numpy==", "orjson==", "pydantic=="):
+    for runtime in ("wxpython==", "numpy==", "orjson==", "pydantic==", "certifi=="):
         assert runtime in text.lower()
     for tool in ("pytest==", "nuitka==", "pyright=="):
         assert tool not in text.lower()
