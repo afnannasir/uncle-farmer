@@ -55,6 +55,11 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.counted = {}             # monster id -> when it was counted as our kill
         self.last_hp_key = 0.0
         self.last_mp_key = 0.0
+        self.pet_vitals_at = 0.0
+        self._init_health_done = False
+        self.init_pet_done = False
+        self._combat_vitals_armed = False
+        self._attack_vitals_until = -1e9
         self.mp_added = 0.0
         self.mp_share = None      # MP percent: the last sheet reading plus potions drunk since
         self.last_sheet = 0.0

@@ -120,6 +120,19 @@ FOLLOWERS = MELEE - {assassin.ASSASSIN}
 REACH_MARGIN = 0.5
 
 
+def vitals_active(b: Any, now: float) -> bool:
+    """True when HP/MP/pet vitals checks and potions may run (always unless health_only_in_combat
+    is enabled, in which case only while fighting, under attack, or right after taking HP damage)."""
+    p: dict[str, Any] = getattr(b, "p", None) or {}
+    if not p.get("health_only_in_combat", False):
+        return True
+    attackers_fn = getattr(b, "attackers", None)
+    attacking = bool(attackers_fn()) if callable(attackers_fn) else False
+    return (bool(getattr(b, "in_fight", False))
+            or attacking
+            or now < float(getattr(b, "_attack_vitals_until", -1e9)))
+
+
 def base_reach(skill_range: float) -> float:
     """The distance a class fights from, given its base attack's range: just inside it, and never
     under 4 (a melee class's 5 would otherwise put it on the monster's own tile)."""

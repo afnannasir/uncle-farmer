@@ -1677,6 +1677,9 @@ msgstr "Offline members ko har itne minute baad check karein:"
 msgid "Check for offline members only when the run &passes through a town"
 msgstr "Offline members ko sirf tab check karein jab run kisi shehar se &guzre"
 
+msgid "Check health, mana and pet vitals at start and during &combat only"
+msgstr ""
+
 msgid "Check o&nly"
 msgstr "Sirf che&ck"
 

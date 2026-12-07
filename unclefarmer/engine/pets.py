@@ -547,14 +547,20 @@ def look_after(b: Bot, snap: dict[str, Any]) -> None:
     if not chosen(b):
         return
     pet = entity(b, snap)
-    watch(b, snap, pet, clock_for(b).time())
+    now = clock_for(b).time()
+    watch(b, snap, pet, now)
     if not pet or not pet.get("maxhp"):
         out: dict[str, Any] | None = getattr(b, "pet_out", None)
         if out and not getattr(b, "told_pet_unseen", False):
             b.told_pet_unseen = True
             b.log(_("{pet} is out, but not in sight - its potions wait until it is", pet=out["name"]))
         return
-    now = clock_for(b).time()
+    only_combat = bool(b.p.get("health_only_in_combat", False))
+    init_done = bool(getattr(b, "init_pet_done", False))
+    if only_combat and init_done and not combat.vitals_active(b, now):
+        return
+    if only_combat and not init_done:
+        b.init_pet_done = True
     _read(b, snap["self"], now)
     n = numbers(b, snap, pet)
     if not getattr(b, "told_pet_seen", None) == pet["id"]:

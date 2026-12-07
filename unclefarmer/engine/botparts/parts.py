@@ -221,6 +221,8 @@ class Parts:
     last_attacked: float
     last_death: float
     hp_seen: float | None
+    init_pet_done: bool
+    pet_vitals_at: float
     _speech: str
     _speech_at: float
     last_points_key: float

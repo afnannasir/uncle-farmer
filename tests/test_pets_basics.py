@@ -337,3 +337,35 @@ def test_no_beast_change_when_no_pet_is_to_be_called(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(beasts, "ensure", stand_in(beasts.ensure, beast))
     pets.keep_out(as_bot(bot))
     assert order == []
+
+
+def test_pets_look_after_combat_only_checks_once_then_activates_on_pet_attack(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock(100.0)
+    monkeypatch.setattr(CLOCK, "time", clock)
+    monkeypatch.setattr(pets.potions, "info", stand_in(pets.potions.info, lambda name: None))
+    b = Bot([])
+    b.p["health_only_in_combat"] = True
+    b.p["pets"] = [{"name": "Cat", "use": True}]
+    b.p["pet_hp_below"] = 80
+    b.p["pet_hp_cooldown"] = 5
+    b._potion = ("9", "Pet Large Red Potion")
+    b.attackers = lambda: set(getattr(b, "pet_suspects", set()))  # type: ignore[attr-defined]
+    pet_entity: dict[str, Any] = {
+        "id": 77, "kind": "player", "name": "Cat Fluffy belongs to Hero", "hp": 500, "maxhp": 1000, "x": 10, "y": 10,
+    }
+    snap = {"self": {"name": "Hero"}, "entities": [
+        pet_entity,
+        {"id": -5, "kind": "monster", "name": "Wolf", "hp": 100, "x": 11, "y": 10},
+    ]}
+    pets.look_after(as_bot(b), snap)
+    assert b.keys == ["9"]                                # initial check once when pet is seen
+
+    clock.advance(10.0)
+    b.keys.clear()
+    pets.look_after(as_bot(b), snap)
+    assert b.keys == []                                   # idle: steady HP does not check/drink
+
+    clock.advance(1.0)
+    pet_entity["hp"] = 450                                # 5% drop >= THREAT_DROP (2%) -> passive watch catches attack
+    pets.look_after(as_bot(b), snap)
+    assert b.keys == ["9"]                                # pet attack immediately triggers pet potion/care

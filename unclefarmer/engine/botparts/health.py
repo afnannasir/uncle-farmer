@@ -57,6 +57,10 @@ class HealthMixin(Parts):
     low_since: float | None
     no_rest_until: float
     resting: bool
+    _init_health_done: bool
+    _combat_vitals_armed: bool
+    _attack_vitals_until: float
+    pet_vitals_at: float
 
     @property
     def _game(self) -> GameLink:
@@ -601,6 +605,37 @@ class HealthMixin(Parts):
             return False
         return self.map_id() == farm
 
+    def _vitals_due(self, now: float) -> bool:
+        """Whether HP/MP/healing checks should run on this tick, handling one-time start and combat transitions."""
+        if not self.p.get("health_only_in_combat", False):
+            return True
+        init_done = bool(getattr(self, "_init_health_done", False))
+        active = not init_done or combat.vitals_active(self, now)
+        if not init_done:
+            self._init_health_done = True
+            self._combat_vitals_armed = False
+        elif active and not getattr(self, "_combat_vitals_armed", False):
+            self._combat_vitals_armed = True
+            self.last_vitals_key = 0.0
+            self.pet_vitals_at = 0.0
+        elif not active:
+            self._combat_vitals_armed = False
+        return active
+
+    def _check_panic(self, share: float, now: float) -> None:
+        p = self.p
+        flee = share < p["panic_below"] and self.may_flee()
+        if share < p["panic_below"] and (p.get("stop_on_panic", False) or flee):
+            self.low_since = self.low_since or now
+            if now - self.low_since > p["panic_after"]:
+                self.low_since = None
+                if flee:
+                    raise LosingFight()
+                raise Stopped(_("HP stayed under {pct}% for {secs} seconds - stopping so you can take over",
+                                pct=p["panic_below"], secs=int(p["panic_after"])), final=True)
+        else:
+            self.low_since = None
+
     def look_after(self, me: dict[str, Any] | None = None) -> dict[str, Any]:
         """Heal, refresh the sheet, check stop rules. Runs inside every loop."""
         self.check()
@@ -620,17 +655,20 @@ class HealthMixin(Parts):
         seen = getattr(self, "hp_seen", None)
         if seen is not None and me.get("hp") is not None and hp < seen:
             self.last_attacked = now
+            self._attack_vitals_until = now + 4.0
         self.hp_seen = me.get("hp")
 
-        # Keep HP near full: drink as soon as one potion's worth is missing (potion_plan), as
-        # often as the potion's cooldown allows.
-        healer = self.heal_with_skill(me, share, now)
-        self.support_between_fights(me, now)
-        self._hp_potion(hp, top, share, now, healer)
-        self._mp_potion(me, now)
-        if p.get("mp_use", True):
-            self.check_mp(now)
-        self.watch_potions(now)
+        active = self._vitals_due(now)
+        if active:
+            # Keep HP near full: drink as soon as one potion's worth is missing (potion_plan), as
+            # often as the potion's cooldown allows.
+            healer = self.heal_with_skill(me, share, now)
+            self.support_between_fights(me, now)
+            self._hp_potion(hp, top, share, now, healer)
+            self._mp_potion(me, now)
+            if p.get("mp_use", True):
+                self.check_mp(now)
+            self.watch_potions(now)
 
         # The game's first "about to break" warning: one toolbox mends everything we wear.
         repair.check(as_bot(self))
@@ -638,16 +676,8 @@ class HealthMixin(Parts):
         if not self.requests.empty():
             self.run_requests()
 
-        # only with HP low: may_flee() looks for a hearthstone, which can read the bag
-        flee = share < p["panic_below"] and self.may_flee()
-        if share < p["panic_below"] and (p.get("stop_on_panic", False) or flee):
-            self.low_since = self.low_since or now
-            if now - self.low_since > p["panic_after"]:
-                self.low_since = None
-                if flee:
-                    raise LosingFight()
-                raise Stopped(_("HP stayed under {pct}% for {secs} seconds - stopping so you can take over",
-                                pct=p["panic_below"], secs=int(p["panic_after"])), final=True)
+        if active:
+            self._check_panic(share, now)
         else:
             self.low_since = None
 
@@ -741,6 +771,8 @@ class HealthMixin(Parts):
         instead of pulling a new one (and its friends) at half HP."""
         share = combat.hp_pct(me)
         if share >= self.p.get("rest_below", 60) or self.attackers():
+            return False
+        if self.p.get("health_only_in_combat", False) and not combat.vitals_active(self, self.clock.time()):
             return False
         if self.clock.time() < getattr(self, "no_rest_until", 0):
             return False          # resting just did nothing: fight (and try resting again later)

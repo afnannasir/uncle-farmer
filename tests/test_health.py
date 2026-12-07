@@ -602,3 +602,37 @@ def test_a_fall_in_our_hp_counts_as_an_attack_for_the_fusion_beast(clock: Clock)
     h._me = {"hp": 940, "maxhp": 1000}                     # healing is no attack
     h.look_after()
     assert h.last_attacked == clock.now - 1.0
+
+
+def test_health_only_in_combat_checks_once_at_start_then_waits_for_attack(clock: Clock) -> None:
+    h = low_red(H({"health_only_in_combat": True, "hp_below": 80, "hp_cooldown": 5, "vitals_key": "r",
+                   "mp_use": True, "mp_key": "6", "mp_below": 80, "mp_cooldown": 5}), hp=500)
+    h._me = {"hp": 500, "maxhp": 1000, "vitals": {"hp": 500, "mp": 500, "age_ms": 0},
+             "sheet": {"mp": 500, "maxmp": 1000, "age": 0}}
+    h.look_after()
+    assert h.keys_pressed == ["5", "6", "r"]              # initial check at start runs once
+    assert h._rest_up({"hp": 500, "maxhp": 1000}) is False
+
+    clock.advance(20.0)
+    h.keys_pressed.clear()
+    h._me = {"hp": 500, "maxhp": 1000, "vitals": {"hp": 500, "mp": 500, "age_ms": 0},
+             "sheet": {"mp": 500, "maxmp": 1000, "age": 0}}
+    h.look_after()
+    assert h.keys_pressed == []                           # idle: no potions and no vitals key
+
+    clock.advance(1.0)
+    h._me = {"hp": 450, "maxhp": 1000, "vitals": {"hp": 450, "mp": 500, "age_ms": 0},
+             "sheet": {"mp": 500, "maxmp": 1000, "age": 0}}
+    h.look_after()                                        # HP drop triggers attack window + immediate vitals reset
+    assert h.keys_pressed == ["5", "6", "r"]
+
+    clock.advance(20.0)
+    h.keys_pressed.clear()
+    h._me = {"hp": 450, "maxhp": 1000, "vitals": {"hp": 450, "mp": 500, "age_ms": 0},
+             "sheet": {"mp": 500, "maxmp": 1000, "age": 0}}
+    h.look_after()
+    assert h.keys_pressed == []                           # quiet again after 4s window expires
+
+    h.in_fight = True
+    h.look_after()
+    assert h.keys_pressed == ["5", "6", "r"]              # active fight runs vitals & potions immediately

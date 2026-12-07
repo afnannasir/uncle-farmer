@@ -1687,6 +1687,9 @@ msgid "Check for offline members only when the run &passes through a town"
 msgstr ""
 "Rechercher les membres hors ligne seulement quand la partie &passe par une ville"
 
+msgid "Check health, mana and pet vitals at start and during &combat only"
+msgstr ""
+
 msgid "Check o&nly"
 msgstr "Co&ntrôler seulement"
 
