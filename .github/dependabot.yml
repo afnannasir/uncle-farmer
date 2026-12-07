@@ -3,9 +3,7 @@
 # goes through the same CI as any pull request; nothing is merged automatically.
 #
 # Minor and patch updates come together in one pull request per ecosystem; a major update comes on
-# its own, so a breaking release is never hidden among small ones. After a uv update, run
-# `uv run python export_requirements.py` on the branch: requirements*.txt are exported from uv.lock
-# (tests/test_requirements.py fails the pull request until they match).
+# its own, so a breaking release is never hidden among small ones.
 
 version: 2
 updates:
