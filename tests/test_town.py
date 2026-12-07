@@ -254,6 +254,10 @@ def test_sell_collection_require_empty_skips_buyers_for_all_noncollection_items(
         "Value Monthly Card", "Compensation Chest",
         "Skill Proficiency Pill (large)", "Pet Experience Pill (small)",
         "Arena Power Pill", "Chocolate Candy", "Gang Environment Card-Greenery",
+        "Lesser Demon Core", "Higher Demon Core", "Bloodthirsty Demon's Blood Core",
+        "Thunder Beast's Thunder Core", "Dark Priest's Magic Core",
+        "Worthless Blood", "Worthless Pelt", "Werewolf Soul Orb",
+        "Primary Fury", "Noble Fireworks",
     ]
     b = TownBot(bag=[{"name": item, "count": 2} for item in noncollection])
 
@@ -330,10 +334,40 @@ def test_knowledge_is_noncollection_distinguishes_shop_supplies_and_collection_g
     assert knowledge.is_noncollection("Bash Skill Crystal Shard")
     assert knowledge.is_noncollection("Skill Proficiency Pill (large)")
     assert knowledge.is_noncollection("Gold Coin")
+    assert knowledge.is_noncollection("Lesser Demon Core")
+    assert knowledge.is_noncollection("Worthless Blood")
+    assert knowledge.is_noncollection("Worthless Pelt")
+    assert knowledge.is_noncollection("Werewolf Soul Orb")
     assert not knowledge.is_noncollection("Milkfish")
+    assert not knowledge.is_noncollection("Grass carp")
     assert not knowledge.is_noncollection("Silver ore")
+    assert not knowledge.is_noncollection("Blood ore")
     assert not knowledge.is_noncollection("Sunflower")
+    assert not knowledge.is_noncollection("Blood Vine")
     assert not knowledge.is_noncollection("Strange shell")
+
+
+def test_cores_and_grass_carp_are_not_misclassified_as_ore_or_herb(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import gathering
+
+    cores = [
+        "Lesser Demon Core", "Higher Demon Core", "Bloodthirsty Demon's Blood Core",
+        "Thunder Beast's Thunder Core", "Dark Priest's Magic Core",
+    ]
+    for name in cores:
+        assert knowledge.category(name) == "other", name
+        assert knowledge.buyer_role(name) is None, name
+    assert knowledge.category("Grass carp") == "fish"
+    assert knowledge.buyer_role("Grass carp") == "fish_buyer"
+    assert knowledge.category("Blood ore") == "ore"
+    assert knowledge.buyer_role("Blood ore") == "ore_buyer"
+    b = TownBot(bag=[{"name": name, "count": 2} for name in cores])
+
+    def no_skill(b: town.Bot) -> tuple[str | None, int | None]:
+        return None, None
+
+    monkeypatch.setattr(gathering, "read_skill", stand_in(gathering.read_skill, no_skill))
+    assert town._collection_kinds(as_bot(b)) == ()
 
 
 # ============================================================ item_pattern

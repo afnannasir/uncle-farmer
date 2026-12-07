@@ -32,6 +32,10 @@ NONCOLLECTION_CATEGORIES: frozenset[str] = frozenset({
     "pet_soul_stone", "resurrection", "rune", "shard", "skill_crystal",
 })
 CURRENCIES: frozenset[str] = frozenset({"arnebia", "gold coin"})
+_NONCOLLECTION_DROPS = re.compile(
+    r"(?:\b(?:core|blood|pelt|soul orb|soul fragment|fireworks)$|"
+    r"^(?:primary|medium|advanced|super) (?:soul turmoil|ferocious|demonize|fury|magic maniac|.+ form)$)"
+)
 
 
 def data() -> dict[str, Any]:
@@ -63,11 +67,11 @@ def category(name: str | None) -> str:
         return "shard"
     if re.match(r"^level \d+ ", n):
         return "gem"
-    if re.search(r"(fish|crab|shrimp|lobster|turtle|alligator|barracuda|bullfrog|jellyfish)$", n):
+    if re.search(r"(fish|crab|shrimp|lobster|turtle|alligator|barracuda|bullfrog|jellyfish|carp)$", n):
         return "fish"
     if re.search(r"herb|grass|flower|leaf|root", n):
         return "herb"
-    if re.search(r"ore$|crystal ore", n):
+    if re.search(r"\bore$|crystal ore", n):
         return "ore"
     return "other"
 
@@ -148,7 +152,9 @@ def is_noncollection(name: str | None) -> bool:
         return False
     if cat in NONCOLLECTION_CATEGORIES:
         return True
-    return listed_role(want) is not None or any(t[5] == "arnebia" for t in traders(want, "sell"))
+    if listed_role(want) is not None or any(t[5] == "arnebia" for t in traders(want, "sell")):
+        return True
+    return item(want) is not None and bool(_NONCOLLECTION_DROPS.search(want))
 
 
 def cities() -> list[dict[str, Any]]:
