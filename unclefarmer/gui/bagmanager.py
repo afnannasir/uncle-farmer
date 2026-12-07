@@ -18,7 +18,7 @@ from .. import settings, speech, stats
 from ..engine import bagcopy, bagrules, gearthrow
 from ..engine.town import shard_catalog
 from ..i18n import N_, _
-from .common import (ContextAction, Dialog, Form, Handler, buttons, enable_label, group, info, labeled, modal,
+from .common import (CONTROL_GAP, ContextAction, Dialog, Form, Handler, buttons, enable_label, group, info, labeled, modal,
                      ok_cancel, opens, page, pick, popup_actions, save_file, tabs)
 from .copyfrom import CopyFromDialog, other_characters
 
@@ -450,7 +450,7 @@ class BagManagerDialog(Dialog):
         self.gear_bonus = f.check(_("&Keep pieces with a bonus (\"plus\" in their details, the G key)"),
                                   p.get("gear_keep_bonus", True))
         box.Add(wx.StaticText(panel, label=_("Only pieces picked up during the run are thrown away: never one that "
-                                             "was in the bag when it began.")), 0, wx.TOP, 6)
+                                             "was in the bag when it began.")), 0, wx.TOP, CONTROL_GAP)
 
     # ------------------------------------------------------------ save
     def on_ok(self, _evt: wx.Event) -> None:

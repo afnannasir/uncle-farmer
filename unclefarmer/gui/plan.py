@@ -12,7 +12,7 @@ from .. import atlas, jsonio, settings, travel
 from ..engine import plan as plans
 from ..engine.script import check as check_script
 from ..i18n import _
-from .common import (ContextAction, Dialog, Form, Reader, ask, buttons, enable_label, error, group, info, labeled,
+from .common import (CONTROL_GAP, ContextAction, Dialog, Form, Reader, ask, buttons, enable_label, error, group, info, labeled,
                      modal, opens, ok_cancel, page, pick, popup_actions, save_file, show_text, standing, tabs)
 
 PATROLS = ("random", "full", "quick", "short", "points")
@@ -418,7 +418,7 @@ class PlanDialog(Dialog):
                                  ROTATIONS.index(p.get("rotation", "round")) if p.get("rotation") in ROTATIONS else 0)
         box.Add(f.grid, 0, wx.TOP | wx.EXPAND, 10)
         self.one_note = wx.StaticText(panel, label="")
-        box.Add(self.one_note, 0, wx.TOP, 6)
+        box.Add(self.one_note, 0, wx.TOP, CONTROL_GAP)
 
         # 2. when to stop
         panel, box = page(nb, _("When to stop"))

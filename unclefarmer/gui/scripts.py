@@ -10,7 +10,10 @@ from .. import filelock, jsonio
 from ..engine import plan as plans
 from ..engine import script as lang
 from ..i18n import _
-from .common import Dialog, Form, Handler, ask, error, guide_text, info, modal, opens, save_file, show_text
+from .common import (
+    CONTROL_GAP, Dialog, Form, Handler, LABEL_GAP, MARGIN, SECTION_GAP, ask, error, guide_text, info, modal, opens,
+    save_file, show_text,
+)
 
 SNIPPETS = [
     ("travel", 'travel "Wolf Prairie"'),
@@ -61,11 +64,11 @@ class ScriptDialog(Dialog):
         f = Form(self)
         self.name = f.text(_("Script &name:"), name)
         root.Add(f.grid, 0, wx.EXPAND)
-        root.Add(wx.StaticText(self, label=_("Script &text:")), 0, wx.TOP, 8)
+        root.Add(wx.StaticText(self, label=_("Script &text:")), 0, wx.TOP, CONTROL_GAP)
         self.text = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_DONTWRAP | wx.TE_PROCESS_TAB | wx.TE_RICH2)
         self.text.SetName(_("Script text"))
         self.text.SetFont(wx.Font(wx.FontInfo(11).Family(wx.FONTFAMILY_TELETYPE)))
-        root.Add(self.text, 1, wx.EXPAND | wx.TOP, 2)
+        root.Add(self.text, 1, wx.EXPAND | wx.TOP, LABEL_GAP)
         if name and os.path.exists(plans.script_path(name)):
             with open(plans.script_path(name), encoding="utf-8") as fh:
                 self.text.SetValue(fh.read())
@@ -82,10 +85,10 @@ class ScriptDialog(Dialog):
         for label, handler in specs:
             b = wx.Button(self, label=label)
             b.Bind(wx.EVT_BUTTON, handler)
-            row.Add(b, 0, wx.RIGHT, 6)
-        root.Add(row, 0, wx.TOP, 8)
+            row.Add(b, 0, wx.RIGHT, CONTROL_GAP)
+        root.Add(row, 0, wx.TOP, SECTION_GAP)
         outer = wx.BoxSizer(wx.VERTICAL)
-        outer.Add(root, 1, wx.EXPAND | wx.ALL, 10)
+        outer.Add(root, 1, wx.EXPAND | wx.ALL, MARGIN)
         self.SetSizer(outer)
         self.SetEscapeId(wx.ID_NONE)
         self.Bind(wx.EVT_CLOSE, self.on_close)
