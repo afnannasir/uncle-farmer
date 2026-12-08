@@ -52,7 +52,7 @@ class Bot:
         self.cursor, self.panel = index, panel
         return 0 <= index < len(self.a.rows)
 
-    def key(self, k: str) -> None:
+    def key(self, k: str, ms: int | None=None) -> None:
         self.keys.append(k)
         if self.a.accept and self.a.rows and 0 <= self.cursor < len(self.a.rows):
             r = self.a.rows[self.cursor]
@@ -385,3 +385,64 @@ def test_pets_look_after_combat_only_checks_once_respects_limits_and_resets_on_n
     pets.look_after(as_bot(b), snap)
     assert getattr(b, "init_pet_id", None) == 88 and getattr(b, "init_pet_done", False)
     assert b.keys == ["9"]
+
+
+def test_pets_look_after_combat_only_still_checks_amiability_feeds_and_describes(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock(400.0)
+    monkeypatch.setattr(CLOCK, "time", clock)
+    monkeypatch.setattr(pets.potions, "info", stand_in(pets.potions.info, lambda name: None))
+    b = Bot(rows(("Cat Fluffy", -1)))
+    b.p["health_only_in_combat"] = True
+    b.p["pets"] = [{"name": "Cat", "use": True}]
+    b.p["vitals_key"] = "r"
+    b.p["points_key"] = "t"
+    b.p["pet_food_below"] = 70
+    def no_hotkey(_item: str) -> None:
+        return None
+
+    def bag_rows() -> list[dict[str, Any]]:
+        return b.a.bagfull
+
+    b.a.bagfull = [{"uid": 1, "name": "Pet Rice Roll", "count": 2}]
+    monkeypatch.setattr(b, "pet_out", {"id": 1, "name": "Cat Fluffy"}, raising=False)
+    monkeypatch.setattr(b, "hotkey_of", no_hotkey, raising=False)
+    monkeypatch.setattr(b, "bag_rows", bag_rows, raising=False)
+    panels: list[int] = []
+
+    def goto_panel(panel: int) -> dict[str, Any]:
+        panels.append(panel)
+        return {"cursor": 1}
+
+    monkeypatch.setattr(b, "goto_panel", goto_panel, raising=False)
+    b.attackers = lambda: set()                            # type: ignore[attr-defined]
+    pet_entity: dict[str, Any] = {
+        "id": 77, "kind": "player", "name": "Cat Fluffy belongs to Hero", "hp": 1000, "maxhp": 1000, "x": 10, "y": 10,
+    }
+    snap: dict[str, Any] = {
+        "self": {
+            "name": "Hero",
+            "pet_info": {"name": "Cat Fluffy", "maxmp": 500, "amiability": 80, "age_ms": 0},
+            "points": {"pet": 80, "age_ms": 0},
+        },
+        "entities": [pet_entity],
+    }
+    pets.look_after(as_bot(b), snap)
+    assert getattr(b, "init_pet_done", False)
+    assert b.keys == ["shift+r"]                           # startup vitals read ran once
+
+    # Out of combat, healthy pet, stale amiability: skips shift+r vitals poll yet presses points_key
+    clock.advance(70.0)
+    b.keys.clear()
+    snap["self"]["points"] = {"pet": 80, "age_ms": 70000}
+    pets.look_after(as_bot(b), snap)
+    assert b.keys == ["t"]
+
+    # Out of combat, low amiability & undescribed pet: feeds Pet Rice Roll and describes pet
+    clock.advance(2.0)
+    b.keys.clear()
+    snap["self"]["points"] = {"pet": 50, "age_ms": 100}
+    snap["self"]["pet_info"] = {}
+    pets.look_after(as_bot(b), snap)
+    assert b.used == ["Pet Rice Roll"]
+    assert panels == [3, 0] and "shift+r" not in b.keys

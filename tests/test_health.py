@@ -708,3 +708,106 @@ def test_health_only_in_combat_keeps_rest_panic_buffs_and_async_startup_mp(clock
     clock.advance(4.0)
     with pytest.raises(Stopped, match="HP stayed under 30%"):
         h.look_after()
+
+
+def test_health_only_in_combat_keeps_dispels_and_refreshes_post_support_mp(
+        clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeSB:
+        ok = True
+        dispel_try: tuple[float, int] | None = None
+        no_dispel: int | None = None
+        next_cast: tuple[str, str] | None = None
+
+        def self_dispel(self, x: dict[str, Any]) -> bool:
+            return bool(x.get("dispel"))
+
+        def support_skills(self) -> list[dict[str, Any]]:
+            return [{"dispel": True}]
+
+        def read_casts(self, me_id: Any) -> None:
+            pass
+
+        def emergency(self, me: dict[str, Any], now: float) -> tuple[str, str] | None:
+            return None
+
+        def support(self, me: dict[str, Any], now: float) -> tuple[str, str] | None:
+            cast, self.next_cast = self.next_cast, None
+            if cast and cast[0] == "shift+8":
+                vitals: dict[str, Any] = me.get("vitals") or {}
+                self.dispel_try = (now, int(vitals.get("debuffs") or 0))
+            return cast
+
+    def no_dialog() -> dict[str, Any]:
+        return {}
+
+    h = low_red(H({"health_only_in_combat": True, "hp_below": 60, "mp_use": True, "mp_key": "6",
+                   "mp_below": 80, "mp_cooldown": 5, "use_dispel": True, "use_buffs": True}), hp=100000)
+    h.agent_ask = True
+    sb = FakeSB()
+    h.skillbook = sb                                       # type: ignore[assignment]
+    monkeypatch.setattr(h, "dialog", no_dialog, raising=False)
+    sent: list[str] = []
+
+    def send(line: str) -> str:
+        sent.append(line)
+        return "asked"
+
+    monkeypatch.setattr(h.a, "send", stand_in(h.a.send, send))
+    monkeypatch.setattr(h, "support_between_fights", HealthMixin.support_between_fights.__get__(h, H))
+
+    # Finish startup check with full MP and no debuffs
+    h._me = {"hp": 100000, "maxhp": 100000, "vitals": {"hp": 100000, "mp": 950, "debuffs": 0, "age_ms": 50},
+             "sheet": {"mp": 950, "maxmp": 1000, "age": 0}}
+    h.look_after()
+    assert h._init_health_done and sent == ["ask vitals"]
+
+    # Out of combat with a lingering debuff: keeps polling vitals even at high MP until dispelled
+    sent.clear()
+    clock.advance(20.0)
+    h._me = {"hp": 100000, "maxhp": 100000, "vitals": {"hp": 100000, "mp": 950, "debuffs": 1, "age_ms": 2000},
+             "sheet": {"mp": 950, "maxmp": 1000, "age": 20}}
+    h.look_after()
+    assert sent == ["ask vitals"]                          # debuff overrides quiet MP out of combat
+
+    # Dispel comes off cooldown and casts; post-cast vitals show cleared debuff & low MP -> blue potion drinks
+    clock.advance(5.0)
+    sent.clear()
+    sb.next_cast = ("shift+8", "Purify")
+    h.look_after()
+    assert h.keys_pressed == ["shift+8"] and h._mp_spent_at == clock.now
+    assert sent == ["ask vitals"]
+
+    clock.advance(2.0)
+    sent.clear()
+    h.keys_pressed.clear()
+    sb.dispel_try = None
+    h._me = {"hp": 100000, "maxhp": 100000, "vitals": {"hp": 100000, "mp": 600, "debuffs": 0, "age_ms": 50},
+             "sheet": {"mp": 950, "maxmp": 1000, "age": 27}}
+    h.look_after()
+    assert h.keys_pressed == ["6"]
+
+    # Recovery to full MP settles; a pure buff cast out of combat refreshes MP once and then goes quiet
+    clock.advance(10.0)
+    h.keys_pressed.clear()
+    sent.clear()
+    h._me = {"hp": 100000, "maxhp": 100000, "vitals": {"hp": 100000, "mp": 960, "debuffs": 0, "age_ms": 50},
+             "sheet": {"mp": 960, "maxmp": 1000, "age": 0}}
+    h.look_after()
+    assert h.keys_pressed == []
+
+    clock.advance(10.0)
+    sent.clear()
+    sb.next_cast = ("7", "Holy Shield")
+    h._me = {"hp": 100000, "maxhp": 100000, "vitals": {"hp": 100000, "mp": 960, "debuffs": 0, "age_ms": 10000},
+             "sheet": {"mp": 960, "maxmp": 1000, "age": 10}}
+    h.look_after()
+    assert h.keys_pressed == ["7"] and sent == ["ask vitals"]
+
+    clock.advance(1.0)
+    sent.clear()
+    h._me = {"hp": 100000, "maxhp": 100000, "vitals": {"hp": 100000, "mp": 920, "debuffs": 0, "age_ms": 50},
+             "sheet": {"mp": 960, "maxmp": 1000, "age": 11}}
+    h.look_after()
+    clock.advance(10.0)
+    h.look_after()
+    assert sent == []                                      # MP refreshed above mp_mark: silent again

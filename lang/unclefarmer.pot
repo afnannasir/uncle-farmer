@@ -1644,6 +1644,9 @@ msgstr ""
 msgid "Check the bag for restocking every (seconds):"
 msgstr ""
 
+msgid "Checking vitals"
+msgstr ""
+
 msgid "Chests opened: {n}"
 msgstr ""
 

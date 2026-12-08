@@ -107,6 +107,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.last_vitals_key = 0.0    # the own-HP key (R): HP and MP from the server, no window
         self.last_points_key = 0.0    # the accumulation-points key (T): rage, marks, combos
         self.mp_seen = 0.0            # when the MP reading in use arrived
+        self._mp_spent_at = 0.0       # when between-fight support last cast an MP-spending skill
         self.maxmp = 0                # max MP, from the last character sheet seen
         self.mp_peak = 0              # highest MP read this run: the maximum until a sheet is seen
         self.load_share = None        # bag load percent at the last sheet reading

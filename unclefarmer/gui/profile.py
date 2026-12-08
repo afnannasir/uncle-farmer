@@ -429,6 +429,7 @@ class ProfileDialog(Dialog):
         f = group(panel, box, _("Running out"))
         self.potions_out = f.check(_("Stop when the potions run &out (unless a restock rule brings more)"),
                                    p.get("stop_when_out_of_potions", True))
+        f = group(panel, box, _("Checking vitals"))
         self.health_only_in_combat = f.check(
             _("Check health, mana and pet vitals at start and during &combat only"),
             p.get("health_only_in_combat", False),

@@ -1672,6 +1672,9 @@ msgstr ""
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Revisar la bolsa para reponer suministros cada (segundos):"
 
+msgid "Checking vitals"
+msgstr ""
+
 msgid "Chests opened: {n}"
 msgstr "Cofres abiertos: {n}"
 

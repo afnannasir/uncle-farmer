@@ -1665,6 +1665,9 @@ msgstr ""
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Yeniden stoklama için çantayı şu aralıkla kontrol et (saniye):"
 
+msgid "Checking vitals"
+msgstr ""
+
 msgid "Chests opened: {n}"
 msgstr "Açılan sandık: {n}"
 
