@@ -31,7 +31,7 @@ Rules (each skill gets at most one):
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -189,6 +189,20 @@ def module_for(cls: str | None) -> type[ElfChain] | None:
     if cls in PLAYS:
         return PLAYS[cls].module
     return next((p.module for p in PLAYS.values() if p.module is not None), None)
+
+
+def kept(play: ClassPlay, talents: Collection[str]) -> set[str]:
+    """Skills an activated talent of the class wants on every target (keep) or cast into another
+    (while_on): they aren't held back for long fights (Divine Whip: Mind Whip)."""
+    out: set[str] = set()
+    for r in play.combos:
+        if r["talent"] and r["talent"] not in talents:
+            continue
+        if "keep" in r:
+            out.add(r["keep"])
+        elif "while_on" in r:
+            out.add(r["while_on"][0])
+    return out
 
 
 def all_sounds() -> dict[str, int]:

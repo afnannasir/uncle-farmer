@@ -39,7 +39,6 @@ class ElfChain:
 
     def __init__(self, engine: Combos) -> None:
         self.engine = engine
-        self.has_blazing_combo = BLAZING_COMBO in engine.talents
         self.pending_channelling = False
         self.available_to_channel_without_penalty = False
         self.fire_impact_crit = False

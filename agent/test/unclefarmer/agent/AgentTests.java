@@ -267,11 +267,13 @@ public final class AgentTests {
         World.inbound(new byte[] {44, 0x30, 0x0C});                                   // a plain sound: 12300, no being
         World.inbound(new byte[] {44, 0x30, 0x0C, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3});   // at a place: not one of these
         World.inbound(new byte[] {45, 0, 0, 0x0C, 0x40, 0x31});                       // cut short: nothing
+        World.inbound(new byte[] {45, 0, 0, 0x0C, 0x41, (byte) 0x80, 0x01});          // a sound past 32767
         String all = BeingSounds.since(0);
         check(all.contains("\"id\":3136,\"sound\":12675}"), "a sound on our character, with our id: " + all);
         check(all.contains("\"id\":-75,\"sound\":12674}"), "a monster's id is negative, the mode byte read past: " + all);
         check(all.contains("\"id\":0,\"sound\":12300}"), "a plain sound has id 0: " + all);
-        check(all.split("\"sound\"").length - 1 == 3, "the placed sound and the cut one are not kept: " + all);
+        check(all.contains("\"id\":3137,\"sound\":-32767}"), "the sound read signed, as the game's readShort: " + all);
+        check(all.split("\"sound\"").length - 1 == 4, "the placed sound and the cut one are not kept: " + all);
         long later = System.currentTimeMillis() + 60000;
         check(BeingSounds.since(later).endsWith("\"sounds\":[]}"), "none after a time to come");
         for (int i = 0; i < 300; i++) {

@@ -24,13 +24,13 @@ final class BeingSounds {
     /** op=45: [op][int id][short sound][byte mode, optional]. */
     static void onBeing(byte[] m) {
         if (m == null || m.length < 7) return;
-        add(Protocol.readInt(m, 1), Protocol.readShort(m, 5));
+        add(Protocol.readInt(m, 1), (short) Protocol.readShort(m, 5));     // signed, as the game reads it
     }
 
     /** op=44 of two bytes after the op: a sound with no place and no being (the game's own ax.a). */
     static void onPlain(byte[] m) {
         if (m == null || m.length != 3) return;
-        add(0, Protocol.readShort(m, 1));
+        add(0, (short) Protocol.readShort(m, 1));
     }
 
     private static synchronized void add(int id, int sound) {

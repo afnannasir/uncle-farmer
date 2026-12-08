@@ -215,10 +215,6 @@ class Combos:
     def of(self, kind: str) -> list[Rule]:
         return [r for r in self.rules if r["kind"] == kind]
 
-    def kept(self) -> set[str]:
-        """Skills an activated talent wants on every target (keep), or cast into another (while_on)."""
-        return {r["keep"] for r in self.of("keep")} | {r["while_on"][0] for r in self.of("while_on")}
-
     def lines(self) -> list[str]:
         return [describe(r) for r in self.rules]
 

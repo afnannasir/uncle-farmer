@@ -10,7 +10,7 @@ import pytest
 
 from conftest import as_parts, Bot, Clock, fight, followed_by, Game, ME
 
-from unclefarmer.engine import combat, combos
+from unclefarmer.engine import classplay, combat, combos
 
 WARRIOR = ["Bash", "Cleave", "Sweep Attack", "Leap Slash", "Execute"]
 HUNTER = ["Arcane Shot", "Aimed Shot", "Multi Shot", "Rapid Arrows", "Marked Shot"]
@@ -21,7 +21,7 @@ WITCHER = ["Shadow Arrow", "Corrosion Spell", "Skeleton Explosion", "Dead Toxin"
 
 
 def test_every_rule_has_one_kind_and_a_description() -> None:
-    for r in combos.RULES:
+    for r in [*combos.RULES, *classplay.all_combos()]:
         assert sum(k in r for k in combos.KINDS) == 1, r
         kind = next(k for k in combos.KINDS if k in r)
         assert combos.describe(dict(r, kind=kind))

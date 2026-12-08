@@ -335,6 +335,10 @@ class SkillBook:
     on_the_move = False      # picking for a shot on the way: instant skills only (move_shot)
     cls: str | None = None                       # the character's class, from its learned skills
     sound_seen = 0                               # agent clock (ms) of the newest sound read
+    sound_edge: frozenset[tuple[Any, ...]] = frozenset()   # the sounds read at that very ms
+    last_press_skill: str | None = None          # the skill of last_press
+    talents: frozenset[str] = frozenset()        # the activated talents (load)
+    _last_big = False                            # the last pick's target was a long fight (fallback)
     slots: dict[int, list[Skill]]                # page -> the skills on its keys
     agent_version = 0
     me_id: int | None = None
@@ -506,6 +510,7 @@ class SkillBook:
         if not json.is_object(sk) or "combat" not in sk:
             return
         names: dict[int, str] = {r["id"]: r["name"] for r in sk["combat"]}
+        self.talents = frozenset(combo_rules.active_talents(sk))
         # the class is the one whose skill list holds most of ours
         know = knowledge()
         learned = set(names.values())
@@ -816,13 +821,19 @@ class SkillBook:
         waiting = {n: t for n, t in self.pending.items() if self.silent(n) and now - t <= SOUND_GIVE_UP}
         if not waiting:
             return
-        r = self.b.a.json("beingsounds %d" % self.sound_seen)
+        # from 1 ms before the newest one read: a sound stamped in that same ms after our look still comes
+        r = self.b.a.json("beingsounds %d" % max(0, self.sound_seen - 1))
         if not json.is_object(r):
             return
         raw: list[Any] = r.get("sounds") or []
         rows: list[dict[str, Any]] = [row for row in raw if json.is_object(row) and isinstance(row.get("t"), int)]
         for row in rows:
-            self.sound_seen = max(self.sound_seen, row["t"])
+            key = (row["t"], row.get("id"), row.get("sound"))
+            if row["t"] < self.sound_seen or (row["t"] == self.sound_seen and key in self.sound_edge):
+                continue          # read already
+            if row["t"] > self.sound_seen:
+                self.sound_seen, self.sound_edge = row["t"], frozenset()
+            self.sound_edge = self.sound_edge | {key}
             if row.get("id") not in (me_id, 0) or me_id is None:
                 continue
             t = row["t"] / 1000.0
@@ -842,8 +853,8 @@ class SkillBook:
         target = self.pending_target.pop(name, None)
         if name != elf_combos.IGNITION and not info.get("no_gcd"):
             self.last_cast = max(self.last_cast, t)
-            if t >= self.last_press - SOUND_EARLY:
-                self.press_confirmed = True
+            if self.last_press_skill == name and t >= self.last_press - SOUND_EARLY:
+                self.press_confirmed = True       # (a late one mustn't pass for the next attack's cast)
         self.used[name] = t
         self.used[self.cd_group(info)] = t
         self._record_cast(name, t, [], False, heard=True)
@@ -1203,7 +1214,7 @@ class SkillBook:
         learned but put on no key, and what the class profile wants on a key beside skills that are
         (wants_on_keys: Ignition beside Pyroblast): the bot can only press what is on a key (either
         page, any key the player chose)."""
-        keyed = {x["name"] for row in self.slots.values() for x in row}       # the skills the bot can press
+        keyed = {x["name"] for row in self.slots.values() for x in row if x.get("use") != "never"}   # pressable
         on = keyed | set(getattr(self, "page_two", ()))
         info = {x["name"]: x for x in knowledge().get(self.cls or "", [])}
         want: list[str] = []
@@ -1452,8 +1463,8 @@ class SkillBook:
         pack striking. Not while it is still on us (its text's time), and like every buff: ready,
         affordable, not again within BUFF_RETRY of a press the game didn't cast, use_buffs on, and
         not while following someone (buffs then wait for their message)."""
-        if fight is None or not self.b.p.get("use_buffs", True):
-            return None
+        if fight is None or self.on_the_move or not self.b.p.get("use_buffs", True):
+            return None           # (a shot on the way: the fight itself puts them up)
         if getattr(self.b, "following", None) and not getattr(self.b, "follow_buffs", False):
             return None
         striking: int | None = None
@@ -1530,13 +1541,16 @@ class SkillBook:
         if choice["name"] != elf_combos.IGNITION and not choice.get("no_gcd"):
             # (a press outside the global cooldown leaves the attack's press timing alone)
             self.last_press = now
+            self.last_press_skill = choice["name"]
             self.burst_sent_at = None
             self.press_confirmed = False
             if self.confirm and self.paced_gaps is None:
                 self.paced_gaps = []  # passive observations must not gate an active rotation
         if self.confirm:
             self.pending[choice["name"]] = now      # counted as used when the game says it cast
-            self.pending_target[choice["name"]] = self.target_id
+            # a silent skill is a buff on us: aimed at no monster, so the monster's death (forget_target)
+            # or a map change (forget_the_map) doesn't drop its press before its sound is heard
+            self.pending_target[choice["name"]] = None if self.silent(choice["name"]) else self.target_id
         else:
             self.used[choice["name"]] = now
             self.used[self.cd_group(choice)] = now
@@ -1588,6 +1602,7 @@ class SkillBook:
                           and math.hypot(e["x"] - target["x"], e["y"] - target["y"]) <= PACK_RADIUS)
         up = self.page()
         skills, wanted = self._usable(up, self.low_hp(me), now)
+        self._last_big = tgt_big
         skills = [s for s in skills if not self.held_back(s, tgt_big)]
         ignition = next((s for s in skills if s["name"] == elf_combos.IGNITION), None)
         if ignition is not None:
@@ -1642,7 +1657,7 @@ class SkillBook:
         rule: classplay.Use | None = s.get("rule")
         if rule is None or rule.kind != "long_fight_only" or big:
             return False
-        return not (self.combos is not None and s["name"] in self.combos.kept())
+        return s["name"] not in classplay.kept(self.class_play, self.talents)
 
     def _usable(self, up: int, urgent: bool, now: float) -> tuple[list[Skill], list[Skill]]:
         """(skills the bot may pick now, the player's "whenever ready" ones), from both pages; a
@@ -1824,7 +1839,7 @@ class SkillBook:
         if not cands:
             return None
         best = max(cands, key=lambda s: (
-            not self.held_back(s, False),     # a long fight's attack only when nothing else is left
+            not self.held_back(s, self._last_big),    # off a long fight: only when nothing else is left
             s["page"] == up,
             damage_rate(s, weight(s), gcd, unpenalized=elf_combos.unpenalized(s, self.available_to_channel_without_penalty)),
         ))

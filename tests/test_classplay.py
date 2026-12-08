@@ -440,3 +440,69 @@ def test_a_class_the_book_cant_tell_keeps_every_module_as_before() -> None:
     assert classplay.module_for("Elf") is not None
     assert classplay.module_for("Warrior") is None
     assert classplay.module_for(None) is classplay.module_for("Elf")
+
+
+# ---------------------------------------------------------------- found in the silent-cast review
+def test_a_silent_press_survives_its_monsters_death_and_a_map_change(clock: Clock) -> None:
+    g, _b, sb = book(clock, ELF_KEYS)
+    sb.target_id = -5
+    t0 = clock.now
+    press(sb, "Lava Armor", t0)
+    sb.forget_target(-5)                 # the monster died during the burst
+    sb.forget_the_map()                  # and we changed maps
+    g.sound(t0 + 0.3, LAVA)
+    clock.advance(0.4)
+    sb.read_casts(ME)
+    assert sb.cast_since("Lava Armor", t0)
+
+
+def test_a_late_sound_does_not_confirm_the_next_attack(clock: Clock) -> None:
+    g, _b, sb = book(clock, ELF_KEYS)
+    t0 = clock.now
+    press(sb, "Lava Armor", t0)
+    clock.advance(1.25)                  # its burst gave up
+    press(sb, "Fireball", clock.now)
+    g.sound(clock.now + 0.1, LAVA)       # Lava Armor's sound after all, 1.35 s after its press
+    clock.advance(0.2)
+    sb.read_casts(ME)
+    assert sb.cast_since("Lava Armor", t0) and not sb.press_confirmed
+
+
+def test_a_sound_in_the_same_ms_as_the_last_one_read_still_counts(clock: Clock) -> None:
+    g, _b, sb = book(clock, ELF_KEYS)
+    t0 = clock.now
+    press(sb, "Scorch", t0)
+    clock.advance(0.2)
+    g.sound(clock.now, 3151, who=-80)    # another being's sound, read now
+    sb.read_casts(ME)
+    g.sound(clock.now, SCORCH)           # ours, stamped in that same ms just after the look
+    sb.read_casts(ME)
+    assert sb.cast_since("Scorch", t0)
+    sb.read_casts(ME)                    # read again: not folded twice
+    assert g.asked[-1] == "beingsounds %d" % (int(clock.now * 1000) - 1) or "Scorch" not in sb.pending
+
+
+# ---------------------------------------------------------------- found in the class-profile review
+def test_divine_whip_keeps_mind_whip_even_with_combos_off(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, PRIEST, ["Divine Whip"], 0, profile={"use_combos": False})
+    whip, fire = sb.skill("Mind Whip") or {}, sb.skill("Divine Fire") or {}
+    assert sb.combos is None
+    assert not sb.held_back(whip, False) and sb.held_back(fire, False)     # the talent, not the combos switch
+
+
+def test_fallback_in_a_long_fight_weighs_its_attacks_as_usual(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Retribution", "Divine Fire"])
+    sb._last_big = True
+    press = sb.fallback(clock.now)
+    assert press is not None and press[1] == "Divine Fire"      # the harder hitter, not put last
+
+
+def test_ignition_is_not_asked_for_beside_channels_set_to_never(clock: Clock) -> None:
+    _g, b, _sb = book(clock, ["Fireball", "Pyroblast"], {"skill_use": {"Pyroblast": "never"}}, learned=["Ignition"])
+    assert not any("Ignition" in line for line in b.lines), b.lines
+
+
+def test_no_class_press_on_a_shot_on_the_way(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Fireball", "Critical Blaze"])
+    sb.on_the_move = True
+    assert sb.class_press(me(), clock.now, (False, 1)) is None
