@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Check vitals only in combat:** Added a "Check health, mana and pet vitals at start and during combat only" setting under **Checking vitals** on the **Potions** tab (off by default). When enabled, the bot reads HP, MP, and pet vitals once at startup (and after switching pets) and polls them while fighting, under attack, below configured limits, when refreshing dispels or post-cast MP between fights, or while checking pet amiability, Pet Rice Roll feeding, and pet descriptions.
+
 ## 1.2.4
 
 **Safer shortcuts, cleaner bag sales, faster skill timing, and all nine city squares**

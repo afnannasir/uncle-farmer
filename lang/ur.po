@@ -1677,11 +1677,17 @@ msgstr "Offline members ko har itne minute baad check karein:"
 msgid "Check for offline members only when the run &passes through a town"
 msgstr "Offline members ko sirf tab check karein jab run kisi shehar se &guzre"
 
+msgid "Check health, mana and pet vitals at start and during &combat only"
+msgstr "Health, mana aur pet ke vitals sirf shuru aur &combat mein check karein"
+
 msgid "Check o&nly"
 msgstr "Sirf che&ck"
 
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Basta restock ke liye har (second) check karein:"
+
+msgid "Checking vitals"
+msgstr "Vitals check karna"
 
 msgid "Chests opened: {n}"
 msgstr "Khole gaye chests: {n}"

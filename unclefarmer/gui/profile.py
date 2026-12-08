@@ -429,6 +429,11 @@ class ProfileDialog(Dialog):
         f = group(panel, box, _("Running out"))
         self.potions_out = f.check(_("Stop when the potions run &out (unless a restock rule brings more)"),
                                    p.get("stop_when_out_of_potions", True))
+        f = group(panel, box, _("Checking vitals"))
+        self.health_only_in_combat = f.check(
+            _("Check health, mana and pet vitals at start and during &combat only"),
+            p.get("health_only_in_combat", False),
+        )
 
     def travel_page(self, nb: wx.Notebook) -> None:
         p = self.p
@@ -930,6 +935,7 @@ class ProfileDialog(Dialog):
         p["mp_use"] = self.mp_use.GetValue()
         p["heal_with_skill"] = self.heal_skill.GetValue()
         p["stop_when_out_of_potions"] = self.potions_out.GetValue()
+        p["health_only_in_combat"] = self.health_only_in_combat.GetValue()
         p["speed_beast"] = self.speed_values[max(0, self.speed_beast.GetSelection())]
         p["end_with_hearthstone"] = self.end_hearth.GetValue()
         p["trigger_sequences"] = {stage: editor.value() for stage, editor in self.trigger_editors.items()}

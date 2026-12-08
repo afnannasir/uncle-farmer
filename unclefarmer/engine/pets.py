@@ -314,12 +314,12 @@ def _drink(b: Bot, kind: str, share: float, top: float, label: str) -> bool:
     return True
 
 
-def _read(b: Bot, me: dict[str, Any], now: float) -> None:
+def _read(b: Bot, me: dict[str, Any], now: float, *, read_vitals: bool = True) -> None:
     """Ask for the pet's HP and MP now and then (no window): without a key from agent 39, else
     with the pet HP key. And the points key for the amiability when no fight is pressing it."""
     k = pet_key(b)
     asking = getattr(b, "agent_ask", False)
-    if (asking or k) and now - getattr(b, "pet_vitals_at", 0) >= VITALS_EVERY:
+    if read_vitals and (asking or k) and now - getattr(b, "pet_vitals_at", 0) >= VITALS_EVERY:
         asked = b.ask_vitals("petvitals") if asking else False
         if asked is not None:              # None: our own request's answer is due, ask next tick
             b.pet_vitals_at = now
@@ -541,35 +541,94 @@ def suspects(b: Bot) -> set[int]:
     return set(getattr(b, "pet_suspects", set()))
 
 
+def _pet_hp_low(b: Bot, share: float, maxhp: float) -> bool:
+    """True when the pet's HP is below its configured skill-heal or pet-potion limit."""
+    if b.p.get("pet_heal_with_skill", True) and not getattr(b, "walk_only", False):
+        sb = getattr(b, "skillbook", None)
+        if sb is not None and getattr(sb, "ok", False) and sb.healer():
+            below = b.p.get("pet_heal_below", 85)
+            mark = 85.0 if potions.auto(below) else float(below)
+            if share < mark:
+                return True
+    key, name = b.potion("pet_hp")
+    return bool(key or name) and share < _below(b, "pet_hp", potions.info(name), maxhp)
+
+
+def _pet_vitals_gate(b: Bot, pet: dict[str, Any], now: float) -> tuple[bool, bool, bool]:
+    """Return (should_check_pet, read_pet_vitals, in_startup) for health_only_in_combat gating."""
+    pet_id: int | None = pet.get("id")
+    cur_hp = pet.get("hp")
+    if cur_hp is not None:
+        prev = getattr(b, "pet_seen_hp", None)
+        if prev is not None and prev[0] == pet_id and float(cur_hp) < prev[1]:
+            b.pet_attack_until = now + 4.0
+        b.pet_seen_hp = (int(pet_id or 0), float(cur_hp))
+    only_combat = bool(b.p.get("health_only_in_combat", False))
+    if pet_id != getattr(b, "init_pet_id", None):
+        b.init_pet_id = pet_id
+        b.init_pet_done = False
+        b.init_pet_started_at = None
+        b.pet_mp_low = False
+    share = 100.0 * float(cur_hp if cur_hp is not None else pet["maxhp"]) / float(pet["maxhp"])
+    combat_active = combat.vitals_active(b, now) or now < float(getattr(b, "pet_attack_until", -1e9))
+    hp_low = _pet_hp_low(b, share, float(pet["maxhp"]))
+    mp_low = bool(getattr(b, "pet_mp_low", False))
+    init_done = bool(getattr(b, "init_pet_done", False))
+    if only_combat and init_done and not (combat_active or hp_low or mp_low):
+        return False, False, False
+    return True, (not only_combat or not init_done or combat_active or mp_low), (only_combat and not init_done)
+
+
+def _finish_pet_startup(b: Bot, n: dict[str, Any], now: float) -> None:
+    waiting_async = bool(getattr(b, "agent_ask", False)) and n["mp"] is None
+    started = getattr(b, "init_pet_started_at", None)
+    if not waiting_async:
+        b.init_pet_done = True
+        b.init_pet_started_at = None
+        return
+    if started is None:
+        b.init_pet_started_at = now
+    elif now - started >= 3.0:
+        b.init_pet_done = True
+
+
 def look_after(b: Bot, snap: dict[str, Any]) -> None:
     """Keep the pet out alive and willing: its red potion by its HP, its blue potion by its MP,
     and a Rice Roll when its amiability is low. Its HP is watched for an attack too (watch)."""
     if not chosen(b):
         return
     pet = entity(b, snap)
-    watch(b, snap, pet, clock_for(b).time())
+    now = clock_for(b).time()
+    watch(b, snap, pet, now)
     if not pet or not pet.get("maxhp"):
         out: dict[str, Any] | None = getattr(b, "pet_out", None)
         if out and not getattr(b, "told_pet_unseen", False):
             b.told_pet_unseen = True
             b.log(_("{pet} is out, but not in sight - its potions wait until it is", pet=out["name"]))
         return
-    now = clock_for(b).time()
-    _read(b, snap["self"], now)
+    active, read_vitals, in_startup = _pet_vitals_gate(b, pet, now)
+    _read(b, snap["self"], now, read_vitals=read_vitals)
     n = numbers(b, snap, pet)
-    if not getattr(b, "told_pet_seen", None) == pet["id"]:
-        b.told_pet_seen = pet["id"]
-        b.log(_("looking after {pet}: HP {hp}/{max}", pet=pet.get("name", "").split(" belongs to ")[0],
-                hp=pet["hp"], max=pet["maxhp"]))
-    share = 100.0 * n["hp"] / n["maxhp"]
-    if heal(b, pet, share, now):
-        return
-    if not heal_coming(b, share, now) and _drink(b, "pet_hp", share, n["maxhp"], _("HP")):
-        return
     if n["mp"] is not None and n["maxmp"]:
-        if _drink(b, "pet_mp", 100.0 * n["mp"] / n["maxmp"], n["maxmp"], _("MP")):
-            b.pet_vitals_at = 0.0       # read the MP again soon after
+        mp_key, mp_name = b.potion("pet_mp")
+        mp_share = 100.0 * n["mp"] / n["maxmp"]
+        b.pet_mp_low = bool(mp_key or mp_name) and mp_share < _below(b, "pet_mp", potions.info(mp_name), n["maxmp"])
+    if in_startup:
+        _finish_pet_startup(b, n, now)
+    if active:
+        if not getattr(b, "told_pet_seen", None) == pet["id"]:
+            b.told_pet_seen = pet["id"]
+            b.log(_("looking after {pet}: HP {hp}/{max}", pet=pet.get("name", "").split(" belongs to ")[0],
+                    hp=pet["hp"], max=pet["maxhp"]))
+        share = 100.0 * n["hp"] / n["maxhp"]
+        if heal(b, pet, share, now):
             return
+        if not heal_coming(b, share, now) and _drink(b, "pet_hp", share, n["maxhp"], _("HP")):
+            return
+        if n["mp"] is not None and n["maxmp"]:
+            if _drink(b, "pet_mp", 100.0 * n["mp"] / n["maxmp"], n["maxmp"], _("MP")):
+                b.pet_vitals_at = 0.0       # read the MP again soon after
+                return
     feed(b, n["amiability"])
     # The points key keeps the amiability fresh. Where its answer never comes (a Priest's before
     # agent 52), the pet's description is the only reading: read it again now and then, or the

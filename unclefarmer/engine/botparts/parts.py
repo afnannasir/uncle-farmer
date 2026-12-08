@@ -221,6 +221,13 @@ class Parts:
     last_attacked: float
     last_death: float
     hp_seen: float | None
+    init_pet_done: bool
+    init_pet_id: int | None
+    init_pet_started_at: float | None
+    pet_seen_hp: tuple[int, float] | None
+    pet_attack_until: float
+    pet_mp_low: bool
+    pet_vitals_at: float
     _speech: str
     _speech_at: float
     last_points_key: float

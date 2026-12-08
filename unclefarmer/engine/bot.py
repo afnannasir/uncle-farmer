@@ -55,6 +55,17 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.counted = {}             # monster id -> when it was counted as our kill
         self.last_hp_key = 0.0
         self.last_mp_key = 0.0
+        self.pet_vitals_at = 0.0
+        self._init_health_done = False
+        self._init_health_started_at = None
+        self.init_pet_done = False
+        self.init_pet_id = None
+        self.init_pet_started_at = None
+        self.pet_seen_hp = None
+        self.pet_attack_until = -1e9
+        self.pet_mp_low = False
+        self._combat_vitals_armed = False
+        self._attack_vitals_until = -1e9
         self.mp_added = 0.0
         self.mp_share = None      # MP percent: the last sheet reading plus potions drunk since
         self.last_sheet = 0.0
@@ -96,6 +107,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.last_vitals_key = 0.0    # the own-HP key (R): HP and MP from the server, no window
         self.last_points_key = 0.0    # the accumulation-points key (T): rage, marks, combos
         self.mp_seen = 0.0            # when the MP reading in use arrived
+        self._mp_spent_at = 0.0       # when between-fight support last cast an MP-spending skill
         self.maxmp = 0                # max MP, from the last character sheet seen
         self.mp_peak = 0              # highest MP read this run: the maximum until a sheet is seen
         self.load_share = None        # bag load percent at the last sheet reading

@@ -177,3 +177,24 @@ def test_the_one_chosen_experience_card_becomes_its_tick() -> None:
     got["xp_cards"] = []                                     # the player unticks it: it stays unticked
     settings.save_profile("Hero", got)
     assert settings.load_profile("Hero")["xp_cards"] == []
+
+
+def test_potions_tab_places_combat_only_vitals_in_its_own_group(frame: Any) -> None:
+    from unclefarmer.gui.profile import ProfileDialog
+
+    p = settings.load_profile("Hero")
+    p["health_only_in_combat"] = False
+    settings.save_profile("Hero", p)
+    d = ProfileDialog(frame, "Hero")
+    try:
+        potions = tab(d, "Potions")
+        groups = [c.GetLabel() for c in potions.GetChildren() if isinstance(c, wx.StaticBox)]
+        assert "Checking vitals" in groups
+        assert "Checking vitals" in d.health_only_in_combat.GetParent().GetLabel() \
+            or any(c.GetLabel() == "Checking vitals" and d.health_only_in_combat in c.GetChildren()
+                   for c in potions.GetChildren() if isinstance(c, wx.StaticBox))
+        d.health_only_in_combat.SetValue(True)
+        d.on_ok(wx.CommandEvent())
+    finally:
+        d.Destroy()
+    assert settings.load_profile("Hero")["health_only_in_combat"] is True

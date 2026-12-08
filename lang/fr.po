@@ -1687,11 +1687,18 @@ msgid "Check for offline members only when the run &passes through a town"
 msgstr ""
 "Rechercher les membres hors ligne seulement quand la partie &passe par une ville"
 
+msgid "Check health, mana and pet vitals at start and during &combat only"
+msgstr ""
+"Vérifier santé, mana et état du familier au début et en &combat uniquement"
+
 msgid "Check o&nly"
 msgstr "Co&ntrôler seulement"
 
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Vérifier le sac pour le réapprovisionnement toutes les (secondes) :"
+
+msgid "Checking vitals"
+msgstr "Vérification de l'état"
 
 msgid "Chests opened: {n}"
 msgstr "Coffres ouverts : {n}"

@@ -28,6 +28,7 @@ MP_TOP_UP = 2         # blue potions drunk at most before a cast that needs MP (
 MP_TOP_UP_WAIT = 15.0  # seconds at most waited for a blue potion's cooldown then
 MP_TAKES = 1.0        # seconds for a potion's MP to show
 SHEET_WAIT = 2.0     # how long a forced keyless reading waits for the sheet (it comes in ~0.3 s)
+STARTUP_VITALS_WAIT = 3.0  # seconds to wait for the first async ask vitals reply before ending startup check
 
 
 class HealthMixin(Parts):
@@ -52,11 +53,17 @@ class HealthMixin(Parts):
     mp_peak: int
     mp_seen: float
     mp_added: float
+    _mp_spent_at: float
     dead_noted: bool             # this death is counted (handle_death); False once alive again
     mp_mark: float
     low_since: float | None
     no_rest_until: float
     resting: bool
+    _init_health_done: bool
+    _init_health_started_at: float | None
+    _combat_vitals_armed: bool
+    _attack_vitals_until: float
+    pet_vitals_at: float
 
     @property
     def _game(self) -> GameLink:
@@ -305,6 +312,7 @@ class HealthMixin(Parts):
         r = sb.emergency(me, now) if self.in_fight else sb.support(me, now)
         if isinstance(r, tuple) and not self.dialog().get("open"):
             self.key(r[0])
+            self._mp_spent_at = now
 
     def handle_death(self) -> None:
         """We are dead: answer the respawn menu the way the profile says, wait to be alive again,
@@ -530,7 +538,7 @@ class HealthMixin(Parts):
             self.mp_seen, self.mp_added = best[0], 0.0
         return best[1], top
 
-    def check_mp(self, now: float) -> None:
+    def check_mp(self, now: float, me: dict[str, Any] | None = None) -> None:
         """Ask the server for our HP and MP now and then: it answers HP, MP, buffs and debuffs and
         nothing opens. From agent 39 the request goes without a key (`ask vitals`), so it can come
         every few seconds; before that, or when the agent can't send it, the own-HP key does it.
@@ -541,8 +549,9 @@ class HealthMixin(Parts):
             return
         sb = self.skillbook
         dispels = sb is not None and sb.ok and any(sb.self_dispel(x) for x in sb.support_skills())
+        pending_dispel = me is not None and self._dispel_vitals_due(me)
         quiet = self.mp_share is not None and self.mp_share >= getattr(self, "mp_mark", 80.0) + 10
-        quiet = quiet and not (dispels and self.in_fight)   # a class with a dispel looks for debuffs in fights
+        quiet = quiet and not (dispels and (self.in_fight or pending_dispel)) and not self._mp_refresh_due()
         if self.agent_ask:
             every = ASK_QUIET if quiet else ASK_EVERY
         else:
@@ -601,6 +610,98 @@ class HealthMixin(Parts):
             return False
         return self.map_id() == farm
 
+    def _hp_below_limit(self, me: dict[str, Any], top: float, share: float, now: float) -> bool:
+        """True when current HP is already under any configured healing, rest, panic, or potion limit."""
+        p = self.p
+        if getattr(self, "dying_on_purpose", False):
+            return False
+        if share < p.get("rest_below", 60):
+            return True
+        if share < p["panic_below"] and (p.get("stop_on_panic", False) or p.get("flee_on_panic", False)):
+            return True
+        if (not self.walk_only and p.get("heal_with_skill", True) and p.get("smart_skills", True)
+                and share < p.get("heal_below", 85) and self.heal_with_skill(me, share, now)):
+            return True
+        hp_key, hp_name = self.potion("hp")
+        if hp_key or hp_name:
+            below, _gap, _inf = self.potion_plan("hp", top)
+            if getattr(self, "_heals", False):
+                below = min(below, p.get("heal_potion_below", 50))
+            if share < below:
+                return True
+        return False
+
+    def _vitals_due(self, now: float) -> tuple[bool, bool]:
+        """Return (startup_or_combat_active, in_startup_check) when health_only_in_combat is enabled."""
+        if not self.p.get("health_only_in_combat", False):
+            return True, False
+        init_done = bool(getattr(self, "_init_health_done", False))
+        combat_active = combat.vitals_active(self, now)
+        if combat_active and not getattr(self, "_combat_vitals_armed", False):
+            self._combat_vitals_armed = True
+            self.last_vitals_key = 0.0
+            self.pet_vitals_at = 0.0
+        elif not combat_active:
+            self._combat_vitals_armed = False
+        return (not init_done or combat_active), (not init_done)
+
+    def _dispel_vitals_due(self, me: dict[str, Any]) -> bool:
+        """True when a class with dispels has a live debuff or pending confirmation between fights."""
+        if not self.p.get("use_dispel", True):
+            return False
+        sb = self.skillbook
+        if sb is None or not sb.ok or not any(sb.self_dispel(x) for x in sb.support_skills()):
+            return False
+        if sb.dispel_try is not None:
+            return True
+        vitals: dict[str, Any] = me.get("vitals") or {}
+        n = int(vitals.get("debuffs") or 0)
+        return n > 0 and n != sb.no_dispel
+
+    def _mp_refresh_due(self) -> bool:
+        """True until a vitals or sheet reading newer than the last support cast arrives."""
+        if not self.p.get("mp_use", True) or not (self.p.get("vitals_key") or self.agent_ask):
+            return False
+        spent = float(getattr(self, "_mp_spent_at", 0.0))
+        return spent > 0.0 and self.mp_seen <= spent
+
+    def _mp_check_due(self, p: dict[str, Any]) -> bool:
+        """True when cached MP is already below mp_mark or waiting for a post-support refresh."""
+        if not p.get("mp_use", True):
+            return False
+        if self.mp_share is not None and self.mp_share < getattr(self, "mp_mark", 80.0):
+            return True
+        return self._mp_refresh_due()
+
+    def _check_panic(self, share: float, now: float) -> None:
+        p = self.p
+        flee = share < p["panic_below"] and self.may_flee()
+        if share < p["panic_below"] and (p.get("stop_on_panic", False) or flee):
+            self.low_since = self.low_since or now
+            if now - self.low_since > p["panic_after"]:
+                self.low_since = None
+                if flee:
+                    raise LosingFight()
+                raise Stopped(_("HP stayed under {pct}% for {secs} seconds - stopping so you can take over",
+                                pct=p["panic_below"], secs=int(p["panic_after"])), final=True)
+        else:
+            self.low_since = None
+
+    def _finish_startup_vitals(self, me: dict[str, Any], now: float) -> None:
+        p = self.p
+        need_mp = p.get("mp_use", True) and bool(p.get("vitals_key") or self.agent_ask)
+        waiting_async = need_mp and self.agent_ask and self.mp_now(me, now) is None
+        started = getattr(self, "_init_health_started_at", None)
+        if not waiting_async:
+            self._init_health_done = True
+            self._init_health_started_at = None
+            return
+        if started is None:
+            self._init_health_done = False
+            self._init_health_started_at = now
+        elif now - started >= STARTUP_VITALS_WAIT:
+            self._init_health_done = True
+
     def look_after(self, me: dict[str, Any] | None = None) -> dict[str, Any]:
         """Heal, refresh the sheet, check stop rules. Runs inside every loop."""
         self.check()
@@ -620,17 +721,27 @@ class HealthMixin(Parts):
         seen = getattr(self, "hp_seen", None)
         if seen is not None and me.get("hp") is not None and hp < seen:
             self.last_attacked = now
+            self._attack_vitals_until = now + 4.0
         self.hp_seen = me.get("hp")
 
-        # Keep HP near full: drink as soon as one potion's worth is missing (potion_plan), as
-        # often as the potion's cooldown allows.
-        healer = self.heal_with_skill(me, share, now)
+        base_active, in_startup = self._vitals_due(now)
+        hp_active = base_active or self._hp_below_limit(me, top, share, now)
+        if hp_active:
+            # Keep HP near full: drink as soon as one potion's worth is missing (potion_plan), as
+            # often as the potion's cooldown allows.
+            healer = self.heal_with_skill(me, share, now)
+            self._hp_potion(hp, top, share, now, healer)
         self.support_between_fights(me, now)
-        self._hp_potion(hp, top, share, now, healer)
-        self._mp_potion(me, now)
-        if p.get("mp_use", True):
-            self.check_mp(now)
-        self.watch_potions(now)
+        dispel_due = self._dispel_vitals_due(me)
+        mp_active = base_active or dispel_due or self._mp_check_due(p)
+        if mp_active:
+            self._mp_potion(me, now)
+            if p.get("mp_use", True) or dispel_due:
+                self.check_mp(now, me)
+        if hp_active or mp_active:
+            self.watch_potions(now)
+        if in_startup:
+            self._finish_startup_vitals(me, now)
 
         # The game's first "about to break" warning: one toolbox mends everything we wear.
         repair.check(as_bot(self))
@@ -638,18 +749,7 @@ class HealthMixin(Parts):
         if not self.requests.empty():
             self.run_requests()
 
-        # only with HP low: may_flee() looks for a hearthstone, which can read the bag
-        flee = share < p["panic_below"] and self.may_flee()
-        if share < p["panic_below"] and (p.get("stop_on_panic", False) or flee):
-            self.low_since = self.low_since or now
-            if now - self.low_since > p["panic_after"]:
-                self.low_since = None
-                if flee:
-                    raise LosingFight()
-                raise Stopped(_("HP stayed under {pct}% for {secs} seconds - stopping so you can take over",
-                                pct=p["panic_below"], secs=int(p["panic_after"])), final=True)
-        else:
-            self.low_since = None
+        self._check_panic(share, now)
 
         for cond, message in self.watches:
             if cond():
