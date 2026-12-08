@@ -42,11 +42,20 @@ def test_a_free_buff_goes_in_any_fight_once_per_its_time(clock: Clock) -> None:
     assert got is not None and got[1] == "Cold Winter"
 
 
+def general(sb: combat.SkillBook) -> combat.SkillBook:
+    """The book as for a class no profile rules yet: its skills keep the general rules (Summon Spirit's
+    own rule, the Sorceress's profile, is in tests/test_classplay.py)."""
+    for row in sb.slots.values():
+        for x in row:
+            x.pop("rule", None)
+    return sb
+
+
 def test_a_free_guard_waits_for_a_monster_hitting_us_and_lost_hp(clock: Clock) -> None:
     _b, sb = book(clock, ["Shadow Arrow", "Summon Spirit"])
-    assert sb.free_press(ME_HURT, clock.now) is None              # nobody hitting us
+    assert general(sb).free_press(ME_HURT, clock.now) is None              # nobody hitting us
     _b, sb = book(clock, ["Shadow Arrow", "Summon Spirit"], attackers={-5})
-    assert sb.free_press(ME_FULL, clock.now) is None              # hit, but no HP lost yet
+    assert general(sb).free_press(ME_FULL, clock.now) is None              # hit, but no HP lost yet
     got = sb.free_press(ME_HURT, clock.now)
     assert got is not None and got[1] == "Summon Spirit"
 
