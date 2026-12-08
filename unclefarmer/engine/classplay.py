@@ -176,8 +176,50 @@ PRIEST = ClassPlay(
     ),
 )
 
+WITCHER = ClassPlay(        # the game's Sorceress (study: reponses 2026-12-08-etude-sorciere)
+    "Witcher", "ranged",
+    uses={
+        # attacks: the general picker (an area skill counts once per monster it would hit, and only
+        # when the target is within its own range: 10 and 12 yards against Shadow Arrow's 20)
+        "Shadow Arrow": AUTO,          # base attack: 85-90% of a night's damage
+        "Skeleton Explosion": AUTO,
+        "Dead Toxin": AUTO,
+        # damage over 15 s (and toughness down): ~4,400 counted a cast against ~16,000 for a Shadow
+        # Arrow, the monster dead in 3.3 s; Enhanced Explosion's "keep" still puts it on every target
+        "Corrosion Spell": LONG_FIGHT_ONLY,
+        "Incessant Pain": LONG_FIGHT_ONLY,   # damage over 8 s, stacking: the same
+        # control
+        "Undead Grip": NEVER_FARM,     # a slowed monster takes longer to come to us
+        "Undead Ensnare": AUTO,        # roots and -50% critical hit resist: a long fight's debuff
+        # for ourselves
+        "Summon Spirit": STRUCK,       # -30% damage 15 s, outside the global cooldown (costs no attack)
+        "Undying Resolve": struck_hurt(70, 3),   # -40% damage 8 s, 30 s cooldown: as the Elf's Magic Shield
+        "Break the Chain": NEVER_FARM,   # removes a knock-out: nothing tells the bot it is knocked out yet
+        "Soul Purify": AUTO,           # our dispel (dispel_now)
+        "Spiritual Totem": AUTO,       # +100% magic accuracy 30 s: a hard fight's buff (Shadow Arrow hardly misses)
+        # heals: Healing Wave is the quick heal (heal_now), the totems are for a bad moment (emergency)
+        "Healing Wave": AUTO,
+        "Healing Surge": AUTO,         # a 1.5 s channel any hit breaks: never chosen alone
+        "Healing Chain": AUTO,         # jumps between party members: never chosen alone
+        "Healing Fountain Totem": AUTO,
+        "Healing Tide Totem": AUTO,
+        "Soul Returnal": AUTO,         # needs a dead teammate: never pressed farming alone
+    },
+    # Measured 2026-12-08 (a level 89 Sorceress, `slot n` as the bot does, a busy map): no cast report, the
+    # game plays this at no place (0, 0) ~0.17 s after the press; the defences play a second one too (12862,
+    # 12869, 12870), the first is the skill's own. Undead Grip and Undead Ensnare were refused with no enemy
+    # near (sound 1023): theirs is still to measure.
+    sounds={"Summon Spirit": 12988, "Undying Resolve": 12992, "Break the Chain": 12991,
+            "Healing Fountain Totem": 12973, "Healing Tide Totem": 12979, "Spiritual Totem": 12994},
+    combos=(
+        {"talent": "Enhanced Explosion", "keep": "Corrosion Spell"},
+        {"talent": "Enhanced Explosion", "while_on": ("Skeleton Explosion", "Corrosion Spell"), "lasts": 15.0},
+        {"talent": "Dead Toxin Surge", "reset": ("Shadow Arrow", "Dead Toxin")},
+    ),
+)
+
 # The other classes: how they fight and what they gather. Their skills keep the general rules,
-# and their combos stay in combos.RULES until each is studied like the Elf and the Priest.
+# and their combos stay in combos.RULES until each is studied like the Elf, the Priest and the Witcher.
 PLAYS: dict[str, ClassPlay] = {p.name: p for p in (
     ClassPlay("Warrior", "melee", follows=True, resource="rage"),
     ClassPlay("Orc", "melee", follows=True, resource="rage"),
@@ -186,7 +228,7 @@ PLAYS: dict[str, ClassPlay] = {p.name: p for p in (
     ClassPlay("Mage", "ranged"),
     ELF,
     PRIEST,
-    ClassPlay("Witcher", "ranged"),
+    WITCHER,
 )}
 
 UNKNOWN = ClassPlay("", "")       # neither melee nor ranged: no class rule applies

@@ -115,8 +115,9 @@ MELEE = classplay.melee()
 FOLLOWERS = classplay.followers()
 # Skills the game casts without a cast report (classplay sounds) are confirmed by the sound the game
 # plays for them (the run's connection listens for those ids: engine/listening.py), heard within this
-# long of the press (a burst presses for BURST_MAX). Measured 2026-12-08 with castwatch.py and a test
-# of the Priest's: the server's sound messages on a being (IN op=45) never carry them.
+# long of the press (a burst presses for BURST_MAX). Measured 2026-12-08 with castwatch.py and tests of
+# the Priest's and the Sorceress's: the server's sound messages on a being (IN op=45) never carry them,
+# and ours are played at no place (0, 0), another player's or a monster's at theirs.
 SOUND_EARLY = 0.05       # a sound this much before our press time still counts (clocks a moment apart)
 SOUND_WINDOW = PENDING_CAST_WINDOW
 SOUND_GIVE_UP = SOUND_WINDOW + 2.0   # no look for a press's sound after this (one read a moment late still finds it)
@@ -851,6 +852,8 @@ class SkillBook:
             return
         self.sound_cursor = batch["now"]
         for e in batch["events"]:
+            if e["x"] or e["y"]:
+                continue          # played at a place: someone else's (ours come at none, measured on 3 classes)
             t = e["t"] / 1000.0
             for name, pressed_at in waiting.items():
                 if (self.class_play.sounds[name] == e["id"]

@@ -53,8 +53,8 @@ class SoundGame(Game):
         self.hears = hears
         self.learned = learned or []     # learned, but on no key
 
-    def sound(self, at: float, sound: int) -> None:
-        self.played.append({"seq": len(self.played) + 1, "id": sound, "x": 0.0, "y": 0.0, "t": int(at * 1000),
+    def sound(self, at: float, sound: int, x: float = 0.0, y: float = 0.0) -> None:
+        self.played.append({"seq": len(self.played) + 1, "id": sound, "x": x, "y": y, "t": int(at * 1000),
                             "muted": False})
 
     def json(self, line: str) -> Any:
@@ -121,7 +121,7 @@ def test_every_class_has_a_profile_and_names_only_its_own_skills() -> None:
 
 def test_the_elf_and_the_priest_name_every_skill_they_have() -> None:
     know = combat.knowledge()
-    for cls in ("Elf", "Priest"):
+    for cls in ("Elf", "Priest", "Witcher"):
         assert set(classplay.of(cls).uses) == {s["name"] for s in know[cls]}, cls
 
 
@@ -658,3 +658,66 @@ def test_the_release_rule_says_its_own_numbers() -> None:
     rule = next(r for r in classplay.of("Elf").combos if "release" in r)
     assert rule["at"] == 3 and rule["cap"] == 5
     assert all(not p.releases for n, p in classplay.PLAYS.items() if n != "Elf")
+
+
+# ---------------------------------------------------------------- the Witcher (the game's Sorceress)
+WITCHER = ["Shadow Arrow", "Corrosion Spell", "Skeleton Explosion", "Dead Toxin", "Incessant Pain"]
+
+
+def test_the_witcher_rules_the_player_agreed_to() -> None:
+    w = classplay.of("Witcher")
+    assert w.use("Corrosion Spell") == w.use("Incessant Pain") == classplay.LONG_FIGHT_ONLY
+    assert w.use("Summon Spirit") == classplay.STRUCK
+    assert w.use("Undying Resolve") == classplay.struck_hurt(70, 3)
+    assert w.use("Undead Grip") == w.use("Break the Chain") == classplay.NEVER_FARM
+    assert not [r for r in combos.RULES if r["talent"] in ("Enhanced Explosion", "Dead Toxin Surge")]   # moved
+
+
+def test_corrosion_and_incessant_pain_wait_for_a_long_fight(clock: Clock) -> None:
+    g, _b, _sb = fight(clock, WITCHER, [], 30, dist=8)
+    assert "Corrosion Spell" not in g.log and "Incessant Pain" not in g.log, g.log
+    g, _b, _sb = fight(clock, WITCHER, [], 30, dist=8, mob_hp=400000)
+    assert "Corrosion Spell" in g.log, g.log
+
+
+def test_enhanced_explosion_keeps_corrosion_on_every_target(clock: Clock) -> None:
+    g, _b, _sb = fight(clock, WITCHER, ["Soul Link", "Enhanced Explosion"], 30, dist=8)
+    assert "Corrosion Spell" in g.log, g.log
+
+
+def test_summon_spirit_at_the_first_strike_and_undying_resolve_when_it_goes_badly(clock: Clock) -> None:
+    keys = ["Shadow Arrow", "Summon Spirit", "Undying Resolve"]
+    _g, _b, sb = book(clock, keys, striking=1)
+    assert sb.class_press(me(), clock.now, (False, 1), free=True) == ("u", "Summon Spirit")
+    assert sb.class_press(me(), clock.now, (False, 1)) is None              # HP fine, one monster
+    assert sb.class_press(me(65000), clock.now, (False, 1)) == ("h", "Undying Resolve")
+
+
+def test_the_witcher_never_slows_monsters_or_breaks_chains_farming(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Shadow Arrow", "Undead Grip", "Break the Chain"])
+    assert (sb.skill("Undead Grip") or {})["use"] == (sb.skill("Break the Chain") or {})["use"] == "never"
+
+
+def test_a_sound_played_at_a_place_is_someone_elses(clock: Clock) -> None:
+    g, _b, sb = book(clock, ELF_KEYS)
+    t0 = clock.now
+    press(sb, "Scorch", t0)
+    g.sound(t0 + 0.17, SCORCH, x=131.5, y=-111.6)     # another Elf's Scorch, near us
+    clock.advance(0.3)
+    sb.read_casts(ME)
+    assert "Scorch" not in sb.used and "Scorch" in sb.pending
+    g.sound(clock.now, SCORCH)                         # ours: at no place
+    clock.advance(0.1)
+    sb.read_casts(ME)
+    assert sb.cast_since("Scorch", t0)
+
+
+def test_the_sorceress_guard_and_totems_are_heard(clock: Clock) -> None:
+    g, _b, sb = book(clock, ["Shadow Arrow", "Summon Spirit", "Healing Fountain Totem", "Undying Resolve"])
+    assert g.listening == "12973,12988,12992"
+    t0 = clock.now
+    press(sb, "Healing Fountain Totem", t0)            # a bad moment's big heal: on the global cooldown
+    g.sound(t0 + 0.17, 12973)
+    clock.advance(0.3)
+    sb.read_casts(ME)
+    assert sb.cast_since("Healing Fountain Totem", t0) and sb.press_confirmed

@@ -83,11 +83,7 @@ RULES: list[Rule] = [
     {"talent": "Ice Finger", "reset": ("Ice Orb", "Ice Lance"), "keep_cd": True},
     {"talent": "Freezing Cold", "cd_less": ("Ice Storm", 1.5)},
     {"talent": "Crisp Wisdom", "reset": ("*", "Ice Orb")},
-    # (the Elf's and the Priest's are in their class profiles: classplay.py)
-    # Witcher
-    {"talent": "Enhanced Explosion", "keep": "Corrosion Spell"},
-    {"talent": "Enhanced Explosion", "while_on": ("Skeleton Explosion", "Corrosion Spell"), "lasts": 15.0},
-    {"talent": "Dead Toxin Surge", "reset": ("Shadow Arrow", "Dead Toxin")},
+    # (the Elf's, the Priest's and the Witcher's are in their class profiles: classplay.py)
 ]
 
 # what a combo is called in the log and the scan
