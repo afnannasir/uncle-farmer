@@ -190,13 +190,16 @@ WITCHER = ClassPlay(        # the game's Sorceress (study: reponses 2026-12-08-e
         "Incessant Pain": LONG_FIGHT_ONLY,   # damage over 8 s, stacking: the same
         # control
         "Undead Grip": NEVER_FARM,     # a slowed monster takes longer to come to us
-        "Undead Ensnare": AUTO,        # roots and -50% critical hit resist: a long fight's debuff
+        # roots and -50% critical hit resist: a long fight's debuff, but cast with no target around us like
+        # the skills the game sends no report for, and its sound isn't measured yet: a silent one would lose
+        # a 1.2 s burst every few seconds of a boss fight. Not while farming until it is measured.
+        "Undead Ensnare": NEVER_FARM,
         # for ourselves
         "Summon Spirit": STRUCK,       # -30% damage 15 s, outside the global cooldown (costs no attack)
         "Undying Resolve": struck_hurt(70, 3),   # -40% damage 8 s, 30 s cooldown: as the Elf's Magic Shield
         "Break the Chain": NEVER_FARM,   # removes a knock-out: nothing tells the bot it is knocked out yet
         "Soul Purify": AUTO,           # our dispel (dispel_now)
-        "Spiritual Totem": AUTO,       # +100% magic accuracy 30 s: a hard fight's buff (Shadow Arrow hardly misses)
+        "Spiritual Totem": AUTO,       # +100% magic accuracy 30 s: totems are no buff for the bot, never pressed (Shadow Arrow hardly misses)
         # heals: Healing Wave is the quick heal (heal_now), the totems are for a bad moment (emergency)
         "Healing Wave": AUTO,
         "Healing Surge": AUTO,         # a 1.5 s channel any hit breaks: never chosen alone

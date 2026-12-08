@@ -721,3 +721,14 @@ def test_the_sorceress_guard_and_totems_are_heard(clock: Clock) -> None:
     clock.advance(0.3)
     sb.read_casts(ME)
     assert sb.cast_since("Healing Fountain Totem", t0) and sb.press_confirmed
+
+
+def test_our_sound_a_moment_off_while_walking_still_counts_and_ensnare_waits(clock: Clock) -> None:
+    g, _b, sb = book(clock, ELF_KEYS)
+    t0 = clock.now
+    press(sb, "Scorch", t0)
+    g.sound(t0 + 0.17, SCORCH, x=0.4, y=-0.3)          # under a tile away: ours, walking
+    clock.advance(0.3)
+    sb.read_casts(ME)
+    assert sb.cast_since("Scorch", t0)
+    assert classplay.of("Witcher").use("Undead Ensnare") == classplay.NEVER_FARM     # until its sound is measured

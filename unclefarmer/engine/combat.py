@@ -119,6 +119,7 @@ FOLLOWERS = classplay.followers()
 # the Priest's and the Sorceress's: the server's sound messages on a being (IN op=45) never carry them,
 # and ours are played at no place (0, 0), another player's or a monster's at theirs.
 SOUND_EARLY = 0.05       # a sound this much before our press time still counts (clocks a moment apart)
+SOUND_PLACE = 1.0        # a sound played this far (tiles) or more from us is someone else's
 SOUND_WINDOW = PENDING_CAST_WINDOW
 SOUND_GIVE_UP = SOUND_WINDOW + 2.0   # no look for a press's sound after this (one read a moment late still finds it)
 # How far inside its base attack's range a class fights: at the very edge a monster stepping back
@@ -852,8 +853,8 @@ class SkillBook:
             return
         self.sound_cursor = batch["now"]
         for e in batch["events"]:
-            if e["x"] or e["y"]:
-                continue          # played at a place: someone else's (ours come at none, measured on 3 classes)
+            if abs(e["x"] or 0.0) >= SOUND_PLACE or abs(e["y"] or 0.0) >= SOUND_PLACE:
+                continue          # played at a place: someone else's (ours come at none: Priest, Sorceress)
             t = e["t"] / 1000.0
             for name, pressed_at in waiting.items():
                 if (self.class_play.sounds[name] == e["id"]
