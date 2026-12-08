@@ -10554,7 +10554,7 @@ msgid "the game seems frozen: nothing in it has moved - it is opened again"
 msgstr "o jogo parece travado: nada nele se moveu - ele será aberto de novo"
 
 msgid ""
-"the game sends no cast report for {skills}: they are only known to be cast with the new agent"
+"the game sends no cast report for {skills}, and its sounds can't be heard here (an older agent?): the bot can't tell when they are cast"
 msgstr ""
 
 msgid "the game shows: {shown}"

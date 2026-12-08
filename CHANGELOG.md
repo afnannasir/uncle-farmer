@@ -13,9 +13,11 @@
   learned but on no key while Pyroblast or Blazing Storm is.
 - Priest: Divine Fire and Mind Whip wait for a long fight (a monster with three times our HP), unless
   the Divine Whip talent wants Mind Whip on every target. Spiral Blast is never pressed while farming.
-- Scorch, Lava Armor and Magic Shield are cast by the game without any cast report. With the new agent
-  (87) their sound on us tells the bot they went off: their cooldown is timed, the bot no longer
-  presses them again for nothing, and the results count them. With an older agent the bot says so once.
+- Some skills are cast by the game without any cast report: the Elf's Scorch, Lava Armor and Magic
+  Shield, the Priest's Concentrated Will, Divine Protection and Soul of Redemption. The sound the game
+  plays for them now tells the bot they went off: their cooldown is timed, the bot no longer presses
+  them again for nothing, and the results count them. If the game's sounds can't be heard, the bot says
+  so once and works as before.
 
 **Potions: HP and MP asked for only at the start and in fights, if you wish**
 

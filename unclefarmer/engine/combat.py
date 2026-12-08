@@ -24,7 +24,8 @@ import math
 import os
 import re
 
-from .. import applog, gamekeys, jsonio as json, paths
+from .. import applog, gamekeys, jsonio as json, paths, sounds
+from ..link import AgentError
 from ..clock import clock_for
 from ..i18n import _
 from . import assassin, classplay
@@ -112,9 +113,10 @@ CHANNEL_START = 0.15     # a press now starts the channel about this much later 
 # attack (the base attack walks us in): their class profiles (classplay.py).
 MELEE = classplay.melee()
 FOLLOWERS = classplay.followers()
-# Skills the game casts without a cast report (classplay sounds) are confirmed by the sound it plays
-# on us, from agent 87 on: heard within this long of the press (a burst presses for BURST_MAX).
-SOUND_AGENT = 87
+# Skills the game casts without a cast report (classplay sounds) are confirmed by the sound the game
+# plays for them (the run's connection listens for those ids: engine/listening.py), heard within this
+# long of the press (a burst presses for BURST_MAX). Measured 2026-12-08 with castwatch.py and a test
+# of the Priest's: the server's sound messages on a being (IN op=45) never carry them.
 SOUND_EARLY = 0.05       # a sound this much before our press time still counts (clocks a moment apart)
 SOUND_WINDOW = PENDING_CAST_WINDOW
 SOUND_GIVE_UP = SOUND_WINDOW + 2.0   # no look for a press's sound after this (one read a moment late still finds it)
@@ -334,8 +336,8 @@ class SkillBook:
     target_id: int | None = None
     on_the_move = False      # picking for a shot on the way: instant skills only (move_shot)
     cls: str | None = None                       # the character's class, from its learned skills
-    sound_seen = 0                               # agent clock (ms) of the newest sound read
-    sound_edge: frozenset[tuple[Any, ...]] = frozenset()   # the sounds read at that very ms
+    hearing = False                              # the run's connection hears the silent skills' sounds (load)
+    sound_cursor = 0                             # the agent's sequence number of the newest sound read
     last_press_skill: str | None = None          # the skill of last_press
     talents: frozenset[str] = frozenset()        # the activated talents (load)
     _last_big = False                            # the last pick's target was a long fight (fallback)
@@ -553,11 +555,7 @@ class SkillBook:
             self.b.log(_("attacks {how}", how=_("walk to the enemy") if want_follow else _("stand still")))
             if self.page_key != gamekeys.PAGE_TURN_DEFAULT and self.slots.get(1):
                 self.b.log(_("the skill page turns with {key} (the game's key for it)", key=self.page_key))
-            unheard = sorted({x["name"] for row in self.slots.values() for x in row
-                              if x["name"] in self.class_play.sounds and x.get("use") != "never"})
-            if unheard and self.agent_version < SOUND_AGENT:
-                self.b.log(_("the game sends no cast report for {skills}: they are only known to be cast with "
-                             "the new agent", skills=", ".join(unheard)))
+            self._listen_for_silent()
             if self.b.p.get("use_combos", True):
                 # combos only build on skills the player lets the bot press
                 on_keys = {x["name"] for row in self.slots.values() for x in row if x.get("use") != "never"}
@@ -805,40 +803,52 @@ class SkillBook:
         for row in deaths:
             if len(row) >= 2 and isinstance(row[0], int) and row[0] < 0 and isinstance(row[1], (int, float)):
                 self._note_downed([[row[0], 0]], row[1] / 1000.0)
-        self.read_sounds(me_id)
+        self.read_sounds()
+
+    def _listen_for_silent(self) -> None:
+        """The run's connection listens for the sounds of our silent skills on keys (with the run's
+        other sounds: listening.want), from the agent's newest sound on. An agent that can't (too old,
+        no sound hook) leaves them as before, said once."""
+        silent = sorted({x["name"] for row in self.slots.values() for x in row
+                         if x["name"] in self.class_play.sounds and x.get("use") != "never"})
+        self.hearing = False
+        if not silent:
+            return
+        from . import listening
+        from .botparts.parts import as_bot
+        ids = ",".join(str(n) for n in sorted({self.class_play.sounds[name] for name in silent}))
+        try:
+            self.sound_cursor = sounds.events(self.b.a, 0)["now"]     # older sounds never count
+            self.hearing = bool(listening.want(as_bot(self.b), "silent casts", ids).get("hooked"))
+        except (AgentError, OSError, ValueError):
+            self.hearing = False
+        if not self.hearing:
+            self.b.log(_("the game sends no cast report for {skills}, and its sounds can't be heard here (an "
+                         "older agent?): the bot can't tell when they are cast", skills=", ".join(silent)))
 
     def silent(self, name: str) -> bool:
         """A skill the game casts without a cast report, which we confirm by its sound instead
-        (classplay sounds; needs agent 87). With an older agent: as before, the report only."""
-        return self.agent_version >= SOUND_AGENT and name in self.class_play.sounds
+        (classplay sounds). When the sounds can't be heard: as before, the report only."""
+        return self.hearing and name in self.class_play.sounds
 
-    def read_sounds(self, me_id: int | None) -> None:
-        """A silent skill we pressed is cast when its own sound plays on us (or as a plain sound:
-        the game sends some without a being) between our press and SOUND_WINDOW after it. Only
-        asked while such a press waits, so a fight without one costs no look; a press whose sound
-        never came stops waiting soon after its window (SOUND_GIVE_UP)."""
+    def read_sounds(self) -> None:
+        """A silent skill we pressed is cast when the game plays its sound between our press and
+        SOUND_WINDOW after it (the agent's `sounds`, this book's own cursor: the farm's out-of-range
+        sound keeps its own). Only asked while such a press waits, so a fight without one costs no
+        look; a press whose sound never came stops waiting soon after its window (SOUND_GIVE_UP)."""
         now = clock_for(self.b).time()
         waiting = {n: t for n, t in self.pending.items() if self.silent(n) and now - t <= SOUND_GIVE_UP}
         if not waiting:
             return
-        # from 1 ms before the newest one read: a sound stamped in that same ms after our look still comes
-        r = self.b.a.json("beingsounds %d" % max(0, self.sound_seen - 1))
-        if not json.is_object(r):
+        try:
+            batch = sounds.events(self.b.a, self.sound_cursor)
+        except (AgentError, OSError, ValueError):
             return
-        raw: list[Any] = r.get("sounds") or []
-        rows: list[dict[str, Any]] = [row for row in raw if json.is_object(row) and isinstance(row.get("t"), int)]
-        for row in rows:
-            key = (row["t"], row.get("id"), row.get("sound"))
-            if row["t"] < self.sound_seen or (row["t"] == self.sound_seen and key in self.sound_edge):
-                continue          # read already
-            if row["t"] > self.sound_seen:
-                self.sound_seen, self.sound_edge = row["t"], frozenset()
-            self.sound_edge = self.sound_edge | {key}
-            if row.get("id") not in (me_id, 0) or me_id is None:
-                continue
-            t = row["t"] / 1000.0
+        self.sound_cursor = batch["now"]
+        for e in batch["events"]:
+            t = e["t"] / 1000.0
             for name, pressed_at in waiting.items():
-                if (self.class_play.sounds[name] == row.get("sound")
+                if (self.class_play.sounds[name] == e["id"]
                         and pressed_at - SOUND_EARLY <= t <= pressed_at + SOUND_WINDOW):
                     self._fold_silent(name, t)
                     del waiting[name]
@@ -1044,7 +1054,7 @@ class SkillBook:
         if self.play is not None:
             rec.update(boost=self.play.in_window(t), shriek=self.play.shriek_up(t), streak=self.play.streaking(t))
         if heard:
-            rec["heard"] = True           # no cast report: its sound on us said it went off
+            rec["heard"] = True           # no cast report: the sound the game played for it said it went off
         applog.field(rec)
 
     def note_points_read(self, n: int, at: float) -> None:

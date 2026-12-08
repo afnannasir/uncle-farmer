@@ -852,7 +852,7 @@ class FightingMixin(Parts):
         held, so the look costs the press nothing. A fight's burst (burst_target: the monster and
         when the fight began) stops the moment a report says that monster died - by our pet,
         another player, anything - with False. A fight's burst names its skill (burst_skill): a
-        silent one (no cast report, combat.SkillBook.silent) is cast once its sound on us is heard
+        silent one (no cast report, combat.SkillBook.silent) is cast once the game plays its sound
         - a press outside the global cooldown never moves press_confirmed, which alone would stop
         the burst at once."""
         sb = self.skillbook

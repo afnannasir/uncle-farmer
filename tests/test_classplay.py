@@ -42,23 +42,32 @@ ELF_KEYS = ["Fireball", "Fire Impact", "Critical Blaze", "Lava Armor", "Magic Sh
 
 
 class SoundGame(Game):
-    """The pretend game with agent 87's `beingsounds`: sounds put on the line by the test."""
+    """The pretend game with the agent's sound observer: `soundlisten` hooks it (unless hears is
+    False: an agent with no sound hook) and `sounds <seq>` gives the sounds the test made it play."""
 
-    def __init__(self, clock: Clock, skills: list[str], version: int = 87, learned: list[str] | None = None) -> None:
-        super().__init__(clock, skills, version=version)
-        self.heard: list[dict[str, int]] = []
+    def __init__(self, clock: Clock, skills: list[str], learned: list[str] | None = None, hears: bool = True) -> None:
+        super().__init__(clock, skills, version=86)
+        self.played: list[dict[str, Any]] = []
         self.asked: list[str] = []
+        self.listening = ""
+        self.hears = hears
         self.learned = learned or []     # learned, but on no key
 
-    def sound(self, at: float, sound: int, who: int = ME) -> None:
-        self.heard.append({"t": int(at * 1000), "id": who, "sound": sound})
+    def sound(self, at: float, sound: int) -> None:
+        self.played.append({"seq": len(self.played) + 1, "id": sound, "x": 0.0, "y": 0.0, "t": int(at * 1000),
+                            "muted": False})
 
     def json(self, line: str) -> Any:
-        if line.startswith("beingsounds"):
+        if line.startswith("soundlisten") and self.hears:
+            self.listening = line.split(" ", 1)[1]
+            return {"hooked": True, "reason": "sound requests connected", "watch": "off", "mute": "off",
+                    "observed": 0, "dropped": 0, "live_muted": 0, "unsupported": 0}
+        if line.startswith("sounds ") and self.hears:
             self.asked.append(line)
-            since = int(line.split()[1])
-            now = int(self.clock.now * 1000)
-            return {"now": now, "sounds": [s for s in self.heard if since < s["t"] <= now]}
+            after = int(line.split()[1])
+            heard = [e for e in self.played if e["t"] <= self.clock.now * 1000]
+            return {"now": max([after] + [e["seq"] for e in heard]), "lost": False,
+                    "events": [e for e in heard if e["seq"] > after]}
         r = super().json(line)
         if line == "mem skills" and self.learned:
             n = len(r["combat"])
@@ -78,10 +87,12 @@ class StruckBot(Bot):
 
 
 def book(clock: Clock, skills: list[str], profile: dict[str, Any] | None = None, striking: int = 0,
-         version: int = 87, learned: list[str] | None = None) -> tuple[SoundGame, StruckBot, SkillBook]:
-    g = SoundGame(clock, skills, version=version, learned=learned)
+         hears: bool = True, learned: list[str] | None = None) -> tuple[SoundGame, StruckBot, SkillBook]:
+    g = SoundGame(clock, skills, learned=learned, hears=hears)
     b = StruckBot(g, profile, striking)
-    return g, b, SkillBook(as_parts(b))
+    sb = SkillBook(as_parts(b))
+    g.asked.clear()                  # (the book's own first look, for its cursor)
+    return g, b, sb
 
 
 def me(hp: int = 100000) -> dict[str, Any]:
@@ -270,7 +281,15 @@ def field_casts() -> list[dict[str, Any]]:
     return rows
 
 
-def test_scorch_is_cast_when_its_sound_plays_on_us(clock: Clock) -> None:
+def test_the_book_listens_for_its_silent_skills_with_the_runs_other_sounds(clock: Clock) -> None:
+    g, b, sb = book(clock, ELF_KEYS)
+    assert sb.hearing and g.listening == "12674-12675,12678"
+    assert b.sound_wants == {"silent casts": "12674,12675,12678"}      # type: ignore[attr-defined]
+    g, b, sb = book(clock, ["Fireball", "Critical Blaze"])
+    assert not sb.hearing and g.listening == ""                       # none of them on its keys
+
+
+def test_scorch_is_cast_when_its_sound_plays(clock: Clock) -> None:
     g, b, sb = book(clock, ELF_KEYS)
     stats = CombatStats(clock)
     b.tally = SimpleNamespace(started=clock.now - 60, combat=stats)       # type: ignore[attr-defined]
@@ -286,30 +305,33 @@ def test_scorch_is_cast_when_its_sound_plays_on_us(clock: Clock) -> None:
     assert rec["skill"] == "Scorch" and rec["heard"] is True and rec["hits"] == 0
 
 
-@pytest.mark.parametrize("who, at, sound", [
-    (-75, 0.2, SCORCH),         # on a monster
-    (ME, -0.5, SCORCH),         # before our press
-    (ME, 2.0, SCORCH),          # long after it
-    (ME, 0.2, LAVA),            # another skill's sound
+@pytest.mark.parametrize("at, sound", [
+    (-0.5, SCORCH),         # before our press
+    (2.0, SCORCH),          # long after it
+    (0.2, LAVA),            # another skill's sound
 ])
-def test_a_sound_that_isnt_our_cast_confirms_nothing(clock: Clock, who: int, at: float, sound: int) -> None:
+def test_a_sound_that_isnt_our_cast_confirms_nothing(clock: Clock, at: float, sound: int) -> None:
     g, _b, sb = book(clock, ELF_KEYS)
     t0 = clock.now
     press(sb, "Scorch", t0)
-    g.sound(t0 + at, sound, who)
+    g.sound(t0 + at, sound)
     clock.advance(2.5)
     sb.read_casts(ME)
     assert "Scorch" not in sb.used
 
 
-def test_a_plain_sound_with_no_being_counts(clock: Clock) -> None:
-    g, _b, sb = book(clock, ELF_KEYS)
+def test_a_sound_played_twice_is_one_cast(clock: Clock) -> None:
+    g, b, sb = book(clock, ELF_KEYS)
+    stats = CombatStats(clock)
+    b.tally = SimpleNamespace(started=clock.now - 60, combat=stats)       # type: ignore[attr-defined]
     t0 = clock.now
     press(sb, "Scorch", t0)
-    g.sound(t0 + 0.1, SCORCH, who=0)
-    clock.advance(0.2)
+    g.sound(t0 + 0.20, SCORCH)          # measured: Scorch's sound twice, 36 ms apart
+    g.sound(t0 + 0.24, SCORCH)
+    clock.advance(0.3)
     sb.read_casts(ME)
-    assert sb.cast_since("Scorch", t0)
+    sb.read_casts(ME)
+    assert stats.skills["Scorch"]["uses"] == 1
 
 
 def test_two_silent_skills_each_wait_for_their_own_sound(clock: Clock) -> None:
@@ -346,8 +368,8 @@ def test_no_sound_is_asked_for_without_a_silent_press_waiting(clock: Clock) -> N
     assert g.asked == []
 
 
-def test_an_older_agent_keeps_the_old_way_and_says_why(clock: Clock) -> None:
-    g, b, sb = book(clock, ELF_KEYS, version=86)
+def test_with_no_sounds_to_hear_the_old_way_is_kept_and_said(clock: Clock) -> None:
+    g, b, sb = book(clock, ELF_KEYS, hears=False)
     press(sb, "Scorch", clock.now)
     sb.read_casts(ME)
     assert g.asked == [] and not sb.silent("Scorch")
@@ -365,8 +387,8 @@ def test_combat_stats_count_a_heard_cast_only_while_on(clock: Clock) -> None:
 
 
 # ---------------------------------------------------------------- the burst waits for the sound
-def burst_bot(clock: Clock, version: int = 87) -> tuple[SoundGame, SkillBook, test_fighting.Bot]:
-    g, _b, sb = book(clock, ELF_KEYS, version=version)
+def burst_bot(clock: Clock, hears: bool = True) -> tuple[SoundGame, SkillBook, test_fighting.Bot]:
+    g, _b, sb = book(clock, ELF_KEYS, hears=hears)
     fb = test_fighting.Bot()
     fb.skillbook = as_kind(SkillBook, sb)
     fb.stop_event = WaitEvent(clock)
@@ -388,8 +410,8 @@ def test_a_silent_burst_with_no_sound_is_not_taken_for_a_cast(clock: Clock) -> N
     assert fb.burst("u", ME, longest=1.2) is False
 
 
-def test_an_older_agent_bursts_as_before(clock: Clock) -> None:
-    _g, _sb, fb = burst_bot(clock, version=86)
+def test_with_no_sounds_to_hear_the_burst_is_as_before(clock: Clock) -> None:
+    _g, _sb, fb = burst_bot(clock, hears=False)
     assert fb.burst("u", ME, longest=1.2) is True
     assert len(fb.link.sent) == 2                      # the old way: the first look ends it
 
@@ -412,8 +434,8 @@ def test_a_press_whose_sound_never_came_stops_asking(clock: Clock) -> None:
     assert len(g.asked) == 1                     # not one more look per pick for a lost press
 
 
-def test_an_older_agent_leaves_silent_skills_out_of_the_class_presses(clock: Clock) -> None:
-    _g, _b, sb = book(clock, ["Fireball", "Lava Armor", "Critical Blaze"], striking=1, version=86)
+def test_with_no_sounds_to_hear_silent_skills_stay_out_of_the_class_presses(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Fireball", "Lava Armor", "Critical Blaze"], striking=1, hears=False)
     assert sb.class_press(me(), clock.now, (False, 1)) == ("h", "Critical Blaze")   # it has a cast report
     sb.buff_tried.clear()
     sb.used["Critical Blaze"] = clock.now
@@ -468,18 +490,15 @@ def test_a_late_sound_does_not_confirm_the_next_attack(clock: Clock) -> None:
     assert sb.cast_since("Lava Armor", t0) and not sb.press_confirmed
 
 
-def test_a_sound_in_the_same_ms_as_the_last_one_read_still_counts(clock: Clock) -> None:
-    g, _b, sb = book(clock, ELF_KEYS)
+def test_the_priests_silent_guard_is_heard_too(clock: Clock) -> None:
+    g, _b, sb = book(clock, ["Retribution", "Heal", "Concentrated Will", "Soul of Redemption"])
+    assert g.listening == "12806,12842"
     t0 = clock.now
-    press(sb, "Scorch", t0)
-    clock.advance(0.2)
-    g.sound(clock.now, 3151, who=-80)    # another being's sound, read now
+    press(sb, "Concentrated Will", t0)
+    g.sound(t0 + 0.2, 12806)
+    clock.advance(0.3)
     sb.read_casts(ME)
-    g.sound(clock.now, SCORCH)           # ours, stamped in that same ms just after the look
-    sb.read_casts(ME)
-    assert sb.cast_since("Scorch", t0)
-    sb.read_casts(ME)                    # read again: not folded twice
-    assert g.asked[-1] == "beingsounds %d" % (int(clock.now * 1000) - 1) or "Scorch" not in sb.pending
+    assert sb.cast_since("Concentrated Will", t0)
 
 
 # ---------------------------------------------------------------- found in the class-profile review

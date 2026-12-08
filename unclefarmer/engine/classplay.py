@@ -10,7 +10,7 @@ A profile holds what the skill texts alone can't say:
   uses           the bot's own rule for some of its skills (below). A skill a profile doesn't
                  name, or names AUTO, goes by the general rules of combat.py.
   sounds         skills the game casts without any cast report (IN op=41): the sound it plays
-                 on us when they go off is the only sign (agent 87 `beingsounds`). Measured in
+                 for them when they go off is the only sign (the agent's `sounds`). Measured in
                  game, one skill at a time, on a quiet map.
   wants_on_keys  (skill, [skills that make it worth a key]): named once when learned but on
                  no key, as the class's heals and buffs are.
@@ -106,7 +106,7 @@ ELF = ClassPlay(
         "Elven Teleportation": AUTO,   # teleports are never pressed in a fight
         "Elven Teleportation Portal": AUTO,
     },
-    # Measured 2026-12-08 (one press each, Underwater World): no cast report, this sound on us.
+    # Measured 2026-12-08 (one press each, Underwater World): no cast report, the game plays this sound.
     sounds={"Scorch": 12675, "Lava Armor": 12674, "Magic Shield": 12678},
     wants_on_keys=((IGNITION, (PYROBLAST, BLAZING_STORM)),),
     combos=ELF_RULES,
@@ -115,6 +115,8 @@ ELF = ClassPlay(
 
 PRIEST = ClassPlay(
     "Priest", "ranged",
+    # Measured 2026-12-08 (one press each, `slot n` as the bot does): no cast report, the game plays this.
+    sounds={"Concentrated Will": 12806, "Divine Protection": 12841, "Soul of Redemption": 12842},
     uses={
         # attacks
         "Retribution": AUTO,           # base attack: ~80% of a night's damage
