@@ -1,5 +1,7 @@
 # What's new
 
+## Unreleased
+
 ## 1.2.4
 
 **Safer shortcuts, cleaner bag sales, faster skill timing, and all nine city squares**
