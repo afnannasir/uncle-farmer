@@ -13,9 +13,9 @@ from typing import Any
 
 from ... import atlas
 from ...i18n import _
-from .. import beasts, combat
+from .. import beasts, combat, fieldnotes, followopts
 from ...nearby import OWNER
-from .base import (DIRECTIONS, NPC_HP, STOPPING, GameLost, NoWay, Respawned, Stopped, note_failure,
+from .base import (DIRECTIONS, NPC_HP, STOPPING, GameLost, NoWay, Respawned, Stopped, WrongCharacter, note_failure,
                    snap_map)
 from .parts import as_bot, Parts
 
@@ -97,8 +97,11 @@ class WalkingMixin(Parts):
         return "attacked" if self._broken_off(me) else None
 
     def _broken_off(self, me: dict[str, Any]) -> bool:
-        """A walk stops for an attack: our HP dropped (hit), or on a trip something casts at us."""
-        return self.hit(me) or self.attacked_on_the_way()
+        """A walk stops for an attack: our HP dropped (hit), or on a trip something casts at us.
+        Never for a follower that only heals (followopts): it doesn't fight back, and a walk broken
+        off at every hit would end as stuck."""
+        broken = self.hit(me) or self.attacked_on_the_way()
+        return broken and not followopts.heal_only(as_bot(self))
 
     def attacked_on_the_way(self) -> bool:
         """While travelling: a monster has cast at us (or our pet) lately - the walk stops for the
@@ -107,6 +110,7 @@ class WalkingMixin(Parts):
         every ATTACK_EVERY seconds; never on the walking assistant (it never fights) or with
         fighting back off."""
         if (not getattr(self, "traveling", False) or self.in_fight or self.walk_only
+                or getattr(self, "crossing_poison", False)
                 or not self.p.get("fight_back", True)):
             return False
         now = self.clock.time()
@@ -621,8 +625,15 @@ class WalkingMixin(Parts):
         self.stuck_in_a_row += 1
         # a game that ran out of memory freezes the character where it stands: that is no stuck
         self.check_game(force=True)
-        at = self.me()        # where the walk stopped, not where it began (the log misled us)
-        at = "%d,%d" % (at["x"], at["y"])
+        me = self.me()        # where the walk stopped, not where it began (the log misled us)
+        at = "%d,%d" % (me["x"], me["y"])
+        notes: fieldnotes.Struck | None = getattr(self, "struck_notes", None)
+        if notes is not None:   # with the last monster cast on us: a stun the game shows nowhere looks like this
+            read: Callable[[], object] | None = getattr(self, "attackers", None)
+            if read is not None:
+                read()          # the casts of the last seconds noted first (at most every 0.5 s)
+            notes.stuck(self.clock.time(), getattr(self, "character", None), getattr(self, "_snap_map_id", None),
+                        me, cell, self.stuck_in_a_row, bool(self.in_fight))
         if not self.in_fight:
             self.fight_back()
             if self.walk_only:
@@ -651,16 +662,19 @@ class WalkingMixin(Parts):
                        cell=at), speak=True)
             mid, start = self.map_id(), self.me()
             m = atlas.model(mid)
+            # Never the hearthstone for a follower that only heals: it fights nothing, so a monster in
+            # the way stays there, and the stone would take it out of its player's dungeon.
+            home = not followopts.heal_only(as_bot(self))
             steps = (lambda: self._push_out(mid, start), lambda: self._walk_out(m, mid, start),
                      lambda: self.leave_by_exit(m, start) and self._away(mid, start),
-                     lambda: self.has_hearthstone() and self.go_home(tries=1))
+                     lambda: home and self.has_hearthstone() and self.go_home(tries=1))
             for step in steps:
                 self.fight_back()
                 try:
                     if step():
                         return True
-                except Respawned:
-                    raise
+                except (Respawned, GameLost, WrongCharacter):
+                    raise           # the game gone or another character in it: not a way out that failed
                 except Stopped:
                     if self.stop_event.is_set():
                         raise           # the player pressed Stop

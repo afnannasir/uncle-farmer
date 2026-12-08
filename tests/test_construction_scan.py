@@ -111,6 +111,42 @@ class Game:
         return True
 
 
+# ---------------------------------------------------------------- the whole report, up to the game's 1000
+def biggest_report() -> dict[str, Any]:
+    """The most a gang can have open: both camps, and 14 highlands (4 of its own, 10 taken) with turret and wall."""
+    rows: list[list[Any]] = [["Level 5 Magic Cannon", 12.3], ["Level 5 Supply Camp", 45.6]]
+    for n in range(100, 114):
+        rows += [["highland %d turret" % n, 91.2], ["highland %d wall" % n, 92.3]]
+    return {"rows": rows}
+
+
+def test_by_default_a_report_stops_at_180_characters() -> None:
+    assert hr.most_text() == hr.MOST_TEXT == 180
+    assert hr.message(biggest_report()).endswith("more") and hr.message_lines(biggest_report())[-1].endswith("more")
+
+
+def test_the_whole_report_fits_in_the_game_s_1000_characters_when_asked() -> None:
+    text = hr.message(biggest_report(), True)
+    lines = hr.message_lines(biggest_report(), True)
+    assert hr.MOST_TEXT < len(text) <= hr.LONG_TEXT and "more" not in text and "highland 113 wall 92.3%" in text
+    assert len(lines) == 17 and lines[-1] == "highland 113: turret 91.2%, wall 92.3%"
+    assert len("\n".join(lines)) <= hr.LONG_TEXT
+
+
+def test_the_setting_picks_the_limit_and_the_call_can_overrule_it() -> None:
+    hr.settings.update_app({"construction_long": True})
+    assert hr.most_text() == hr.LONG_TEXT and hr.most_text(False) == hr.MOST_TEXT
+    assert "more" not in hr.message(biggest_report()) and hr.message(biggest_report(), False).endswith("more")
+
+
+def test_even_a_long_report_stops_at_1000_and_says_how_many_are_left_out() -> None:
+    rows = {"rows": [["highland %d wall" % n, 50.0 + n / 1000] for n in range(100, 300)]}
+    text = hr.message(rows, True)
+    lines = hr.message_lines(rows, True)
+    assert len(text) <= hr.LONG_TEXT and re.search(r" and \d+ more$", text)
+    assert len("\n".join(lines)) <= hr.LONG_TEXT and re.fullmatch(r"and \d+ more", lines[-1])
+
+
 @pytest.fixture
 def typed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     got: list[str] = []
@@ -139,7 +175,7 @@ def test_everything_at_100_percent_says_so() -> None:
 
 
 def test_a_long_report_stays_short_and_says_how_many_are_left_out() -> None:
-    text = hr.message({"rows": [["highland %d wall" % n, 50.0 + n / 10] for n in range(100, 140)]})
+    text = hr.message({"rows": [["highland %d wall" % n, 50.0 + n / 10] for n in range(100, 200)]})
     assert len(text) <= hr.MOST_TEXT and text.startswith(hr.TITLE + ": highland 100 wall") and re.search(r" and \d+ more$", text)
 
 
@@ -152,7 +188,7 @@ def test_the_scan_reads_camps_and_highlands_and_repairs_nothing(typed: list[str]
     home: list[int] = []
     monkeypatch.setattr(chores, "inner_hall", stand_in(chores.inner_hall, lambda b: None))
     monkeypatch.setattr(chores, "gang_camps", stand_in(chores.gang_camps, lambda b, allowed=(): [camp]))
-    monkeypatch.setattr(chores, "next_highland", stand_in(chores.next_highland, lambda b, seen: left.pop(0) if left else None))
+    monkeypatch.setattr(chores, "next_highland", stand_in(chores.next_highland, lambda b, seen, taken=False, whole=None: left.pop(0) if left else None))
     monkeypatch.setattr(chores, "leave_highland", stand_in(chores.leave_highland, lambda b: home.append(1)))
     g.log = lambda line, speak=False: None  # type: ignore[attr-defined]
     report = hr.scan(as_bot(g))
@@ -164,7 +200,7 @@ def test_the_scan_reads_camps_and_highlands_and_repairs_nothing(typed: list[str]
 def test_nothing_to_read_stops_the_scan(typed: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(chores, "inner_hall", stand_in(chores.inner_hall, lambda b: None))
     monkeypatch.setattr(chores, "gang_camps", stand_in(chores.gang_camps, lambda b, allowed=(): []))
-    monkeypatch.setattr(chores, "next_highland", stand_in(chores.next_highland, lambda b, seen: None))
+    monkeypatch.setattr(chores, "next_highland", stand_in(chores.next_highland, lambda b, seen, taken=False, whole=None: None))
     with pytest.raises(chores.Stopped, match="no construction"):
         hr.scan(as_bot(Game()))
 
@@ -180,6 +216,18 @@ def test_publishing_chooses_only_that_entry_and_types_the_report(typed: list[str
     hr.publish(as_bot(g), kind)
     assert g.chosen[0] == entry and typed == [text]
     assert "disband" not in g.chosen and "transfer the gang" not in g.chosen
+
+
+@pytest.mark.parametrize("long", [False, True])
+def test_publishing_types_the_whole_report_only_when_asked(typed: list[str], long: bool) -> None:
+    keep(biggest_report()["rows"])
+    hr.settings.update_app({"construction_long": long})
+    g = Game()
+    g.log = lambda line, speak=False: None  # type: ignore[attr-defined]
+    whole = hr.message(biggest_report(), True)
+    g.chat = [{"name": "Hero", "text": whole if long else hr.message(biggest_report(), False)}]
+    hr.publish(as_bot(g), "broadcast")
+    assert (typed == [whole]) is long and len(typed[0]) <= (hr.LONG_TEXT if long else hr.MOST_TEXT)
 
 
 def test_a_character_without_the_rights_is_told_and_nothing_is_typed(typed: list[str]) -> None:
@@ -230,7 +278,7 @@ def auto_game(monkeypatch: pytest.MonkeyPatch, percent: float, action: list[list
     g.levels = {"Level 5 Supply Camp Construction": "Level 5 supply camp construction; Completed %.1f%%" % percent}
     monkeypatch.setattr(chores, "inner_hall", stand_in(chores.inner_hall, lambda b: None))
     monkeypatch.setattr(chores, "gang_camps", stand_in(chores.gang_camps, lambda b, allowed=(): list(g.levels)))
-    monkeypatch.setattr(chores, "next_highland", stand_in(chores.next_highland, lambda b, seen: None))
+    monkeypatch.setattr(chores, "next_highland", stand_in(chores.next_highland, lambda b, seen, taken=False, whole=None: None))
     return g, logged
 
 
@@ -263,7 +311,269 @@ def test_a_schedule_without_the_rights_does_not_even_scan(typed: list[str], monk
         hr.scan_and_publish(as_bot(g), "system")
 
 
+def test_the_window_s_publish_after_still_scans_for_a_character_without_the_rights(
+        typed: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """"Publish when the scan finishes" is a setting of the whole PC: ticked once on an elder, it
+    must not stop every other member of the gang from scanning."""
+    g, logged = auto_game(monkeypatch, 50.0, [["Action menu"], ["Disorder gang", "quit"]])
+    scanned: list[bool] = []
+    monkeypatch.setattr(hr, "scan", stand_in(hr.scan, lambda b, taken=None: scanned.append(True) or {}))
+    hr.scan_and_publish(as_bot(g), "system", need_rights=False)
+    assert scanned == [True] and typed == [] and "nothing was sent" in logged[-1]
+
+
+def test_then_runs_the_scan_and_publishes_like_auto_for_an_elder(typed: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import activities
+    g, _logged = auto_game(monkeypatch, 62.0, ELDER)
+    text = hr.TITLE + ": Level 5 Supply Camp 62.0%"
+    g.chat = [{"name": "Hero", "text": text}]
+    node = script.parse("construction_scan then=system\n")[0][0]
+    activities._construction_scan(as_bot(g), False, node.opts)  # pyright: ignore[reportPrivateUsage]
+    assert typed == [text]
+
+
 def test_the_script_command_takes_a_publication_kind() -> None:
     assert len(script.parse("construction_scan\nconstruction_scan publish=broadcast\nconstruction_scan auto=system\n")[0]) == 3
     with pytest.raises(script.ScriptError):
         script.parse("construction_scan publish=everywhere\n")
+
+
+# ---------------------------------------------------------------- a line to each highland
+ROWS = [["highland 80 turret", 95.0], ["highland 58 wall", 98.0], ["highland 67 turret", 99.0],
+        ["highland 80 wall", 97.0], ["Level 5 Magic Cannon", 62.0], ["highland 67 wall", 100.0]]
+
+
+def test_each_highland_is_one_line_with_its_turret_and_wall_together() -> None:
+    lines = hr.message_lines({"rows": ROWS})
+    assert lines == [hr.TITLE + ":", "Level 5 Magic Cannon 62.0%", "highland 80: turret 95.0%, wall 97.0%",
+                     "highland 58: wall 98.0%", "highland 67: turret 99.0%"]
+    assert not any(line.endswith(" ") for line in lines)
+
+
+def test_a_finished_report_is_still_the_one_line_that_says_so() -> None:
+    assert hr.message_lines({"rows": [["highland 38 turret", 100.0], ["highland 38 wall", None]]}) == [hr.ALL_FINE]
+
+
+def test_a_long_report_by_lines_stays_short_and_counts_places_left_out() -> None:
+    lines = hr.message_lines({"rows": [["highland %d wall" % n, 50.0 + n / 10] for n in range(100, 200)]})
+    assert len("\n".join(lines)) <= hr.MOST_TEXT and lines[1].startswith("highland 100: wall")
+    assert re.fullmatch(r"and \d+ more", lines[-1])
+
+
+@pytest.fixture
+def pasted(typed: list[str], monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    got: list[list[str]] = []
+
+    def type_lines(b: Any, lines: list[str]) -> bool:
+        got.append(lines)
+        return True
+    monkeypatch.setattr(town, "type_lines", stand_in(town.type_lines, type_lines))
+    return got
+
+
+def elder(version: int = 80) -> tuple[Game, list[str]]:
+    g = Game()
+    g.agent_version = version  # type: ignore[attr-defined]
+    logged: list[str] = []
+    g.log = lambda line, speak=False: logged.append(line)  # type: ignore[attr-defined]
+    g.said = ["sent"]
+    return g, logged
+
+
+def test_an_announcement_by_lines_is_pasted_a_line_to_each_place(typed: list[str], pasted: list[list[str]]) -> None:
+    keep(ROWS)
+    g, _logged = elder()
+    hr.publish(as_bot(g), "announcement", True)
+    assert pasted == [hr.message_lines(hr.load() or {})] and typed == []
+
+
+def test_the_app_setting_decides_when_the_script_does_not_say(typed: list[str], pasted: list[list[str]]) -> None:
+    keep(ROWS)
+    hr.settings.update_app({"construction_lines": True})
+    g, _logged = elder()
+    hr.publish(as_bot(g), "announcement")
+    assert len(pasted) == 1 and typed == []
+    hr.publish(as_bot(g), "announcement", False)             # the script's word wins over the setting
+    assert len(pasted) == 1 and len(typed) == 1
+
+
+def test_by_default_an_announcement_stays_one_line(typed: list[str], pasted: list[list[str]]) -> None:
+    keep(ROWS)
+    g, _logged = elder()
+    hr.publish(as_bot(g), "announcement")
+    assert pasted == [] and typed == [hr.message(hr.load() or {})]
+
+
+@pytest.mark.parametrize("kind", ["broadcast", "system"])
+def test_a_broadcast_and_a_system_message_never_go_by_lines(typed: list[str], pasted: list[list[str]], kind: str) -> None:
+    keep(ROWS)
+    g, logged = elder()
+    hr.publish(as_bot(g), kind, True)
+    assert pasted == [] and typed == [hr.message(hr.load() or {})] and "one line" in logged[0]
+
+
+def test_an_older_agent_sends_one_line_and_says_why(typed: list[str], pasted: list[list[str]]) -> None:
+    keep(ROWS)
+    g, logged = elder(79)
+    hr.publish(as_bot(g), "announcement", True)
+    assert pasted == [] and typed == [hr.message(hr.load() or {})]
+    assert "too old" in logged[0] and "restart Mist World" in logged[0]
+
+
+def test_a_schedule_by_lines_tells_the_gang_again_only_when_the_layout_or_news_changes(
+        typed: list[str], pasted: list[list[str]], monkeypatch: pytest.MonkeyPatch) -> None:
+    g, logged = auto_game(monkeypatch, 62.0, ELDER)
+    g.agent_version = 80  # type: ignore[attr-defined]
+    g.said = ["sent"]
+    bot = as_bot(g)
+    hr.scan_and_publish(bot, "announcement", True)
+    hr.scan_and_publish(bot, "announcement", True)
+    assert len(pasted) == 1 and "nothing changed" in logged[-1]
+    hr.scan_and_publish(bot, "announcement", False)         # the same news in the other layout is sent again
+    assert len(pasted) == 1 and len(typed) == 1
+
+
+def test_the_script_command_takes_lines_yes_or_no_for_an_announcement() -> None:
+    nodes = script.parse("construction_scan publish=announcement lines=yes\nconstruction_scan auto=announcement lines=no\n")[0]
+    assert [n.opts.get("lines") for n in nodes] == [True, False]
+    assert script.parse("construction_scan publish=broadcast\n")[0][0].opts.get("lines") is None
+    for bad in ("construction_scan lines=yes", "construction_scan publish=announcement lines=maybe",
+                "construction_scan publish=announcement yes", "construction_scan publish=announcement lines=yes lines=no"):
+        with pytest.raises(script.ScriptError):
+            script.parse(bad + "\n")
+
+
+def test_the_lines_reach_the_agent_as_one_request_a_backslash_and_n_standing_for_each_break(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    g = Game()
+    monkeypatch.setattr(town, "wait_input", stand_in(town.wait_input, lambda b, want_open=True, seconds=3.0: True))
+    sent: list[str] = []
+    g.a.send = lambda line: (sent.append(line), "pasted 9" if line.startswith("typepaste") else "ok")[1]  # type: ignore[method-assign]
+    assert town.type_lines(as_bot(g), ["Title:", "back\\slash\tand\ttab", "last"])
+    assert sent == ["typeclear", "typepaste Title:\\nback\\\\slash and tab\\nlast", "typeenter"]
+
+
+def test_a_refused_paste_is_not_submitted(monkeypatch: pytest.MonkeyPatch) -> None:
+    g = Game()
+    g.log = lambda line, speak=False: None  # type: ignore[attr-defined]
+    monkeypatch.setattr(town, "wait_input", stand_in(town.wait_input, lambda b, want_open=True, seconds=3.0: True))
+    sent: list[str] = []
+    g.a.send = lambda line: (sent.append(line), "refused: no input box is open")[1]  # type: ignore[method-assign]
+    assert not town.type_lines(as_bot(g), ["a", "b"])
+    assert "typeenter" not in sent
+
+
+def test_only_an_agent_with_typepaste_can_paste() -> None:
+    g = Game()
+    assert not town.can_paste(as_bot(g))
+    g.agent_version = town.PASTE_AGENT - 1  # type: ignore[attr-defined]
+    assert not town.can_paste(as_bot(g))
+    g.agent_version = town.PASTE_AGENT  # type: ignore[attr-defined]
+    assert town.can_paste(as_bot(g))
+
+
+# ---------------------------------------------------------------- highlands taken from other gangs
+@pytest.mark.parametrize("setting,asked,want", [(False, None, False), (True, None, True),
+                                                (True, False, False), (False, True, True)])
+def test_highlands_taken_from_other_gangs_are_scanned_as_set_or_asked(
+        typed: list[str], monkeypatch: pytest.MonkeyPatch, setting: bool, asked: bool | None, want: bool) -> None:
+    hr.settings.update_app({"construction_taken": setting})
+    g, _logged = auto_game(monkeypatch, 62.0)
+    asked_for: list[bool] = []
+
+    def tour(b: Any, seen: Any, taken: bool = False, whole: set[int] | None = None) -> None:
+        asked_for.append(taken)
+    monkeypatch.setattr(chores, "next_highland", stand_in(chores.next_highland, tour))
+    hr.scan(as_bot(g), asked)
+    assert asked_for == [want]
+
+
+def test_a_schedule_passes_taken_on_to_the_scan(typed: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    g, _logged = auto_game(monkeypatch, 100.0)
+    got: list[bool | None] = []
+    real = hr.scan
+
+    def scan(b: Any, taken: bool | None = None) -> dict[str, Any]:
+        got.append(taken)
+        return real(b, taken)
+    monkeypatch.setattr(hr, "scan", stand_in(hr.scan, scan))
+    hr.scan_and_publish(as_bot(g), "system", None, True)
+    assert got == [True]
+
+
+def test_the_new_settings_are_off_by_default() -> None:
+    for key in ("construction_taken", "construction_publish", "construction_long"):
+        assert hr.settings.APP_DEFAULTS[key] is False
+
+
+def test_the_script_command_takes_taken_yes_or_no_for_a_scan() -> None:
+    nodes = script.parse("construction_scan taken=yes\nconstruction_scan auto=system taken=no\n"
+                         "construction_scan taken=yes auto=announcement lines=yes\nconstruction_scan\n")[0]
+    assert [n.opts.get("taken") for n in nodes] == [True, False, True, None]
+    assert nodes[2].opts["auto"] == "announcement" and nodes[2].opts["lines"] is True
+    for bad in ("construction_scan taken=maybe", "construction_scan publish=system taken=yes",
+                "construction_scan taken=yes taken=no", "construction_scan auto=system publish=system",
+                "construction_scan taken", "construction_scan every=yes", "construction_scan then=system auto=system",
+                "construction_scan then=everywhere"):
+        with pytest.raises(script.ScriptError):
+            script.parse(bad + "\n")
+
+
+@pytest.mark.parametrize("opts,want", [({}, ("scan", None)), ({"taken": True}, ("scan", True)),
+                                       ({"auto": "system", "taken": False}, ("auto", False))])
+def test_the_script_step_hands_taken_to_the_scanner(
+        monkeypatch: pytest.MonkeyPatch, opts: dict[str, Any], want: tuple[str, bool | None]) -> None:
+    from unclefarmer.engine import activities
+    got: list[tuple[str, bool | None]] = []
+    monkeypatch.setattr(hr, "scan", stand_in(hr.scan, lambda b, taken=None: got.append(("scan", taken))))
+    monkeypatch.setattr(hr, "scan_and_publish", stand_in(
+        hr.scan_and_publish, lambda b, kind, lines=None, taken=None: got.append(("auto", taken))))
+    activities.run(as_bot(Game()), "construction_scan", False, opts)
+    assert got == [want]
+
+
+# ---------------------------------------------------------------- no last trip to find nothing left
+def walk_game(monkeypatch: pytest.MonkeyPatch) -> tuple[Game, list[str]]:
+    """A camp at 62% and highland 38 (turret 97.5%, wall 99%), noting where the bot goes."""
+    g = Game()
+    camp = "Level 5 Magic Cannon Construction"
+    g.levels = {camp: "Level 5 Magic Cannon Construction; Completed 62.0%",
+                TURRET: "the completeness is 97.5%", WALL: "the completeness is 99.0%"}
+    walk: list[str] = []
+    left = [38]
+
+    def camps(b: Any, allowed: Any = ()) -> list[str]:
+        walk.append("camps")
+        return [camp]
+
+    def tour(b: Any, seen: Any, taken: bool = False, whole: set[int] | None = None) -> int | None:
+        if left:
+            walk.append("highland")
+        return left.pop(0) if left else None
+    monkeypatch.setattr(chores, "inner_hall", stand_in(chores.inner_hall, lambda b: None))
+    monkeypatch.setattr(chores, "gang_camps", stand_in(chores.gang_camps, camps))
+    monkeypatch.setattr(chores, "next_highland", stand_in(chores.next_highland, tour))
+    monkeypatch.setattr(chores, "leave_highland", stand_in(chores.leave_highland, lambda b: None))
+    g.log = lambda line, speak=False: None  # type: ignore[attr-defined]
+    return g, walk
+
+
+@pytest.mark.parametrize("whole_list,trips", [(True, 2), (False, 3)])
+def test_the_scan_goes_back_to_the_list_only_when_it_hasnt_seen_it_whole(
+        typed: list[str], monkeypatch: pytest.MonkeyPatch, whole_list: bool, trips: int) -> None:
+    g, _walk = walk_game(monkeypatch)
+    left = [38, 41]
+    calls: list[int] = []
+
+    def tour(b: Any, seen: Any, taken: bool = False, whole: set[int] | None = None) -> int | None:
+        calls.append(1)
+        if whole is not None:
+            whole.clear()
+            if whole_list:
+                whole.update((38, 41))
+        return left.pop(0) if left else None
+    monkeypatch.setattr(chores, "next_highland", stand_in(chores.next_highland, tour))
+    report = hr.scan(as_bot(g), False)
+    assert len(calls) == trips
+    assert [r[0] for r in report["rows"] if r[0].startswith("highland")] == [
+        "highland 38 turret", "highland 38 wall", "highland 41 turret", "highland 41 wall"]

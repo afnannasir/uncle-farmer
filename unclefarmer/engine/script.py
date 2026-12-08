@@ -20,6 +20,10 @@ One command per line; `#` starts a comment. Blocks end with `end`.
     gem_maker [check]                run the Gem Maker as set in Tools, Gem Maker (check: only look)
     gem_breaker [check]              run the Gem Breaker as set in Tools, Gem Breaker (check: only look)
     potion_maker [check]             make and fuse potions as set in Tools, Potion Maker (check: only look)
+    craft_equipment [check]          craft the list in Tools, Craft equipment (check: only read the fees)
+    buy_collection [check]           buy collection items at the market as set in Tools, Buy collection items
+    transfer give | transfer take    one half of a lap of Tools, Arnebia transfer (the window runs both,
+                                     one character after the other)
     triggers off                     this script does its own Before/After farming steps: the
                                      Triggers lists don't run around it (Run, Autopilot writes it)
     enhance [check]                  run the Equipment Enhancer as set in Tools (check: only look)
@@ -28,7 +32,10 @@ One command per line; `#` starts a comment. Blocks end with `end`.
     bounties [check]                 ask the officers ticked in Tools, Hunting bounties for what they pay
     construction_scan [publish=<kind>]  read how far the gang's constructions are; or send the last report
                                      (announcement, broadcast or system: it takes a gang elder);
-                                     auto=<kind> scans and publishes if there is something new
+                                     auto=<kind> scans and publishes if there is something new;
+                                     add lines=yes or lines=no for an announcement: a line to each highland
+                                     or one line (without it, Tools, Construction scanner decides);
+                                     add taken=yes or taken=no: the highlands taken from other gangs too
     gather [check]                   fish, mine or collect herbs as set in Tools, Gathering: the
                                      gang's area once a day, then outside; sells the collection
     lose_xp [check]                  die to guards until the next level needs the experience set
@@ -45,7 +52,8 @@ One command per line; `#` starts a comment. Blocks end with `end`.
                                      (only prices the menu shows and sends alike; the rest stay)
     store_items                      put into the storehouse what is on the bag manager's storage
                                      list (keeping what each rule keeps) - nothing else
-    survey [cities|all|everything|here|<map>]   learn NPCs and their menus from the game itself (only looks)
+    survey [cities|all|everything|here|<map>] [brief]   learn NPCs and their menus from the game itself (only looks;
+                         brief: each NPC's first menu alone, nothing in it pressed)
     follow <player>                  stay with that player and help with their fights, until stopped
     come <player> [<map>]            walk up to that player (on their map, if it is given)
     buy <count> <item>               buy from the shop that sells it (walks there)
@@ -54,7 +62,8 @@ One command per line; `#` starts a comment. Blocks end with `end`.
     deposit <item> [count]           put into the storehouse (all, if no count)
     login [character]                select this saved character before the script runs
     walk <x> <y>                     walk to a cell on the current map
-    farm [map=<map>] [minutes=N] [kills=N] [patrol=random|full|quick] [area=x1,y1,x2,y2]
+    farm [map=<map>] [minutes=N] [kills=N] [patrol=random|full|quick|short|points] [area=x1,y1,x2,y2]
+         [points=x,y;x,y;...] [nogo=x,y,radius;...]
          [only=<names>] [skip=<names>] [elites=fight|avoid] [until=<condition>]
                                      farm until a limit is reached (no limit = until stopped);
                                      until= takes the rest of the line, so it goes last;
@@ -104,14 +113,15 @@ import shlex
 import time
 from typing import Any
 
-from .. import atlas, dungeons, jsonio, knowledge, sounds, stats
+from .. import atlas, chat, dungeons, jsonio, knowledge, sounds, stats
 from ..settings import LEVEL_KEEP_MOST
 from ..link import AgentError
 from ..clock import CLOCK, Clock, clock_for
 from ..i18n import N_, _
-from . import activities, chores, constructionscan, dungeon, follow, keyboard, market, resume, survey, teamlead, town
+from . import (activities, bosses, chores, constructionscan, dungeon, follow, keyboard, market, resume, survey, transfer,
+               teamlead, town, xpcard)
 from .bot import Bot, Respawned, Stopped
-from .botparts.base import GameLost
+from .botparts.base import GameLost, WrongCharacter
 from collections.abc import Callable, Mapping
 
 def _at(rest: str, n: int):
@@ -125,14 +135,22 @@ def _at(rest: str, n: int):
 BEST_MAP = "best"        # farm map=best: the best map for the character's level when the line runs
 BLOCKS = ("repeat", "while", "if", "sub", "on_stop")
 END_WORDS = ("start", "safe", "hearthstone", "here")
-COMMANDS = ("login", "end_at", "keep_drop", "keep_level", "travel", "go", "talk", "choose", "visit", "restock", "gem_maker", "gem_breaker", "potion_maker", "triggers", "enhance", "chores", "bounties", "construction_scan", "gather", "lose_xp", "dungeon", "sell_collection", "market", "sell_shards", "clean_bag", "update_shard_prices", "store_items", "survey", "follow", "come", "buy", "sell", "withdraw", "deposit", "walk", "farm", "key", "hold", "wait", "say", "set", "heal", "hearthstone", "manage_team",
+COMMANDS = ("login", "end_at", "keep_drop", "keep_level", "travel", "go", "talk", "choose", "visit", "restock", "gem_maker", "gem_breaker", "potion_maker", "craft_equipment", "triggers", "enhance", "chores", "bounties", "construction_scan", "gather", "lose_xp", "dungeon", "sell_collection", "buy_collection", "market", "transfer", "sell_shards", "clean_bag", "update_shard_prices", "store_items", "survey", "follow", "come", "buy", "sell", "withdraw", "deposit", "walk", "farm", "key", "hold", "wait", "say", "set", "heal", "hearthstone", "manage_team",
             "stop_when", "stop", "break", "call", "elif", "else", "end",
-            "sound_watch", "sound_mute", "sound_wait", keyboard.COMMAND) + BLOCKS
-FARM_OPTIONS = ("map", "minutes", "kills", "patrol", "area", "only", "skip", "elites", "until")
+            "sound_watch", "sound_mute", "sound_wait", keyboard.COMMAND, "chat", "use", "wait_until") + BLOCKS
+FARM_OPTIONS = ("map", "minutes", "kills", "patrol", "area", "points", "nogo", "only", "skip", "elites", "until")
+MOST_POINTS = 10          # a farm's own patrol points (patrol=points)
 VARIABLES = ("hp", "maxhp", "hp_pct", "mp", "maxmp", "mp_pct", "level", "map", "map_name", "x", "y",
              "kills", "minutes", "clock", "monsters", "arnebia_gained", "contribution_gained", "xp_gained",
              "levels_gained", "shards_gained", "sound_received", "sound_id", "sound_x", "sound_y",
-             "sound_muted", "sound_positioned", "drop_left")
+             "sound_muted", "sound_positioned", "drop_left",
+             "boss", "boss_dist", "in_dungeon", "bag_pct", "deaths", "wait_met", "used")
+# chat <room> <text>: the chat channels a script may write to, by the names players use
+CHAT_ROOMS = {"global": 0, "map": 1, "nearby": 2, "gang": 3, "team": 4, "international": 5, "private": 6}
+CHAT_GAP = 3.0               # seconds between two chat lines to one room, at least
+CHAT_MOST = 300              # characters in one chat line, at most
+WAIT_UNTIL_MOST = 86400.0    # wait_until's timeout: at most a day
+WAIT_UNTIL_LOOK = 0.5        # ... and how often it looks
 
 
 SKIPPED_MOST = 10     # farms in a row skipped as already done: a repeat with nothing left to farm
@@ -159,7 +177,7 @@ _BIN: dict[type[ast.operator], Callable[[Any, Any], Any]] = {
     ast.Div: lambda a, b: a / b, ast.FloorDiv: lambda a, b: a // b, ast.Mod: operator.mod}
 _CMP: dict[type[ast.cmpop], Callable[[Any, Any], Any]] = {ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge,
         ast.Eq: operator.eq, ast.NotEq: operator.ne}
-FUNCTIONS = ("bag", "random", "min", "max", "abs", "round", "int")
+FUNCTIONS = ("bag", "random", "min", "max", "abs", "round", "int", "near")
 
 # Scripts are player-written files: bound what one can make the app allocate. These are far above
 # any real script (a few dozen lines, a handful of nested blocks, short expressions) and keep a
@@ -221,6 +239,12 @@ def compile_expr(text: str, line: int) -> ast.expr:
     return tree.body
 
 
+def _clock_rule(expr: ast.expr | None) -> bool:
+    """`clock == "HH:MM"`: a plan's stop time."""
+    return (isinstance(expr, ast.Compare) and len(expr.ops) == 1 and isinstance(expr.ops[0], ast.Eq)
+            and isinstance(expr.left, ast.Name) and expr.left.id == "clock")
+
+
 def end_time(expr: ast.expr | None, started: float, now: float) -> float | None:
     """The clock time a stop rule ends the run at, for the two kinds a plan writes: a time limit
     (`minutes >= 300`, counted from the run's start like the `minutes` value) and a stop time
@@ -268,7 +292,8 @@ def evaluate(node: ast.expr, names: Mapping[str, Any], funcs: Mapping[str, Calla
             return False
         if node.id not in names:
             raise KeyError(node.id)
-        return names[node.id]
+        found = names[node.id]
+        return found.get() if isinstance(found, _Later) else found    # (read from the game only now)
     if isinstance(node, ast.BoolOp):
         vals = (evaluate(v, names, funcs) for v in node.values)
         return all(vals) if isinstance(node.op, ast.And) else any(vals)
@@ -614,6 +639,45 @@ def _prep_player(node: Node, rest: str, n: int):
         node.opts["cell"] = cell
 
 
+FOLLOW_OPTS = ("role", "distance", "pull", "help", "skip")
+OFF_WORDS = ("off", "no", "false", "0")
+ON_WORDS = ("on", "yes", "true", "1")
+
+
+def _prep_follow(node: Node, rest: str, n: int):
+    """follow <player> [role=heal|attack|both] [distance=N] [pull=N|off] [help=on|off] [skip="A, B"]:
+    this follow's own choices (engine/followopts.py), before the character's Team settings."""
+    from . import followopts
+    _prep_player(node, rest, n)
+    chosen: dict[str, Any] = {}
+    for word in _split(rest, n)[1:]:
+        key, sep, value = word.partition("=")
+        key, value = key.strip().lower(), value.strip()
+        if not sep or key not in FOLLOW_OPTS:
+            raise ScriptError(n, _("follow: unknown option {option} - write role=, distance=, pull=, help= or skip=",
+                                   option=word))
+        if key == "role":
+            if value.lower() not in followopts.ROLES:
+                raise ScriptError(n, _("follow: role= is heal, attack or both, not {value}", value=value))
+            chosen[key] = value.lower()
+        elif key == "pull" and value.lower() in OFF_WORDS:
+            chosen[key] = 0
+        elif key in ("distance", "pull"):
+            most = followopts.DISTANCE_MOST if key == "distance" else followopts.PULL_MOST
+            num = _number(value, n, key)
+            if not 1 <= num <= most:
+                raise ScriptError(n, _("follow: {option}= is from 1 to {most} tiles, not {value}",
+                                       option=key, most=most, value=value))
+            chosen[key] = int(num)
+        elif key == "help":
+            if value.lower() not in OFF_WORDS + ON_WORDS:
+                raise ScriptError(n, _("follow: help= is on or off, not {value}", value=value))
+            chosen[key] = value.lower() in ON_WORDS
+        else:
+            chosen[key] = value
+    node.opts["follow"] = chosen
+
+
 def _prep_talk(node: Node, rest: str, n: int):
     rest, cell = _at(rest, n)
     if not rest.strip():
@@ -622,11 +686,15 @@ def _prep_talk(node: Node, rest: str, n: int):
 
 
 def _prep_survey(node: Node, rest: str, n: int):
-    w = rest.strip() or "cities"
+    w = rest.strip()
+    node.opts["brief"] = w.lower() == "brief" or w.lower().endswith(" brief")
+    if node.opts["brief"]:
+        w = w[:-len("brief")].strip()
+    w = w or "cities"
     if w not in ("cities", "all", "everything", "here"):
         mid = atlas.resolve(w)
         if mid is None:
-            raise ScriptError(n, _("survey cities, survey all, survey everything, survey here, or survey <map>"))
+            raise ScriptError(n, _("survey cities, survey all, survey everything, survey here, or survey <map>, each with brief after it or not"))
         w = [mid]
     node.opts["scope"] = w
 
@@ -675,16 +743,41 @@ def _prep_chores(node: Node, rest: str, n: int):
     node.opts["only"] = only
 
 
-def _prep_construction_scan(node: Node, rest: str, n: int):
-    words = rest.split()
+def _construction_scan_words(words: list[str]) -> dict[str, str] | None:
+    """construction_scan's words as {word: value}, or None when they don't make sense: at most one of
+    publish= / auto= / then= (a kind), lines= (publishing only) and taken= (scanning only), each once.
+    then= is auto= that still scans when the character can't publish (the scanner window's box)."""
+    got: dict[str, str] = {}
+    for word in words:
+        key, sep, value = word.lower().partition("=")
+        if not sep or key in got:
+            return None
+        got[key] = value
+    hows = [h for h in ("publish", "auto", "then") if h in got]
     kinds = tuple(constructionscan.ENTRIES)
-    if not words:
-        return
-    how, _sep, kind = words[0].lower().partition("=")
-    if len(words) > 1 or how not in ("publish", "auto") or kind not in kinds:
+    if set(got) - {"publish", "auto", "then", "lines", "taken"} or len(hows) > 1 or any(got[h] not in kinds for h in hows):
+        return None
+    if any(got[w] not in ("yes", "no") for w in ("lines", "taken") if w in got):
+        return None
+    if ("lines" in got and not hows) or ("taken" in got and "publish" in got):
+        return None
+    return got
+
+
+def _prep_construction_scan(node: Node, rest: str, n: int):
+    got = _construction_scan_words(rest.split())
+    if got is None:
         raise ScriptError(n, _("write it as: construction_scan, construction_scan publish=broadcast or "
-                               "construction_scan auto=broadcast (announcement, broadcast or system)"))
-    node.opts[how] = kind
+                               "construction_scan auto=broadcast (announcement, broadcast or system), "
+                               "and for an announcement add lines=yes or lines=no to choose a line to each "
+                               "highland or one line; add taken=yes or taken=no to a scan to choose whether "
+                               "the highlands taken from other gangs are read too"))
+    for how in ("publish", "auto", "then"):
+        if how in got:
+            node.opts[how] = got[how]
+    for word in ("lines", "taken"):
+        if word in got:
+            node.opts[word] = got[word] == "yes"
 
 
 def _prep_sell_collection(node: Node, rest: str, n: int):
@@ -696,7 +789,8 @@ def _prep_sell_collection(node: Node, rest: str, n: int):
 
 
 MARKET_HOW = N_("write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] "
-                  "[category=<name>] [pages=<n>] | market seller <id>[,<id>] | "
+                  "[category=<name>] [pages=<n>] | market search mylist [pages=<n>] | "
+                  "market seller <id>[,<id>] | "
                   "market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]")
 
 
@@ -721,6 +815,8 @@ def _prep_market(node: Node, rest: str, n: int):
             if not ids:
                 raise ScriptError(n, _("market seller needs seller IDs: market seller 1234,5678"))
             o.setdefault("sellers", []).extend(ids)
+        elif not _eq and key == "mylist" and what == "search":
+            o["mylist"] = True
         elif not _eq and key in ("sellers", "check", "cheapest"):
             o[key] = True
             if key == "cheapest":
@@ -733,11 +829,21 @@ def _prep_market(node: Node, rest: str, n: int):
             o["cat"] = cats[value.lower()]
         else:
             raise ScriptError(n, _(MARKET_HOW))
+    if o.get("mylist") and set(o) - {"what", "mylist", "pages"}:
+        raise ScriptError(n, _("market search mylist takes only pages=<n>: each item keeps its own most a unit"))
     if what == "seller" and not o.get("sellers"):
         raise ScriptError(n, _("market seller needs seller IDs: market seller 1234,5678"))
     if what == "buy" and o.get("names") and not o.get("count"):
         raise ScriptError(n, _("how many? write count=<n>"))
     node.opts.update(o)
+
+
+def _prep_transfer(node: Node, rest: str, n: int):
+    """transfer give / transfer take: one half of a lap of Tools, Arnebia transfer."""
+    what = rest.strip().lower()
+    if what not in ("give", "take"):
+        raise ScriptError(n, _(transfer.HOW))
+    node.opts["what"] = what
 
 
 def _prep_visit(node: Node, rest: str, n: int):
@@ -828,9 +934,29 @@ def _farm_area(text: str, n: int) -> list[int]:
     return [min(box[0], box[2]), min(box[1], box[3]), max(box[0], box[2]), max(box[1], box[3])]
 
 
+def _farm_cells(text: str, n: int, size: int, what: str) -> list[list[int]]:
+    """"x,y;x,y" (size 2) or "x,y,r;..." (size 3) as lists of numbers."""
+    out: list[list[int]] = []
+    for part in text.split(";"):
+        if not part.strip():
+            continue
+        nums = [int(_number(v.strip(), n, what)) for v in part.split(",")]
+        if len(nums) != size or any(v < 0 for v in nums):
+            raise ScriptError(n, _("points is x,y;x,y;... (up to 10)") if size == 2
+                              else _("nogo is x,y,radius;x,y,radius;..."))
+        out.append(nums)
+    return out
+
+
 def _farm_choices(opts: dict[str, Any], n: int):
-    if opts.get("patrol", "random") not in ("random", "full", "quick", "short"):
-        raise ScriptError(n, _("patrol is random, full, quick or short"))
+    if "points" in opts and "patrol" not in opts:
+        opts["patrol"] = "points"         # points alone: go round them
+    if opts.get("patrol", "random") not in ("random", "full", "quick", "short", "points"):
+        raise ScriptError(n, _("patrol is random, full, quick, short or points"))
+    if opts.get("patrol") == "points" and not opts.get("points"):
+        raise ScriptError(n, _("patrol=points needs points=x,y;x,y;..."))
+    if len(opts.get("points") or []) > MOST_POINTS:
+        raise ScriptError(n, _("points is x,y;x,y;... (up to 10)"))
     if opts.get("elites", "fight") not in ("fight", "avoid"):
         raise ScriptError(n, _("elites is fight or avoid"))
     for rx in ("only", "skip"):
@@ -854,6 +980,10 @@ def _prep_farm(node: Node, rest: str, n: int):
             opts[num] = _number(opts[num], n, num)
     if "area" in opts:
         opts["area"] = _farm_area(opts["area"], n)
+    if "points" in opts:
+        opts["points"] = _farm_cells(opts["points"], n, 2, "points")
+    if "nogo" in opts:
+        opts["nogo"] = _farm_cells(opts["nogo"], n, 3, "nogo")
     _farm_choices(opts, n)
     if "until" in opts:
         opts["until_text"] = opts["until"]
@@ -864,6 +994,38 @@ def _prep_farm(node: Node, rest: str, n: int):
 def _prep_say(node: Node, rest: str, n: int):
     node.opts["parts"] = [(compile_expr(m, n) if i % 2 else m)
                           for i, m in enumerate(re.split(r"\{([^}]*)\}", rest))]
+
+
+def _prep_chat(node: Node, rest: str, n: int):
+    """chat <room> <text>: a line on a game chat channel (CHAT_ROOMS), {values} worked out as say's."""
+    room, _sp, text = rest.strip().partition(" ")
+    if room.lower() not in CHAT_ROOMS:
+        raise ScriptError(n, _("chat to which room? write: chat <room> <text>, the room one of: {rooms}",
+                               rooms=", ".join(CHAT_ROOMS)))
+    if not text.strip():
+        raise ScriptError(n, _("chat: write the text after the room"))
+    node.opts["room"] = CHAT_ROOMS[room.lower()]
+    _prep_say(node, text.strip(), n)
+
+
+def _prep_use(node: Node, rest: str, n: int):
+    """use <item>: an item from the bag (quotes for a name with spaces are welcome, not needed)."""
+    words = _split(rest, n)
+    if not words:
+        raise ScriptError(n, _("use what? write: use <item name>"))
+    node.opts["item"] = " ".join(words)
+
+
+def _prep_wait_until(node: Node, rest: str, n: int):
+    """wait_until <condition> [timeout=<seconds>]: 60 seconds unless said, a day at most."""
+    m = re.search(r"\s+timeout=(\S+)\s*$", rest)
+    cond = rest[:m.start()] if m else rest
+    secs = _number(m.group(1), n, "timeout") if m else 60.0
+    if not 1 <= secs <= WAIT_UNTIL_MOST:
+        raise ScriptError(n, _("wait_until: timeout= is from 1 to {most} seconds, not {value}",
+                               most=int(WAIT_UNTIL_MOST), value=m.group(1) if m else secs))
+    node.expr = compile_expr(cond, n)
+    node.opts["secs"] = secs
 
 
 def _prep_login(node: Node, rest: str, n: int):
@@ -904,13 +1066,13 @@ PREPARE = {
     keyboard.COMMAND: _prep_keyboard_profile,
     "while": _prep_condition, "if": _prep_condition, "repeat": _prep_repeat, "set": _prep_set,
     "stop_when": _prep_stop_when, "end_at": _prep_end_at, "keep_drop": _prep_keep_drop, "keep_level": _prep_keep_level, "travel": _prep_travel, "go": _prep_go,
-    "follow": _prep_player, "come": _prep_player, "talk": _prep_talk, "survey": _prep_survey,
-    "triggers": _prep_triggers, "gem_maker": _prep_check_only, "gem_breaker": _prep_check_only, "potion_maker": _prep_check_only, "enhance": _prep_check_only, "chores": _prep_chores, "bounties": _prep_check_only, "construction_scan": _prep_construction_scan, "visit": _prep_visit,
-    "gather": _prep_check_only, "lose_xp": _prep_check_only, "dungeon": _prep_dungeon, "sell_collection": _prep_sell_collection,
-    "market": _prep_market,
+    "follow": _prep_follow, "come": _prep_player, "talk": _prep_talk, "survey": _prep_survey,
+    "triggers": _prep_triggers, "gem_maker": _prep_check_only, "gem_breaker": _prep_check_only, "potion_maker": _prep_check_only, "craft_equipment": _prep_check_only, "enhance": _prep_check_only, "chores": _prep_chores, "bounties": _prep_check_only, "construction_scan": _prep_construction_scan, "visit": _prep_visit,
+    "gather": _prep_check_only, "lose_xp": _prep_check_only, "dungeon": _prep_dungeon, "sell_collection": _prep_sell_collection, "buy_collection": _prep_check_only,
+    "market": _prep_market, "transfer": _prep_transfer,
     "buy": _prep_count_item, "withdraw": _prep_count_item, "sell": _prep_item_count, "deposit": _prep_item_count,
     "choose": _prep_choose, "walk": _prep_walk, "key": _prep_key, "hold": _prep_hold, "wait": _prep_wait,
-    "farm": _prep_farm, "say": _prep_say,
+    "farm": _prep_farm, "say": _prep_say, "chat": _prep_chat, "use": _prep_use, "wait_until": _prep_wait_until,
     "sound_watch": _prep_sound, "sound_mute": _prep_sound, "sound_wait": _prep_sound,
 }     # call, sub and stop take nothing to check
 
@@ -925,7 +1087,7 @@ class Runner:
         # `triggers off` anywhere at the top: the script carries its own Before/After steps
         self.own_lists = any(node.kind == "triggers" for node in self.main)
         self.vars: dict[str, Any] = dict(sound_received=False, sound_id=0, sound_x=0.0, sound_y=0.0,
-                                         sound_muted=False, sound_positioned=False)
+                                         sound_muted=False, sound_positioned=False, wait_met=False, used=False)
         self.call_depth = 0
         self.watched: set[Node] = set()
         self.skipped_farms = 0          # farms in a row skipped as already done (SKIPPED_MOST)
@@ -956,6 +1118,20 @@ class Runner:
                      clock=time.strftime("%H:%M"))
         names["monsters"] = _Lazy(lambda: len(b.targets(b.snap())))
         names["drop_left"] = _Lazy(lambda: self.drop_left(sheet))
+        # boss and boss_dist from ONE read: "boss != "" and boss_dist < 20" must not see two moments
+        seen: list[tuple[str, float]] = []
+
+        def boss_now() -> tuple[str, float]:
+            if not seen:
+                seen.append(self.boss_seen())
+            return seen[0]
+        names["boss"] = _Later(lambda: boss_now()[0])
+        names["boss_dist"] = _Later(lambda: boss_now()[1])
+        names["in_dungeon"] = _Later(lambda: xpcard.in_dungeon(b))
+        load, most = sheet.get("load"), sheet.get("maxload")
+        names["bag_pct"] = (round(100.0 * load / most, 1) if isinstance(load, (int, float)) and
+                            isinstance(most, (int, float)) and most > 0 else -1)
+        names["deaths"] = int(getattr(b, "deaths", 0) or 0)
         r: dict[str, Any] = b.tally.result() if b.tally else {}
         picked: dict[str, int] = r.get("picked") or {}
         names.update(arnebia_gained=r.get("arnebia", 0), contribution_gained=r.get("contribution", 0),
@@ -986,8 +1162,27 @@ class Runner:
             return sum(exact) if exact else sum(r["count"] for r in rows if want in (r.get("name") or "").lower())
         def rand(a: float, b: float) -> int:
             return random.randint(int(a), int(b))
+
+        def near(name: str) -> float:
+            """Tiles to the player of that name in view (the whole name, any case); -1 when not."""
+            snap = self.bot.snap()
+            them = follow.find_player(snap, str(name))
+            if them is None:
+                return -1
+            me = snap["self"]
+            return round(math.hypot(them["x"] - me["x"], them["y"] - me["y"]), 1)
         return {"bag": bag, "random": rand, "min": min, "max": max,
-                "abs": abs, "round": round, "int": int}
+                "abs": abs, "round": round, "int": int, "near": near}
+
+    def boss_seen(self) -> tuple[str, float]:
+        """(name, tiles) of the nearest field boss in view; ("", -1) with none."""
+        snap = self.bot.snap()
+        me = snap["self"]
+        seen = [(math.hypot(e["x"] - me["x"], e["y"] - me["y"]), str(e.get("name") or "")) for e in bosses.in_sight(snap)]
+        if not seen:
+            return "", -1
+        d, name = min(seen)
+        return name, round(d, 1)
 
     def value(self, expr: ast.expr | None, line: int) -> Any:
         """An expression's value now (Any: see evaluate)."""
@@ -1048,8 +1243,8 @@ class Runner:
             self.bot.log(_("script finished"))
         except _End as e:
             self.bot.log(str(e) or _("script stopped itself"))
-        except GameLost:
-            raise                 # no on_stop: the game is gone
+        except (GameLost, WrongCharacter):
+            raise                 # no on_stop: the game is gone, or another character is in it
         except Stopped as e:
             if self.bot.stop_event.is_set():
                 raise
@@ -1185,11 +1380,24 @@ class Runner:
         expr, line = node.expr, node.line
         if node not in self.watched:      # a stop_when in a loop must not pile up watchers
             self.watched.add(node)
-            b.watches.append((lambda: bool(self.value(expr, line)), o["message"]))
-            if b.tally is not None:       # the results' Time remaining counts down to the rule's end
-                at = end_time(expr, b.started - self.minutes_before * 60.0, clock_for(b).time())
-                if at is not None:
-                    b.tally.deadline(at)
+            began: float | None = getattr(b, "started", None)
+            start = began - self.minutes_before * 60.0 if began is not None else None   # carried on: the first part's
+            # the stop time's next minute from when the line is reached - from the first part's
+            # start for a run carried on (it was reached then; a hand-written script's line reached
+            # later in a run waits for its own next minute)
+            at: float | None = None
+            if start is not None:
+                at = end_time(expr, start, start if self.minutes_before else clock_for(b).time())
+            if at is not None and _clock_rule(expr):
+                # `clock == "04:30"` is true for one minute only: a run busy all through it (a wait,
+                # logging back in, a game opened again, a pause) farmed on until the daily stop.
+                # Past the first such time since the run began, it is over all the same
+                clock = clock_for(b)
+                b.watches.append((lambda: bool(self.value(expr, line)) or clock.time() >= at, o["message"]))
+            else:
+                b.watches.append((lambda: bool(self.value(expr, line)), o["message"]))
+            if b.tally is not None and at is not None:   # the results' Time remaining counts down to it
+                b.tally.deadline(at)
 
     def _do_stop(self, node: Node, b: Bot, o: dict[str, Any]):
         raise _End(node.args)
@@ -1214,7 +1422,9 @@ class Runner:
         try:
             # Establish the cursor before subscribing: historical requests never trigger a wait.
             cursor = sounds.events(b.a, 0)["now"]
-            status = sounds.listen(b.a, ids.text)
+            from . import listening as run_sounds
+            # its own ids with the run's (the farm's, the team's): only its own end the wait
+            status = sounds.listen(b.a, run_sounds.with_ours(b, ids.text))
             listening = True
             if not status["hooked"]:
                 raise Stopped(_("Sound observer is unavailable: {reason}", reason=status["reason"]))
@@ -1241,8 +1451,9 @@ class Runner:
             raise Stopped(str(error)) from error
         finally:
             if listening:
+                from . import listening as run_sounds
                 try:
-                    sounds.listen(b.a, "off")
+                    sounds.listen(b.a, run_sounds.wanted(b))    # the run's own sounds again, or "off"
                 except (AgentError, OSError):
                     # Closing a failed link also releases its subscription on the agent.
                     b.log(_("Could not release sound listening; it is released when the connection closes."))
@@ -1264,7 +1475,7 @@ class Runner:
             raise Stopped(_("couldn't talk to {npc}", npc=o["npc"]))
 
     def _do_follow(self, node: Node, b: Bot, o: dict[str, Any]):
-        follow.follow(b, o["player"])
+        follow.follow(b, o["player"], o.get("follow"))
 
     def _do_come(self, node: Node, b: Bot, o: dict[str, Any]):
         answer = follow.come_to(b, o["player"], o.get("map"), o.get("cell"))
@@ -1274,14 +1485,14 @@ class Runner:
             tell(answer)
 
     def _do_survey(self, node: Node, b: Bot, o: dict[str, Any]):
-        survey.survey(b, o["scope"])
+        survey.survey(b, o["scope"], brief=o["brief"])
 
     # The Tools menu's jobs (engine/activities.py): the same code triggers and schedules run
     def _do_activity(self, node: Node, b: Bot, o: dict[str, Any]):
         activities.run(b, node.kind, o.get("check", False), o)
 
-    _do_gem_maker = _do_gem_breaker = _do_potion_maker = _do_enhance = _do_chores = _do_gather = _do_lose_xp = _do_activity
-    _do_dungeon = _do_sell_collection = _do_bounties = _do_construction_scan = _do_activity
+    _do_gem_maker = _do_gem_breaker = _do_potion_maker = _do_craft_equipment = _do_enhance = _do_chores = _do_gather = _do_lose_xp = _do_activity
+    _do_dungeon = _do_sell_collection = _do_buy_collection = _do_bounties = _do_construction_scan = _do_activity
 
     def _do_triggers(self, node: Node, b: Bot, o: dict[str, Any]):
         pass                      # read when the script is (own_lists): nothing to do as it runs
@@ -1289,6 +1500,10 @@ class Runner:
     def _do_market(self, node: Node, b: Bot, o: dict[str, Any]):
         with stats.doing(b, "market"):
             market.run(b, o["what"], o)
+
+    def _do_transfer(self, node: Node, b: Bot, o: dict[str, Any]):
+        with stats.doing(b, "transfer"):
+            transfer.run(b, o["what"])
 
     def _do_visit(self, node: Node, b: Bot, o: dict[str, Any]):
         w = o["what"]
@@ -1336,8 +1551,65 @@ class Runner:
         b.sleep(o["secs"])
 
     def _do_say(self, node: Node, b: Bot, o: dict[str, Any]):
-        b.log("".join(str(self.value(p, node.line)) if not isinstance(p, str) else p for p in o["parts"]),
-              speak=True)
+        b.log(self._text(node, o), speak=True)
+
+    def _text(self, node: Node, o: dict[str, Any]) -> str:
+        """say's and chat's text, its {values} worked out now."""
+        return "".join(str(self.value(p, node.line)) if not isinstance(p, str) else p for p in o["parts"])
+
+    def _do_chat(self, node: Node, b: Bot, o: dict[str, Any]):
+        """A line on a chat channel. One the game won't take is said in the log and the script goes
+        on: the game takes any line for the team or the gang - with none, it goes nowhere - so a
+        character in no gang (its side) sends none there, and says so."""
+        room = int(o["room"])
+        name = _(chat.CHANNELS[room])
+        text = " ".join(self._text(node, o).split())
+        if not text:
+            return
+        if len(text) > CHAT_MOST:
+            text = text[:CHAT_MOST]
+            b.log(_("line {n}: the chat line is cut to {most} characters", n=node.line, most=CHAT_MOST))
+        # A loop with no wait would send many lines a second (the game may mute a character for
+        # that): one line a room every CHAT_GAP seconds at most - the next waits its turn.
+        last: dict[int, float] = self.__dict__.setdefault("chat_sent_at", {})
+        wait = last.get(room, -CHAT_GAP) + CHAT_GAP - clock_for(b).time()
+        if wait > 0:
+            b.sleep(wait)
+        last[room] = clock_for(b).time()
+        if room == CHAT_ROOMS["gang"] and bosses.gangless(b, b.snap()):
+            b.log(_("line {n}: not sent to {room}: the character is in no gang", n=node.line, room=name))
+            return
+        try:
+            answer = b.a.send("say %d %s" % (room, text))
+        except (AgentError, OSError) as e:
+            answer = str(e)
+        if answer == "sent":
+            b.log(_("{room}: {line}", room=name, line=text))
+        else:
+            b.log(_("line {n}: not sent to {room}: {why}", n=node.line, room=name, why=bosses.refused_why(answer)))
+
+    def _do_use(self, node: Node, b: Bot, o: dict[str, Any]):
+        """An item from the bag; `used` says whether it went."""
+        ok = bool(b.use_item(o["item"]))
+        self.vars["used"] = ok
+        if not ok:
+            b.log(_("line {n}: couldn't use {item} (not in the bag, or the game didn't take it)",
+                    n=node.line, item=o["item"]))
+
+    def _do_wait_until(self, node: Node, b: Bot, o: dict[str, Any]):
+        """Wait until the condition holds, looking WAIT_UNTIL_LOOK seconds apart, at most secs;
+        `wait_met` says whether it came true. Stop and Pause work all along."""
+        end = clock_for(b).time() + o["secs"]
+        while True:
+            b.check()
+            if self.value(node.expr, node.line):
+                self.vars["wait_met"] = True
+                return
+            left = end - clock_for(b).time()
+            if left <= 0:
+                self.vars["wait_met"] = False
+                return
+            b.sleep(min(WAIT_UNTIL_LOOK, left))
 
     def _do_heal(self, node: Node, b: Bot, o: dict[str, Any]):
         key, name = b.potion("hp")
@@ -1386,7 +1658,8 @@ class Runner:
                kills=kills - done_kills if kills else 0,
                only=o.get("only", ""), skip=o.get("skip", ""), patrol=o.get("patrol", "random"),
                avoid_elites=o.get("elites") == "avoid",
-               until=(lambda: bool(self.value(until, node.line))) if until is not None else None)
+               until=(lambda: bool(self.value(until, node.line))) if until is not None else None,
+               nogo=o.get("nogo") or (), points=o.get("points") or ())
 
 
 def best_map(b: Bot) -> int:
@@ -1403,6 +1676,17 @@ def best_map(b: Bot) -> int:
     mid, name = fits[0][0], fits[0][1]
     b.log(_("the best map for level {level}: {map}", level=level, map=name))
     return mid
+
+
+class _Later:
+    """A text or yes/no value only worked out if an expression reads it (boss, in_dungeon: each a
+    read of the game); evaluate takes its value when the name is read."""
+
+    def __init__(self, fn: Callable[[], Any]) -> None:
+        self.fn = fn
+
+    def get(self) -> Any:
+        return self.fn()
 
 
 class _Lazy:

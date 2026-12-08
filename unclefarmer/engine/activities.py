@@ -66,10 +66,12 @@ def _bounties(b: Bot, check: bool, _o: Mapping[str, Any]) -> object:
 def _construction_scan(b: Bot, _check: bool, o: Mapping[str, Any]) -> object:
     from . import constructionscan
     if o.get("auto"):
-        return constructionscan.scan_and_publish(b, o["auto"])
+        return constructionscan.scan_and_publish(b, o["auto"], o.get("lines"), o.get("taken"))
+    if o.get("then"):
+        return constructionscan.scan_and_publish(b, o["then"], o.get("lines"), o.get("taken"), need_rights=False)
     if o.get("publish"):
-        return constructionscan.publish(b, o["publish"])
-    return constructionscan.scan(b)
+        return constructionscan.publish(b, o["publish"], o.get("lines"))
+    return constructionscan.scan(b, o.get("taken"))
 
 
 def _crafting(key: str, setting: str, tool: str) -> Run:
@@ -92,9 +94,19 @@ def _potion_maker(b: Bot, check: bool, _o: Mapping[str, Any]) -> object:
     return potionmaker.run(b, potionmaker.config(b.p), check)
 
 
+def _craft_equipment(b: Bot, check: bool, _o: Mapping[str, Any]) -> object:
+    from . import craftgear         # (it says "set it up first" itself)
+    return craftgear.run(b, craftgear.config(b.p), check)
+
+
 def _dungeon(b: Bot, check: bool, o: Mapping[str, Any]) -> object:
     from . import dungeon
     return dungeon.run(b, dungeon.config(b.p), check, o.get("cave"))
+
+
+def _buy_collection(b: Bot, check: bool, _o: Mapping[str, Any]) -> object:
+    from . import buycollection     # (it says "set it up first" itself)
+    return buycollection.run(b, buycollection.config(b.p), check)
 
 
 def _sell_collection(b: Bot, _check: bool, o: Mapping[str, Any]) -> object:
@@ -118,11 +130,13 @@ ACTIVITIES: tuple[Activity, ...] = (
     Activity("gem_maker", N_("making gems"), _crafting("gem_maker", "gem_maker", N_("Gem Maker")), checks=True),
     Activity("gem_breaker", N_("breaking gems"), _gem_breaker, checks=True),
     Activity("potion_maker", N_("making potions"), _potion_maker, checks=True),
+    Activity("craft_equipment", N_("crafting equipment"), _craft_equipment, checks=True),
     Activity("enhance", N_("enhancing equipment"), _crafting("enhance", "enhancer", N_("Equipment Enhancer")),
              checks=True),
     # a dungeon farms: its loot is farming loot, so it has no results part of its own
     Activity("dungeon", N_("running a dungeon"), _dungeon, farms=True, checks=True),
     Activity("sell_collection", N_("selling the collection"), _sell_collection),
+    Activity("buy_collection", N_("buying collection items"), _buy_collection, checks=True),
     # on request only (Tools, Hunting bounties); the scanner is listed by how it publishes (triggers.TOOLS)
     Activity("bounties", N_("asking for hunting bounties"), _bounties, checks=True, listed=False),
     Activity("construction_scan", N_("scanning the constructions"), _construction_scan, listed=False),

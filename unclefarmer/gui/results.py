@@ -3,8 +3,8 @@ in the last 7 or 30 days, or ever.
 
 A read-only text, one fact per line, so a screen reader can walk it line by line. It follows a
 running bot by itself (every 10 seconds) and speaks only when asked. Farming and the jobs that
-aren't farming (Gem Maker, Equipment Enhancer, chores) are shown apart: shards made into gems are
-no loot, and the time a job takes is no farming time.
+aren't farming (Gem Maker, selling, restocking, chores, the XP loser, a run that never farmed) are
+shown apart: shards made into gems are no loot, and the time a job takes is no farming time.
 """
 
 from __future__ import annotations
@@ -16,11 +16,11 @@ from typing import Any
 
 import wx
 
-from .. import speech, stats
+from .. import settings, speech, stats
 from ..clock import CLOCK, Clock
 from ..i18n import N_, _
 from ..stats import Tally
-from .common import Dialog, Form, copy_text
+from .common import CONTROL_GAP, Dialog, Form, MARGIN, copy_text, labeled
 
 PERIODS = ("run", "today", "yesterday", "day", "week", "month", "all")
 SHOW = (stats.FARMING, stats.TOOL)
@@ -55,32 +55,34 @@ class ResultsDialog(Dialog):
             names.insert(0, character)
         self.names = names or [_("nobody yet")]
         root = wx.BoxSizer(wx.VERTICAL)
+        body = wx.BoxSizer(wx.VERTICAL)
         form = Form(self)
-        self.who = form.choice(_("&Character:"), self.names,
+        # the names are the characters' keys (their own results files): said as "Hero - S1"
+        self.who = form.choice(_("&Character:"), [settings.profile_display(n) for n in self.names],
                                self.names.index(character) if character in self.names else 0)
         self.when = form.choice(_("&Period:"), [_("This run (or the last one)"), _("Today"), _("Yesterday"),
                                                 _("A day of my choice"), _("Last 7 days"), _("Last 30 days"),
                                                 _("All time")], 0)
         self.days: list[str] = []
         self.day = form.choice(_("&Day:"), [_("no runs yet")], 0)
-        self.what = form.choice(_("S&how:"), [_("Farming"), _("Gem Maker, Equipment Enhancer and chores")], 0)
-        root.Add(form.grid, 0, wx.EXPAND | wx.ALL, 10)
-        root.Add(wx.StaticText(self, label=_("&Results:")), 0, wx.LEFT, 10)
-        self.text = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_DONTWRAP)
-        self.text.SetName(_("Results"))
-        root.Add(self.text, 1, wx.EXPAND | wx.ALL, 10)
+        self.what = form.choice(_("S&how:"), [_("Farming"), _("Other jobs (Gem Maker, selling, restocking, chores, "
+                                                               "runs that never farmed...)")], 0)
+        body.Add(form.grid, 0, wx.EXPAND)
+        self.text = labeled(self, body, _("&Results:"),
+                            lambda w: wx.TextCtrl(w, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_DONTWRAP), 1)
+        root.Add(body, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
 
         row = wx.BoxSizer(wx.HORIZONTAL)
         for label, handler in ((_("&Speak"), self.on_speak), (_("C&opy"), self.on_copy),
                                (_("Open the &folder"), self.on_folder)):
             b = wx.Button(self, label=label)
             b.Bind(wx.EVT_BUTTON, handler)
-            row.Add(b, 0, wx.RIGHT, 6)
+            row.Add(b, 0, wx.RIGHT, CONTROL_GAP)
         close = wx.Button(self, wx.ID_CLOSE, _("Close"))
         close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
         row.Add(close)
         self.SetEscapeId(wx.ID_CLOSE)
-        root.Add(row, 0, wx.ALL, 10)
+        root.Add(row, 0, wx.ALL, MARGIN)
         self.SetSizer(root)
 
         self.who.Bind(wx.EVT_CHOICE, lambda e: self.fill_days())
@@ -115,6 +117,7 @@ class ResultsDialog(Dialog):
     def result(self) -> tuple[str | None, str]:
         """(text, what to speak) for the chosen character, period and kind."""
         name = self.names[max(0, self.who.GetSelection())]
+        shown = settings.profile_display(name)
         period = PERIODS[max(0, self.when.GetSelection())]
         kind = SHOW[max(0, self.what.GetSelection())]
         tally = self.live(name)
@@ -122,20 +125,20 @@ class ResultsDialog(Dialog):
         now = self.clock.time()
         if period == "run":
             if tally and live:
-                title = _("{name}, this run ({what}, running)", name=name, what=tally.title)
+                title = _("{name}, this run ({what}, running)", name=shown, what=tally.title)
                 return self.texts(kind, live, title, single=True)
             past = stats.runs(name, kind=kind)
             if past:
-                title = _("{name}, last run ({what}, started {when})", name=name,
+                title = _("{name}, last run ({what}, started {when})", name=shown,
                           what=past[-1].get("run"), when=past[-1].get("start"))
                 return self.texts(kind, [r for r in past if r["start"] == past[-1]["start"]], title, single=True)
-            return None, _("{name}: no runs yet", name=name)
+            return None, _("{name}: no runs yet", name=shown)
         today = day_of(now)
         until: float | None = None
         if period in ("today", "yesterday", "day"):
             if period == "day":
                 if not self.days:
-                    return None, _("{name}: no runs yet", name=name)
+                    return None, _("{name}: no runs yet", name=shown)
                 day = self.days[max(0, self.day.GetSelection())]
             else:
                 day = today if period == "today" else day_of(stats.day_bounds(today)[0] - 3600)
@@ -148,8 +151,8 @@ class ResultsDialog(Dialog):
             label = {"week": _("the last 7 days"), "month": _("the last 30 days"), "all": _("everything")}[period]
         results = stats.runs(name, since, kind=kind, until=until) + live
         if not results:
-            return None, _("{name}, {period}: no runs", name=name, period=label)
-        return self.texts(kind, results, _("{name}, {period}", name=name, period=label))
+            return None, _("{name}, {period}: no runs", name=shown, period=label)
+        return self.texts(kind, results, _("{name}, {period}", name=shown, period=label))
 
     @staticmethod
     def texts(kind: str, results: list[dict[str, Any]], title: str, single: bool = False) -> tuple[str, str]:

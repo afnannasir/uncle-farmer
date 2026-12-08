@@ -4,6 +4,7 @@ fixed texts and a few small helpers."""
 from __future__ import annotations
 
 import math
+import re
 from typing import Any
 
 from ... import jsonio
@@ -67,6 +68,7 @@ class Stopped(Exception):
 
     stay: bool      # a follow/come run ends beside the player, not at its end place
     asked: bool     # a player asked for it (home): not farming ending by itself, so no after-stop action
+    chain_end: str  # for a character chain (Run.end_kind): "done" (nothing more today), "day_over"
 
     def __init__(self, *args: object, final: bool = False) -> None:
         super().__init__(*args)
@@ -91,7 +93,31 @@ class GameBroken(Stopped):
 class GameLost(Stopped):
     """Our character left the game and didn't come back (the connection dropped and logging back
     in failed, or the player was logged out): nothing can be done in that game any more, so no
-    guarding and no walk to the end place. The run's place is kept, to carry on from later."""
+    guarding and no walk to the end place. The run's place is kept, to carry on from later.
+    connection: lost through the game's connection to the server (not a frozen or closed game),
+    so a game that is back on line by the time it would be opened again is carried on in.
+    refused: the server's reason when no login is to be tried (takeback): opening the game again is
+    no use either; 0 otherwise."""
+
+    def __init__(self, *args: object, connection: bool = False, refused: int = 0) -> None:
+        super().__init__(*args, final=True)
+        self.connection = connection
+        self.refused = refused
+
+
+class PausedUnread(Exception):
+    """A reading for the results alone found the game unreadable, on the way into a pause or once the
+    farm or the run is over: it is left out. Waiting for the game there would pause again inside the
+    pause, or log the character back in while the player has the game or the run has ended."""
+
+
+class WrongCharacter(Stopped):
+    """Another character is in the run's game now (switched to by hand in the same game, an account
+    holding several characters): the run ends at once, rather than farming as the wrong character,
+    with nothing done in the game - no guarding, no walk to the end place, no restock - since every
+    rule it holds is the other character's. Live 2026-11-24: a run
+    paused, the player switched to another character, and the run went on with its own restock on
+    that one. Not carried on later, and the game is not opened again."""
 
     def __init__(self, *args: object) -> None:
         super().__init__(*args, final=True)
@@ -152,3 +178,14 @@ def note_failure(bot: Any, where: str, exc: BaseException) -> None:
 RESPAWN_MENU = r"select your respawn method"
 RESPAWN = {"map": r"^\s*Map Respawn\s*$", "city": r"back to the City",
            "crystal_spot": r"On-Spot with Resurrection Crystal", "crystal_map": r"Map Respawn with Resurrection Crystal"}
+
+
+def is_respawn_menu(b: Any, top: dict[str, Any] | None) -> bool:
+    """The game's "Please select your respawn method" menu (or one with its map or city entry):
+    the death handling answers it, nothing else closes it (Escape doesn't, in the game)."""
+    if not top:
+        return False
+    if any(re.search(RESPAWN_MENU, t, re.I) for row in top.get("rows", []) for e in row if e
+           for t in b.entry_texts(e)):
+        return True
+    return any(b.find_entry(top, RESPAWN[k]) for k in ("map", "city"))

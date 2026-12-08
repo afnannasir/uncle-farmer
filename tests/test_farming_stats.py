@@ -2,11 +2,11 @@
 # White-box tests: they check stats._clock, the hours:minutes formatter, directly.
 """A farming run's time and money as the Results window shows them while it runs and after.
 
-Time used is farming time (no pause, no job on the way); Time remaining counts down to the
-earliest end known - the plan's time limit, its stop time, the daily stop - which are clock times,
-so a pause doesn't move them. Earnings are the arnebia that came in (picked up, sold, and the run's
-own selling jobs), expenses the items used up at their stored prices, net earnings the one less
-the other; a purchase is neither until what was bought is used up."""
+Farming time is the time on the maps farmed (no pause, no job on the way, no trip); Time remaining
+counts down to the earliest end known - the plan's time limit, its stop time, the daily stop, the
+drop time (test_results_time) - and the clock times among them don't move for a pause. Earnings are the arnebia that came in (picked up, sold, and the run's
+own selling jobs), expenses what the run bought at the shops, net earnings the one less the
+other; an item used up costs nothing (test_arnebia_spending)."""
 
 from __future__ import annotations
 
@@ -37,20 +37,21 @@ def lines_of(r: dict[str, Any]) -> list[str]:
 
 def priced_tally(clock: Clock) -> stats.Tally:
     t = stats.Tally("Hero", "Wolves", clock=clock)
-    t.unit_prices = {POTION.lower(): (100, stats.SHOP), "green shard": (40, stats.SHARD)}
+    t.shop_prices = {POTION.lower(): 100}
     return t
 
 
 # ---------------------------------------------------------------- time used and time remaining
 def test_time_used_and_remaining_both_show_and_follow_the_run(clock: Clock) -> None:
     t = stats.Tally("Hero", "Wolves", clock=clock)
+    t.on_map(5361)
     t.deadline(clock.time() + 3600)                         # the plan's time limit: an hour from the start
     clock.advance(600)
     text = lines_of(t.result())
-    assert "Time used: 00:10, 0 kills, 0 deaths" in text and "Time remaining: 00:50" in text
+    assert "Farming time: 00:10, 0 kills, 0 deaths" in text and "Time remaining: 00:50" in text
     clock.advance(30)
     text = lines_of(t.result())                             # 49.5 minutes left: rounded up
-    assert "Time remaining: 00:50" in text and "Time used: 00:10, 0 kills, 0 deaths" in text
+    assert "Time remaining: 00:50" in text and "Farming time: 00:10, 0 kills, 0 deaths" in text
     clock.advance(60)
     assert "Time remaining: 00:49" in lines_of(t.result())
 
@@ -60,13 +61,14 @@ def test_a_pause_stops_time_used_but_not_the_clock_the_run_ends_by(clock: Clock)
     # pauses included): a pause doesn't move the end, so the time remaining keeps going down,
     # while the time used is farming time only. Neither starts again from zero.
     t = stats.Tally("Hero", "Wolves", clock=clock)
+    t.on_map(5361)
     t.deadline(clock.time() + 3600)
     clock.advance(600)
     t.pause(None)
     clock.advance(300)
     r = t.result()
     assert r["minutes"] == 10.0 and r["remaining_minutes"] == 45.0
-    assert "Time used: 00:10, 0 kills, 0 deaths" in lines_of(r) and "Time remaining: 00:45" in lines_of(r)
+    assert "Farming time: 00:10, 0 kills, 0 deaths" in lines_of(r) and "Time remaining: 00:45" in lines_of(r)
     t.resume(None)
     clock.advance(120)
     r = t.result()
@@ -79,16 +81,18 @@ def test_a_pause_stops_time_used_but_not_the_clock_the_run_ends_by(clock: Clock)
     clock.advance(60)
     r = t.result()
     assert r["minutes"] == 13.0 and r["remaining_minutes"] == 40.0 and r["paused_minutes"] == 6.0
+    assert r["farm_minutes"] == 13.0                         # neither the pauses nor the job are farming
 
 
 def test_a_finished_run_shows_its_time_used_and_nothing_remaining(clock: Clock) -> None:
     t = stats.Tally("Hero", "Wolves", clock=clock)
+    t.on_map(5361)
     t.deadline(clock.time() + 3600)
     clock.advance(1500)
     t.finish()
     clock.advance(900)                                       # read later: the same numbers
     text = lines_of(t.result())
-    assert "Time used: 00:25, 0 kills, 0 deaths" in text and "Time remaining: 00:00" in text
+    assert "Farming time: 00:25, 0 kills, 0 deaths" in text and "Time remaining: 00:00" in text
     assert t.result()["remaining_minutes"] == 0.0
 
 
@@ -120,7 +124,7 @@ def test_hours_and_minutes() -> None:
 
 def test_old_records_show_time_used_and_no_time_remaining() -> None:
     text = lines_of({"minutes": 125, "kills": 3, "deaths": 0})
-    assert "Time used: 02:05, 3 kills, 0 deaths" in text
+    assert "Farming time: 02:05, 3 kills, 0 deaths" in text
     assert not any(line.startswith("Time remaining") for line in text)
 
 
@@ -128,6 +132,8 @@ def test_a_saved_run_keeps_its_end_numbers(clock: Clock, monkeypatch: Any, tmp_p
     monkeypatch.setattr(stats, "RESULTS", str(tmp_path))
     b = Bot(bag(Arnebia=100), stats.Tally("Hero", "Wolves", clock=clock))
     b.tally.deadline(clock.time() + 3600)
+    b.mid = 5361                                             # farming there
+    b.tally.on_map(5361)
     clock.advance(900)
     b.rows = bag(Arnebia=400)
     b.tally.finish(as_parts(b))
@@ -189,15 +195,16 @@ def test_earnings_expenses_and_net_from_loot_purchases_and_potions_drunk(clock: 
     b.tally.finish(as_parts(b))
     r = b.tally.result()
     assert r["arnebia"] == -200 and r["arnebia_in"] == 800 and r["arnebia_out"] == 1000
-    assert r["used"] == {POTION: 4}                          # the 6 still in the bag cost nothing yet
-    assert stats.earnings(r) == (800, 400, 400)              # the purchase is no earning and no expense
+    assert r["used"] == {POTION: 4}
+    assert stats.earnings(r) == (800, 1000, -200)            # the ten bought, however many were drunk
     text = lines_of(r)
     gross = "Earnings so far: 800 arnebia (picked up and sold)"
-    spent = "Total expenses: 400 arnebia (items used up, at their stored prices)"
-    net = "Net earnings: +400 arnebia"
+    spent = "Total expenses: 1,000 arnebia (bought at the shops)"
+    net = "Net earnings: -200 arnebia"
     assert gross in text and spent in text and net in text
     assert text.index(gross) < text.index(spent) < text.index(net)
-    assert any(line.startswith("Arnebia paid out at shops and for fares: 1,000") for line in text)
+    assert "Arnebia paid out while farming, fares included: 1,000" in text
+    assert "    10 Large Red Potion for 1,000 arnebia" in text
 
 
 def test_loot_and_a_purchase_in_one_reading_are_kept_apart_by_the_trip_s_readings(clock: Clock) -> None:
@@ -213,34 +220,14 @@ def test_loot_and_a_purchase_in_one_reading_are_kept_apart_by_the_trip_s_reading
     assert b.tally.result()["arnebia_in"] == 500 and b.tally.result()["arnebia_out"] == 400
 
 
-def test_a_net_loss_reads_as_negative(clock: Clock) -> None:
-    b = Bot(bag(Arnebia=1000, Large_Red_Potion=20), priced_tally(clock))
-    b.rows = bag(Arnebia=1050, Large_Red_Potion=12)          # 50 picked up, 8 drunk (800)
+def test_nothing_bought_is_no_expense(clock: Clock) -> None:
+    assert stats.earnings({"arnebia_in": 90}) == (90, 0, 90)
+    b = Bot(bag(Arnebia=1000, Large_Red_Potion=20, Green_Shard=10), priced_tally(clock))
+    b.rows = bag(Arnebia=1050, Large_Red_Potion=12, Green_Shard=8)      # 50 picked up, 8 drunk, 2 shards used
     b.tally.finish(as_parts(b))
-    assert stats.earnings(b.tally.result()) == (50, 800, -750)
-    assert "Net earnings: -750 arnebia" in lines_of(b.tally.result())
-
-
-def test_items_with_no_stored_price_are_named_and_not_counted(clock: Clock) -> None:
-    b = Bot(bag(Arnebia=0, Large_Red_Potion=5, Mystery_Bread=3), priced_tally(clock))
-    b.rows = bag(Arnebia=300, Large_Red_Potion=3, Mystery_Bread=1)
-    b.tally.finish(as_parts(b))
-    r = b.tally.result()
-    assert stats.earnings(r) == (300, 200, 100)
-    text = lines_of(r)
-    assert ("Total expenses: 200 arnebia (items used up, at their stored prices)"
-            " - 2 used up with no stored price, not counted") in text
-    assert any(line.startswith("No price stored, not counted: 2 Mystery Bread") for line in text)
-
-
-def test_nothing_priced_used_is_no_expense_and_shards_make_it_an_estimate(clock: Clock) -> None:
-    assert stats.earnings({"arnebia_in": 90}) == (90, None, 90)
-    assert "Total expenses: 0 arnebia (items used up, at their stored prices)" in lines_of({"arnebia_in": 90})
-    b = Bot(bag(Arnebia=0, Green_Shard=10), priced_tally(clock))
-    b.rows = bag(Arnebia=0, Green_Shard=8)                   # 2 shards used up (a boost, say)
-    b.tally.finish(as_parts(b))
-    assert ("Total expenses: 80 arnebia (items used up, at their stored prices) - estimated: it includes shards"
-            in lines_of(b.tally.result()))
+    text = lines_of(b.tally.result())
+    assert "Total expenses: 0 arnebia (bought at the shops)" in text and "Net earnings: +50 arnebia" in text
+    assert "    8 Large Red Potion" in text                             # said, not priced
 
 
 def test_the_run_s_own_selling_counts_as_earnings_and_other_jobs_do_not(clock: Clock) -> None:
@@ -254,7 +241,7 @@ def test_the_run_s_own_selling_counts_as_earnings_and_other_jobs_do_not(clock: C
     b.tally.finish(as_parts(b))
     farm = b.tally.result()
     assert farm["arnebia_in"] == 200 and farm["sales"] == 2000
-    assert stats.earnings(farm) == (2200, None, 2200)
+    assert stats.earnings(farm) == (2200, 0, 2200)
 
 
 def test_what_the_player_does_while_paused_is_no_earning(clock: Clock) -> None:
@@ -271,10 +258,10 @@ def test_what_the_player_does_while_paused_is_no_earning(clock: Clock) -> None:
 def test_adding_up_keeps_earnings_and_says_when_old_runs_are_from_the_net() -> None:
     new: dict[str, Any] = {"kind": "farming", "minutes": 60, "arnebia": 300, "arnebia_in": 500, "arnebia_out": 200,
                            "sales": 100, "used": {POTION: 2},
-                           "spent": {POTION: {"n": 2, "price": 100, "source": "shop", "cost": 200}}}
+                           "purchases": {POTION: {"n": 2, "cost": 200, "unpriced": 0}}}
     old: dict[str, Any] = {"kind": "farming", "minutes": 30, "arnebia": 700}
     total = stats.add_up([new, old])
     assert total["arnebia_in"] == 1200 and total["arnebia_out"] == 200 and total["sales"] == 100
     assert stats.earnings(total) == (1300, 200, 1100)
     assert "Older runs kept only the bag's net arnebia change: their earnings are counted from that" in lines_of(total)
-    assert stats.earnings(stats.upgrade({"arnebia": -40})) == (0, None, 0)
+    assert stats.earnings(stats.upgrade({"arnebia": -40})) == (0, 0, 0)

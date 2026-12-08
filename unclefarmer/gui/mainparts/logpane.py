@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import subprocess
+import time
 
 import wx
 
-from ... import speech
+from ... import applog, speech
 from ...engine.botparts.parts import Where
 from ...engine.runner import Run
 from ...i18n import _
@@ -81,6 +82,10 @@ class LogMixin(FrameParts):
         self.poll()
         if run is not None:
             self.revive(run)                     # a lost game opened again, the run carried on
+            if callable(getattr(self, "chain_run_ended", None)):
+                self.chain_run_ended(run)        # Run, Character chain: the next character, or the end
+            if callable(getattr(self, "transfer_run_ended", None)):
+                self.transfer_run_ended(run, reason)   # Tools, Arnebia transfer: the other half, or the end
         if run is not None and run.ended_by_itself and run.farmed() and run.after_stop == "shutdown":
             self.shutdown_wanted = True
         if getattr(self, "shutdown_wanted", False):
@@ -110,4 +115,9 @@ class LogMixin(FrameParts):
                 self.say(_("Shutdown cancelled."))
 
     def say(self, text: str, run: Run | None = None) -> None:
+        """A line of the window's own (a tool, the arnebia transfer, the character chain between
+        two runs): shown, spoken, and in today's log file too, with the time - only the runs' own
+        lines reached the file, so a player's log had nothing of a transfer that stopped."""
         self._append(text, True, run)
+        who = (run.character or "") if run is not None else ""
+        applog.write("%s  %s%s" % (time.strftime("%H:%M:%S"), who + ": " if who else "", text))

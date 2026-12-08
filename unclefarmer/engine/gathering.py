@@ -61,6 +61,7 @@ QUIET = 9.0               # no cast of ours for this long (the game casts every 
 LOOK = 1.0                # seconds between looks while gathering
 STARTS = 3                # starts in a row that bring no cast: the place doesn't take us
 LEFT_MOST = 5             # times the character may be moved off the place (deaths...) in one run
+STILL_GOING = 4000        # ms: a cast of ours this recent means the skill is still going (don't touch it)
 GANG_DONE = "_gang_area"  # today's gang area visit in the chores' done list
 VITALITY = re.compile(r"lack of vitality", re.I)
 OVERWEIGHT = re.compile(r"overweight", re.I)
@@ -79,6 +80,8 @@ DEFAULTS: dict[str, Any] = {
     "minutes": 0,             # 0: until Vitality runs out
     "stop_vitality": 0,       # outside: stop once the sheet's Vitality is down to this (0: until it runs out)
     "sell": True,             # sell the collection at the buyer
+    "store": False,           # ... or put it in the storehouse instead (to sell at the market later)
+    "sell_before_outside": False,  # require a verified sale before leaving to gather outside
     "when_full": "sell",      # the bag full outside: "sell" and come back, or "stop"
     "free_load": 1000,        # before setting out: less room left than this (load) is a full bag
     "refused": {},            # place key -> the rank the game didn't let us gather there at
@@ -225,6 +228,13 @@ def own_casts(b: Bot, skill: str, since: int, me: int | None) -> list[dict[str, 
     return [c for c in casts if c.get("skill") == skill and (me is None or c.get("caster") == me)]
 
 
+def actions(b: Bot) -> int:
+    """How many requests acting in the game the link has sent (link.ACTION_VERBS): one more than
+    a moment ago means the bot pressed, used or cast something, which stops a gathering skill."""
+    n: object = getattr(b.a, "actions", 0)
+    return n if isinstance(n, int) else 0
+
+
 def said(b: Bot, since: int) -> list[str]:
     """What the game said (IN op=60) since a moment (ms): "lack of vitality", "overweight"..."""
     r = b.a.json("said %d" % since)
@@ -286,16 +296,17 @@ def warn_full(b: Bot, got: tuple[int, int]) -> str:
 
 # ---------------------------------------------------------------------------------------- starting
 START = r"(?i)^\s*start\b"
-STOP = r"(?i)^\s*stop\b"
 
 
 def start(b: Bot, skill: str) -> bool:
     """Start the skill from the bag's Profession skills panel: the cursor onto it, the use key
     (its menu: "Start <skill>"), then "Confirm". From then on the game goes on by itself until it
-    is stopped or another skill or item is used (outside, a potion or a fight does; it is started
-    again after). A menu
-    that offers "Stop" instead means it is running already: closed, nothing chosen. True when the
-    game took the start (whether it casts is seen from the casts that follow)."""
+    is stopped: by any action or fight key, an item used, a move (outside, a potion or a fight
+    does; it is started again after) - and by the use key on the skill itself, which stops a skill
+    that is going without asking anything (seen in the game). So no menu after the key means it
+    was going and the key stopped it: the key once more brings the question. The game has no
+    menu to stop a skill. True when the game took the start (whether it casts is seen from the
+    casts that follow)."""
     sk = b.a.json("mem skills")
     rows: list[dict[str, Any]] = (sk.get("profession") or []) if json.is_object(sk) else []
     index = next((i for i, r in enumerate(rows) if r.get("name") == skill), None)
@@ -305,14 +316,22 @@ def start(b: Bot, skill: str) -> bool:
     b.close_text_box()
     if not b.panel_cursor(PANEL, index, len(rows)):
         return False
-    b.key(b.p.get("use_key") or "rctrl")
+    use = b.p.get("use_key") or "rctrl"
+    going = bool(own_casts(b, skill, _ms(b) - STILL_GOING, b.me().get("id")))
+    b.key(use)
     d = b.wait_dialog(1.5)
+    if (not d or not d.get("top")) and going:
+        b.log(_("{skill} was still going and the key stopped it - pressing it again", skill=_(skill)))
+        b.key(use)
+        d = b.wait_dialog(1.5)
+    elif not d or not d.get("top"):
+        d = b.wait_dialog(1.5)            # a slow game: its menu may still come
     if not d or not d.get("top"):
-        return True                       # no menu: the use key started it straight away
+        return False
     if b.find_entry(d["top"], START) is None:
         b.note_dialog(d, "starting %s" % skill)
-        b.close_dialogs()                 # "Stop": running already; anything else: not ours
-        return b.find_entry(d["top"], STOP) is not None
+        b.close_dialogs()                 # not the skill's question: not ours
+        return False
     b.choose(START)
     for _i in range(2):                   # "Confirm" (and an "are you sure?", if the game asks)
         d = b.wait_dialog(1.5)
@@ -336,10 +355,12 @@ def gather_here(b: Bot, cfg: dict[str, Any], skill: str, place: dict[str, Any] |
     "time", "left" (we are on another map: the gang's half hour is over, or we died), "refused"
     (the game never started it here) or "lost" (pushed off the place and couldn't walk back)."""
     mid = b.map_id()
-    seen_from = said_from = _ms(b)
+    said_from = _ms(b)
+    seen_from = said_from - STILL_GOING    # a skill still going (a run taken up again) is left alone
     last_cast = None
     tries, tried_at = 0, -math.inf
     casts = 0
+    acted = actions(b)
     b.log(_("{skill} at {where}", skill=_(skill), where=place["label"] if place else atlas.label(mid)))
     while True:
         b.check()
@@ -370,15 +391,24 @@ def gather_here(b: Bot, cfg: dict[str, Any], skill: str, place: dict[str, Any] |
             casts += len(got)
             b.gather_casts = getattr(b, "gather_casts", 0) + len(got)
             last_cast, tries = now, 0
-        elif (last_cast is None or now - last_cast > QUIET) and now - tried_at > START_WAIT:
+        if actions(b) != acted:
+            # we did something in the game (a potion, the pet, a fight): that stopped the skill, so
+            # it starts again now instead of after QUIET seconds of nothing gathered - and a start
+            # cut short this way isn't the place refusing us
+            if last_cast is not None:
+                b.log(_("{skill} stopped by what the bot just did - starting it again", skill=_(skill)))
+            last_cast, tries, tried_at = None, 0, -math.inf
+        if (last_cast is None or now - last_cast > QUIET) and now - tried_at > START_WAIT:
             if tries >= STARTS:
                 return "refused"
             tries += 1
             tried_at = now
-            if casts:
+            if casts and last_cast is not None:
                 b.log(_("{skill} stopped - starting it again", skill=_(skill)))
             start(b, skill)
+            acted = actions(b)            # our own start's keys are no stop
             continue
+        acted = actions(b)
         b.sleep(LOOK)
 
 
@@ -543,7 +573,15 @@ def gang_area(b: Bot, cfg: dict[str, Any], skill: str, check_only: bool = False,
 
 
 # ---------------------------------------------------------------------------------------- the run
+def disposes(cfg: dict[str, Any]) -> bool:
+    """What is gathered leaves the bag: sold at the buyer or put in the storehouse."""
+    return bool(cfg.get("store") or cfg.get("sell", True))
+
+
 def _sell(b: Bot, cfg: dict[str, Any], skill: str) -> int:
+    """What is gathered: into the storehouse (store), else sold at the buyer (sell), else kept."""
+    if cfg.get("store"):
+        return _store(b, skill)
     if not cfg.get("sell", True):
         return 0
     try:
@@ -555,20 +593,43 @@ def _sell(b: Bot, cfg: dict[str, Any], skill: str) -> int:
         return 0
 
 
-def _holding(b: Bot, skill: str) -> bool:
-    """The bag holds something of the skill's kind: by the item's name, or because the game has
-    shown that kind's buyer buying it ("Butterfly shell" is no fish by its name)."""
+def _collection(b: Bot, skill: str) -> list[str]:
+    """The bag's rows of the skill's kind: by the item's name, or because the game has shown that
+    kind's buyer buying it ("Butterfly shell" is no fish by its name)."""
     from .. import knowledge
     kind = kind_of(skill)
     role = town.COLLECTION_BUYERS[kind]
     buyers = {n["name"] for n in knowledge.data().get("npcs", []) if n.get("role") == role}
+    out: list[str] = []
     for r in b.bag_rows():
         name = r.get("name")
-        if not r.get("count") or not name:
+        if not r.get("count") or not name or name in out:
             continue
         if knowledge.category(name) == kind or any(t[1] in buyers for t in knowledge.traders(name, "buy")):
-            return True
-    return False
+            out.append(str(name))
+    return out
+
+
+def _holding(b: Bot, skill: str) -> bool:
+    """The bag holds something of the skill's kind (_collection)."""
+    return bool(_collection(b, skill))
+
+
+def _store(b: Bot, skill: str) -> int:
+    """Put what is gathered into the nearest storehouse. What it won't take stays in the bag (said);
+    nothing is sold instead. How many items went in."""
+    stored = 0
+    for name in _collection(b, skill):
+        try:
+            stored += town.deposit(b, name) or 0
+        except Stopped as e:
+            if b.stop_event.is_set() or getattr(e, "final", False):
+                raise
+            b.log(_("couldn't put {item} in the storehouse: {why}", item=name, why=e), speak=True)
+            break                         # the storehouse itself failed: not once per item
+    if stored:
+        b.log(_("put {n} gathered items in the storehouse", n=stored))
+    return stored
 
 
 def check(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: int | None) -> list[str]:
@@ -593,7 +654,9 @@ def check(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: int 
         p = choose(found, level, rank, cfg)
         notes.append(_("outside: {place} (area level {level})", place=p["label"], level=p.get("level") or "?")
                      if p else _("outside: no place for this character - add one where you stand"))
-    if cfg.get("sell", True):
+    if cfg.get("store"):
+        notes.append(_("putting what is gathered in the nearest storehouse"))
+    if not cfg.get("store") and (cfg.get("sell", True) or cfg.get("outside", True) and cfg.get("sell_before_outside")):
         role = town.COLLECTION_BUYERS[kind_of(skill)]
         from .. import knowledge
         notes.append(_("selling to the nearest {role}", role=role.replace("_", " "))
@@ -615,12 +678,19 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False) -> list[str]:
         return notes
     b.log(_("gathering with {skill} ({rank})", skill=_(skill), rank=rank_name(rank)), speak=True)
     if getattr(b, "bag_start", None) is None:
-        b.bag_start = town.counts(b)
+        town.note_bag_start(b)
     minutes = int(cfg.get("minutes") or 0)
     end_at = b.clock.time() + 60 * minutes if minutes else None
     notes: list[str] = []
     why = ""
-    for gang in _available_gangs(b, cfg):
+    if b.map_id() in GANG_AREAS:
+        # the run starts (or is taken up again) inside a gang's area: the rest of its half hour is
+        # gathered here, not walked away from (a login again always stops the skill: started anew)
+        b.log(_("already in a gang's area: {skill} here until its half hour ends", skill=_(skill)), speak=True)
+        why = _inside(b, cfg, skill, end_at)
+        notes.append(_("the gang's area we were in"))
+        why = why if why in ("vitality", "time") else ""
+    for gang in (_available_gangs(b, cfg) if why not in ("vitality", "time") else []):
         if gang_done_today(b, gang):
             continue
         why = _gang_round(b, cfg, skill, end_at, notes, gang)
@@ -632,7 +702,7 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False) -> list[str]:
     # walked like the walking assistant's: no stopping to fight, even what attacks us, riding the
     # Swift beast past it; potions still keep us up. Fights before, while gathering, as ever.
     b.home_after_gathering = b.kills
-    if getattr(b, "gather_casts", 0) or _holding(b, skill):
+    if why != "unsold" and (getattr(b, "gather_casts", 0) or _holding(b, skill)):
         with homeward(b):
             _sell(b, cfg, skill)
     if why == "vitality":
@@ -666,7 +736,7 @@ def going_home(b: Bot) -> bool:
 def _gang_round(b: Bot, cfg: dict[str, Any], skill: str, end_at: float | None, notes: list[str],
                 gang: str = "") -> str:
     """Today's visit to one gang's area. Why it ended ("" when we never got in)."""
-    if cfg.get("sell", True) and _holding(b, skill):
+    if disposes(cfg) and _holding(b, skill):
         _sell(b, cfg, skill)              # the half hour inside can't be left to sell and come back
     if not _room(b, cfg, skill, notes):
         return "full"
@@ -685,6 +755,14 @@ def _gang_round(b: Bot, cfg: dict[str, Any], skill: str, end_at: float | None, n
         notes.append(about)
         return ""
     beasts.off(b)                          # (off at the entrance already: only a beast put on since)
+    why = _inside(b, cfg, skill, end_at)
+    notes.append(about)
+    return why if why in ("vitality", "time") else ""
+
+
+def _inside(b: Bot, cfg: dict[str, Any], skill: str, end_at: float | None) -> str:
+    """In a gang's area: gather until its half hour, Vitality or the time ends it, then out (to
+    sell, or to gather outside) unless the half hour does it for us. Why gathering ended."""
     why = ""
     for _round in range(LEFT_MOST):
         try:
@@ -707,8 +785,7 @@ def _gang_round(b: Bot, cfg: dict[str, Any], skill: str, end_at: float | None, n
                 if b.attackers():
                     b.fight_back()
                 b.sleep(5.0)
-    notes.append(about)
-    return why if why in ("vitality", "time") else ""
+    return why
 
 
 def _room(b: Bot, cfg: dict[str, Any], skill: str, notes: list[str]) -> bool:
@@ -719,7 +796,7 @@ def _room(b: Bot, cfg: dict[str, Any], skill: str, notes: list[str]) -> bool:
     if got is None:
         return True
     msg = warn_full(b, got)
-    if cfg.get("sell", True):
+    if disposes(cfg):
         _sell(b, cfg, skill)
         got = no_room(b, cfg)
         if got is None:
@@ -729,15 +806,28 @@ def _room(b: Bot, cfg: dict[str, Any], skill: str, notes: list[str]) -> bool:
     return False
 
 
-def _ready(b: Bot, cfg: dict[str, Any], skill: str, notes: list[str]) -> str:
-    """Before setting out to an outside place: room in the bag ("full" when there is none, even
-    after selling) and Vitality above the player's mark ("kept"). "" when ready."""
+def _ready(b: Bot, cfg: dict[str, Any], skill: str, notes: list[str], end_at: float | None) -> str:
+    """Verify the required sale, bag room, Vitality and time before setting out."""
+    if cfg.get("sell_before_outside") and cfg.get("store"):
+        _store(b, skill)                  # the storehouse wins: what was gathered isn't sold
+    elif cfg.get("sell_before_outside"):
+        try:
+            town.sell_collection(b, (kind_of(skill),), require_empty=True)
+        except Stopped as e:
+            if b.stop_event.is_set() or e.final:
+                raise
+            message = _("Going outside was stopped: {why}", why=e)
+            notes.append(message)
+            b.log(message, speak=True)
+            return "unsold"
     if not _room(b, cfg, skill, notes):
         return "full"
     v = vitality_kept(b, cfg, force=True)
     if v is not None:
         b.log(_("Vitality is down to {n}, where you set gathering outside to stop", n=v), speak=True)
         return "kept"
+    if end_at is not None and b.clock.time() >= end_at:
+        return "time"
     return ""
 
 
@@ -758,7 +848,7 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
             b.log(msg, speak=True)
             notes.append(msg)
             return why
-        ready = _ready(b, cfg, skill, notes)
+        ready = _ready(b, cfg, skill, notes, end_at)
         if ready:
             return ready
         try:
@@ -787,8 +877,10 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
                 return why
             continue
         if why == "full":
-            if cfg.get("sell", True) and cfg.get("when_full", "sell") == "sell":
-                b.log(_("the bag is full - off to sell, then back to {place}", place=p["label"]))
+            if disposes(cfg) and cfg.get("when_full", "sell") == "sell":
+                b.log(_("the bag is full - off to the storehouse, then back to {place}", place=p["label"])
+                      if cfg.get("store") else
+                      _("the bag is full - off to sell, then back to {place}", place=p["label"]))
                 if _sell(b, cfg, skill) > 0:
                     continue
             notes.append(_("the bag is full"))

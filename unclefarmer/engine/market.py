@@ -57,9 +57,12 @@ DETAILS_FLAG = 0x40             # the entry has details for the G key
 PAGE_WAIT = 4.0                 # seconds for the server's next page (measured: 0.25 s)
 SAID_WAIT = 2.5                 # seconds for a spoken answer (details: 0.26 s, a purchase: 0.27 s)
 POLL = 0.03
+OPEN_TRIES = 3                  # the marketplace's menu asked for before the market gives up (as talk())
+OPEN_RETRY_GAP = 2.0            # seconds between two asks
 BOUGHT_TEXT = re.compile(r"(?i)successfully\s+purchased")
 SELLER_TEXT = re.compile(r"(?i)seller\s+id\s*:\s*(\d+)")
 KEEP_SELLERS = 20000            # listing ids kept in the seller cache (the newest)
+LIST_NAMES_SAID = 3             # names a whole-list search's status line says for each category
 
 # Row texts (the game's english wording; gamelang turns other packs' rows back into it)
 _ITEM = re.compile(r"^\s*(?:New;\s*)?(\d+)\s+(.+?)\s*;\s*Unit price\s+(\d+)\s+gold coins?\s*;\s*(.*)$", re.I | re.S)
@@ -266,6 +269,12 @@ def read_page(top: Mapping[str, Any] | None, now: float = 0.0) -> Page | None:
             continue
         lots.append(lot)
         lot_at[lot.id] = (r, c)
+    twice = {x.id for x in lots if sum(1 for y in lots if y.id == x.id) > 1}
+    if twice:                      # one listing id on two rows: neither can be told apart, so neither is read
+        unread += sum(1 for x in lots if x.id in twice)
+        lots = [x for x in lots if x.id not in twice]
+        for lot_id in twice:
+            del lot_at[lot_id]
     return Page(cat, order, page, last, lots, unread, dict(top), links, lot_at, jump, header)
 
 
@@ -353,12 +362,52 @@ def build_list(lots: Iterable[Lot], counted_sellers: bool, old: Sequence[ListRow
     return out
 
 
+def cats_of(name: str, rows: Iterable[ListRow]) -> set[int]:
+    """Every category the market list has an item of that name (or names, a | b) in."""
+    names = [" ".join(n.split()).casefold() for n in names_of(name)]
+    return {r.cat for r in rows if any(n in r.label.casefold() for n in names)}
+
+
 def category_of(name: str, rows: Iterable[ListRow]) -> int | None:
     """The one category the market list has an item of that name in, or None (unknown, or more
     than one: then all goods is read)."""
-    names = names_of(name)
-    cats = {r.cat for r in rows if any(" ".join(n.split()).casefold() in r.label.casefold() for n in names)}
+    cats = cats_of(name, rows)
     return next(iter(cats)) if len(cats) == 1 else None
+
+
+def list_plan(names: Sequence[str], rows: Sequence[ListRow]) -> list[tuple[int, list[str]]]:
+    """The categories a search of several names reads, each once in the game's order, with the names
+    looked for in it. A name the market list doesn't know: all goods alone, which holds them all."""
+    where = {n: cats_of(n, rows) for n in names}
+    if not names or any(not cats for cats in where.values()):
+        return [(ALL, list(names))]
+    order = sorted({c for cats in where.values() for c in cats},
+                   key=lambda c: CATEGORY_IDS.index(c) if c in CATEGORY_IDS else 99)
+    return [(c, [n for n in names if c in where[n]]) for c in order]
+
+
+def limit_for(lot: Lot, limits: Mapping[str, int], names: Iterable[str] | None = None) -> int | None:
+    """The most a unit for that lot from the names that name it (0: one of them has no limit, so
+    any price), or None when none of them names it."""
+    hits = [limits.get(n, 0) for n in (limits if names is None else names) if matches(lot, [n])]
+    if not hits:
+        return None
+    return 0 if 0 in hits else max(hits)
+
+
+def list_limits(items: Iterable[Mapping[str, Any]]) -> dict[str, int]:
+    """My list (saved.json "items": name, and the most a unit if set) as name -> most, each name
+    once (case set aside)."""
+    out: dict[str, int] = {}
+    seen: set[str] = set()
+    for i in items:
+        name = " ".join(str(i.get("name") or "").split())
+        if not name or name.casefold() in seen:
+            continue
+        seen.add(name.casefold())
+        most: object = i.get("max")
+        out[name] = most if isinstance(most, int) and not isinstance(most, bool) and most > 0 else 0
+    return out
 
 
 def category_name(cat: int) -> str:
@@ -522,6 +571,40 @@ def _choose(b: Bot, top: dict[str, Any], at: Where) -> None:
                         n=DETAIL_AGENT))
 
 
+def lot_command(lot: Lot) -> tuple[int, ...]:
+    """The command the lot's entry sends: (3, id, n) for an item (a number box comes next; n is 0
+    until a quantity was typed for it - the game keeps the last one typed there, 52 after a refused
+    purchase of 52, seen 2026-11-28), (3, id) for equipment (a yes or no comes next)."""
+    return (3, lot.id) if lot.equip else (3, lot.id, 0)
+
+
+def _is_lot_command(cmd: tuple[int, ...] | None, lot: Lot) -> bool:
+    """The entry's command is this lot's: 3, its listing id, and its shape (three numbers for an
+    item, whatever the quantity kept in the last; two for equipment)."""
+    return cmd is not None and len(cmd) == len(lot_command(lot)) and cmd[0] == 3 and cmd[1] == lot.id
+
+
+def lot_cell(pg: Page, lot: Lot) -> Where | None:
+    """Where the page's menu has the lot: the one entry whose command is the lot's, read from the
+    menu itself. None when no entry has it, when more than one does (which lot would that be?), or
+    when it is there in the other shape (an item read as equipment, or the other way)."""
+    cells = [(r, c) for r, c, e in _cells(pg.top) if _is_lot_command(_cmd(e), lot)]
+    return cells[0] if len(cells) == 1 else None
+
+
+class NotOnPage(Exception):
+    """The lot's command isn't on the page exactly once: nothing was chosen."""
+
+
+def choose_lot(b: Bot, pg: Page, lot: Lot) -> None:
+    """Choose a lot of the page by its listing command (the game asks how many, or yes or no,
+    next). NotOnPage, and nothing chosen, when the menu doesn't hold that command exactly once."""
+    at = lot_cell(pg, lot)
+    if at is None:
+        raise NotOnPage(lot.id)
+    _choose(b, pg.top, at)
+
+
 def open_market(b: Bot) -> dict[str, Any]:
     """The marketplace's first menu, walking to the nearest one when it isn't open."""
     top = _top(b)
@@ -529,11 +612,18 @@ def open_market(b: Bot) -> dict[str, Any]:
         return top
     if top is not None:
         b.close_dialogs()
-    town.visit(b, ROLE)
-    top = _wait_new(b, None, lambda t: is_home(t) or read_page(t) is not None, 5.0)
-    if top is None:
-        raise Stopped(_("the marketplace didn't open its menu"))
-    return top
+    for attempt in range(1, OPEN_TRIES + 1):
+        town.visit(b, ROLE)
+        top = _wait_new(b, None, lambda t: is_home(t) or read_page(t) is not None, 5.0)
+        if top is not None:
+            return top
+        b.close_dialogs()
+        if attempt < OPEN_TRIES:
+            # an NPC's menu that didn't come once came at the next ask in the arnebia transfer
+            # (the merchant's list, the Blacksmith's): the marketplace is asked again, OPEN_TRIES in all
+            b.log(_("the marketplace didn't open its menu - asking once more"))
+            b.sleep(OPEN_RETRY_GAP)
+    raise Stopped(_("the marketplace didn't open its menu"))
 
 
 def goto(b: Bot, cat: int, order: int, page: int) -> Page | None:
@@ -631,7 +721,7 @@ def seller_of(b: Bot, pg: Page, lot: Lot) -> int | None:
     """Ask the game who sells the lot (its details), or None."""
     if int(getattr(b, "agent_version", 0) or 0) < DETAIL_AGENT:
         raise Stopped(_("finding sellers needs agent {n}: restart the game so it loads", n=DETAIL_AGENT))
-    at = pg.lot_at.get(lot.id)
+    at = lot_cell(pg, lot)
     sig = pg.top.get("sig")
     if at is None or not isinstance(sig, int):
         return None
@@ -717,29 +807,34 @@ def scan(b: Bot, sellers: bool = False) -> list[ListRow]:
 
 @dataclass
 class Search:
-    kind: str = "item"                  # item, cheapest, seller, browse
+    kind: str = "item"                  # item, cheapest, seller, browse, list (my whole list)
     names: list[str] = field(default_factory=lambda: [])
     sellers: list[int] = field(default_factory=lambda: [])
     cat: int | None = None              # None: from the market list, else all goods
     max_price: int = 0                  # 0: no limit
-    pages: int = 0                      # 0: all
+    pages: int = 0                      # 0: all (a list search: in each category)
+    limits: dict[str, int] = field(default_factory=lambda: {})     # a list search: name -> most a unit, 0 any
 
     @staticmethod
     def from_json(d: Mapping[str, Any]) -> Search:
         names: list[Any] = d.get("names") or []
         sellers: list[Any] = d.get("sellers") or []
         cat = d.get("cat")
+        raw: object = d.get("limits")
+        limits = list_limits({"name": k, "max": v} for k, v in raw.items()) if json.is_object(raw) else {}
         return Search(kind=str(d.get("kind") or "item"),
                       names=[str(n) for n in names if str(n).strip()],
                       sellers=[int(s) for s in sellers if isinstance(s, int) and not isinstance(s, bool)],
                       cat=int(cat) if isinstance(cat, int) and not isinstance(cat, bool) else None,
-                      max_price=int(d.get("max_price") or 0), pages=int(d.get("pages") or 0))
+                      max_price=int(d.get("max_price") or 0), pages=int(d.get("pages") or 0), limits=limits)
 
     def to_json(self) -> dict[str, Any]:
         return {"kind": self.kind, "names": self.names, "sellers": self.sellers, "cat": self.cat,
-                "max_price": self.max_price, "pages": self.pages}
+                "max_price": self.max_price, "pages": self.pages, "limits": self.limits}
 
     def describe(self) -> str:
+        if self.kind == "list":
+            return _("my whole list ({n} items)", n=len(self.limits))
         if self.kind == "seller":
             return _("lots of seller {ids}", ids=", ".join(str(s) for s in self.sellers))
         if self.kind == "browse":
@@ -776,6 +871,8 @@ def _search(b: Bot, s: Search, server: str, status: Status) -> list[Lot]:
     rows, _head = load_list(server)
     if s.kind == "seller":
         return _seller_search(b, s, server, status)
+    if s.kind == "list":
+        return _list_search(b, s, rows, status)
     cat = s.cat
     if cat is None:
         cat = category_of("|".join(s.names), rows) if s.names else None
@@ -798,6 +895,32 @@ def _search(b: Bot, s: Search, server: str, status: Status) -> list[Lot]:
         return True
 
     read_pages(b, cat, order, on_page, most=s.pages)
+    return sorted(status.found.values(), key=lambda x: (x.price, x.id))
+
+
+def _list_search(b: Bot, s: Search, rows: Sequence[ListRow], status: Status) -> list[Lot]:
+    """My whole list: each category its items are in, read once, cheapest first; a lot is kept when
+    one of the names names it at or under that name's most a unit."""
+    if not s.limits:
+        raise Stopped(_("my list is empty: remember some items first"))
+    for cat, names in list_plan(list(s.limits), rows):
+        shown = ", ".join(names[:LIST_NAMES_SAID]) + (", ..." if len(names) > LIST_NAMES_SAID else "")
+        status.line(_("reading {cat} for {names}", cat=category_name(cat), names=shown))
+        tops = [s.limits[n] for n in names]
+        top = 0 if 0 in tops else max(tops)        # 0: a name with no limit, so every page counts
+
+        def on_page(pg: Page, names: list[str] = names, top: int = top) -> bool:
+            status.data["pages"] += 1
+            status.data["lots_read"] += len(pg.lots)
+            status.data["unread"] += pg.unread
+            for x in pg.lots:
+                most = limit_for(x, s.limits, names)
+                if most is not None and (not most or x.price <= most):
+                    status.add(x)
+            status.write()
+            return not (top and pg.lots and min(x.price for x in pg.lots) > top)
+
+        read_pages(b, cat, PRICE, on_page, most=s.pages)
     return sorted(status.found.values(), key=lambda x: (x.price, x.id))
 
 
@@ -863,8 +986,13 @@ class Order:
             return None
 
 
-BOUGHT, GONE, FEWER, OPENING, OVER, CAP, REFUSED, NO_ANSWER, WOULD = (
-    "bought", "gone", "fewer", "opening", "over", "cap", "refused", "no answer", "would buy")
+BOUGHT, GONE, FEWER, OPENING, OVER, CAP, REFUSED, UNKNOWN, NOT_TRIED, WOULD = (
+    "bought", "gone", "fewer", "opening", "over", "cap", "refused", "unknown", "not tried", "would buy")
+ARRIVE = 2.5                    # seconds for a purchase the game said nothing about to show in the bag
+TOO_FAST = "too fast"           # the game refused a purchase made too soon after the last (internal)
+TOO_FAST_TEXT = re.compile(r"(?i)act\w*\s+too\s+fast")     # "you act too fast" (seen 2026-11-27, 1 s apart)
+FAST_WAIT = 2.0                 # seconds before trying a lot again after it
+FAST_TRIES = 2                  # tries again after it, at most
 
 
 def find_again(b: Bot, lot: Lot) -> tuple[Page, Lot] | None:
@@ -931,29 +1059,107 @@ def _held_back(o: Order, lot: Lot, want: int, cost: int, spent: int, cap: int) -
     return None
 
 
-def _purchase(b: Bot, pg: Page, lot: Lot, want: int, cost: int) -> tuple[str, str]:
-    """Choose the lot on its page and answer the game's question: how many (an item), or yes or no
-    (equipment). Then the game's spoken answer says whether it was bought."""
+def in_bag(b: Bot, name: str) -> int | None:
+    """How many of name the bag holds, or None when the game sent no bag (an empty reading then
+    proves nothing)."""
+    have = town.counts(b).get(" ".join(name.split()).lower(), 0)
+    return None if getattr(b, "bag_unread", False) else have
+
+
+def _by_the_bag(b: Bot, lot: Lot, before: int | None, want: int, why: str) -> tuple[str, str, int]:
+    """The game didn't say how the purchase went: the bag says. (BOUGHT, words, how many came)
+    when some came within ARRIVE seconds, else (UNKNOWN, words, 0) - and then the batch stops."""
+    if before is None:
+        return UNKNOWN, _("{why}, and the bag couldn't be read before buying - look in the bag", why=why), 0
+    end = b.clock.time() + ARRIVE
+    while True:
+        now = in_bag(b, lot.name)
+        got = 0 if now is None else now - before
+        if got > 0:
+            got = min(got, want)
+            return BOUGHT, _("{why}, but {n} came into the bag: bought for {cost} gold coins",
+                             why=why, n=got, cost=got * lot.price), got
+        if b.clock.time() >= end:
+            return UNKNOWN, _("{why}, and nothing came into the bag - look in the bag", why=why), 0
+        b.sleep(0.1)
+
+
+def _purchase(b: Bot, pg: Page, lot: Lot, want: int, cost: int) -> tuple[str, str, int]:
+    """Choose the lot on its page by its listing command and answer the game's question: how many
+    (an item), or yes or no (equipment). Then the game's spoken answer says whether it was bought;
+    when the game doesn't answer as it should, the bag does. (outcome, words, how many bought)."""
+    before = in_bag(b, lot.name)
     mark = said_mark(b)
-    _choose(b, pg.top, pg.lot_at[lot.id])
+    try:
+        choose_lot(b, pg, lot)
+    except NotOnPage:
+        return REFUSED, _("not bought: its listing isn't on the page exactly once"), 0
     if lot.equip:
         why = _confirm_equipment(b, lot.price)
         if why is not None:
-            return REFUSED, _("not bought: {why}", why=why)
+            return REFUSED, _("not bought: {why}", why=why), 0
     elif not town.type_number(b, want):
+        # The number may have gone in, or the box may still come late and take the next lot's
+        # number: either way the batch can't go on blind.
         b.close_dialogs()
-        return REFUSED, _("not bought: the game's quantity box didn't take the number")
+        return _by_the_bag(b, lot, before, want, _("the game's quantity box didn't take the number"))
     heard = said_after(b, mark, lambda t: not SELLER_TEXT.search(t))
     if heard is None:
-        return NO_ANSWER, _("the game said nothing - look in the bag")
+        return _by_the_bag(b, lot, before, want, _("the game said nothing"))
     if BOUGHT_TEXT.search(heard):
-        return BOUGHT, _("bought {n} for {cost} gold coins", n=want, cost=cost)
-    return REFUSED, _("not bought: the game said \"{words}\"", words=heard)
+        return BOUGHT, _("bought {n} for {cost} gold coins", n=want, cost=cost), want
+    if TOO_FAST_TEXT.search(heard):
+        return TOO_FAST, _("not bought: the game said \"{words}\"", words=heard), 0
+    return REFUSED, _("not bought: the game said \"{words}\"", words=heard), 0
+
+
+def _try_order(b: Bot, o: Order, spent: int, cap: int, check: bool) -> tuple[str, str, int, int]:
+    """One order: its lot found again, held back or bought. (outcome, words, how many bought, the
+    unit price). The game's "you act too fast" bought nothing: the lot is tried again FAST_WAIT
+    seconds later (found again first: the page may have changed), FAST_TRIES times at most."""
+    words = ""
+    for tries in range(FAST_TRIES + 1):
+        again = find_again(b, o.lot)
+        if again is None:
+            return GONE, _("gone (sold or taken back)"), 0, 0
+        pg, lot = again
+        want = 1 if lot.equip else o.qty
+        cost = want * lot.price
+        held = _held_back(o, lot, want, cost, spent, cap)
+        if held is not None:
+            return held[0], held[1], 0, 0
+        if check:
+            return WOULD, _("would buy {n} for {cost} gold coins", n=want, cost=cost), 0, 0
+        outcome, words, got = _purchase(b, pg, lot, want, cost)
+        if outcome != TOO_FAST:
+            return outcome, words, got, lot.price
+        if tries < FAST_TRIES:
+            b.log(_("market: {lot}: the game says we act too fast - trying again in {s} seconds",
+                    lot=o.lot.label, s=int(FAST_WAIT)))
+            b.sleep(FAST_WAIT)
+    return REFUSED, words, 0, 0
+
+
+@dataclass
+class Batch:
+    """What a batch of purchases did: [(order, outcome, words)], the gold coins it spent (only what
+    the game or the bag proved bought, at the price read), and whether it stopped on a purchase
+    whose outcome nobody gave (then the caller buys nothing more either)."""
+    out: list[tuple[Order, str, str]]
+    spent: int
+    unsure: bool
 
 
 def buy(b: Bot, orders: Sequence[Order], cap: int = 0, check: bool = False) -> list[tuple[Order, str, str]]:
     """Buy each order's lot, found again by its listing id. [(order, outcome, words)] - outcome one
-    of BOUGHT, GONE, FEWER, OPENING, OVER, CAP, REFUSED, NO_ANSWER (WOULD with check)."""
+    of BOUGHT, GONE, FEWER, OPENING, OVER, CAP, REFUSED (WOULD with check), or UNKNOWN: the game
+    didn't say and the bag didn't show it, so nothing more is bought and every order after it is
+    NOT_TRIED (a purchase is never made blind on top of one that may have gone through)."""
+    return buy_batch(b, orders, cap, check).out
+
+
+def buy_batch(b: Bot, orders: Sequence[Order], cap: int = 0, check: bool = False) -> Batch:
+    """buy, with what it spent and whether it stopped unsure."""
     status = Status("buy", _("buying {n} lots", n=len(orders)) if not check else _("checking {n} lots", n=len(orders)),
                     pid_of(b))
     out: list[tuple[Order, str, str]] = []
@@ -968,38 +1174,33 @@ def buy(b: Bot, orders: Sequence[Order], cap: int = 0, check: bool = False) -> l
         status.write(force=True)
         b.log(_("market: {lot}: {words}", lot=o.lot.label, words=words))
 
+    unsure: Order | None = None
     try:
         for o in orders:
+            if unsure is not None:
+                note(o, NOT_TRIED, _("not tried: the purchase of {lot} may have gone through", lot=unsure.lot.label))
+                continue
             if o.lot.opens_in:
                 note(o, OPENING, _("still on display - it can't be bought in its first hour"))
                 continue
-            again = find_again(b, o.lot)
-            if again is None:
-                note(o, GONE, _("gone (sold or taken back)"))
-                continue
-            pg, lot = again
-            want = 1 if lot.equip else o.qty
-            cost = want * lot.price
-            held = _held_back(o, lot, want, cost, spent, cap)
-            if held is not None:
-                note(o, *held)
-                continue
-            if check:
-                note(o, WOULD, _("would buy {n} for {cost} gold coins", n=want, cost=cost))
-                continue
-            outcome, words = _purchase(b, pg, lot, want, cost)
+            outcome, words, got, price = _try_order(b, o, spent, cap, check)
             if outcome == BOUGHT:
-                spent += cost
+                spent += got * price
             note(o, outcome, words)
+            if outcome == UNKNOWN:
+                unsure = o
     except STOPPING:
         status.end("stopped", _("stopped: {spent} gold coins spent", spent=spent))
         raise
     bought = [x for x in out if x[1] == BOUGHT]
     summary = (_("checked {n} lots", n=len(out)) if check else
                _("bought {n} of {all} lots for {spent} gold coins", n=len(bought), all=len(out), spent=spent))
+    if unsure is not None:
+        summary += " " + _("- stopped after {lot}: the game didn't say whether it was bought; look in the bag",
+                           lot=unsure.lot.label)
     status.end("done", summary)
     b.log(_("market: {summary}", summary=summary), speak=True)
-    return out
+    return Batch(out, spent, unsure is not None)
 
 
 def cheapest_orders(found: Sequence[Lot], qty: int, max_price: int) -> list[Order]:
@@ -1024,6 +1225,10 @@ def run(b: Bot, what: str, opts: Mapping[str, Any]) -> object:
     if what == "scan":
         return scan(b, bool(opts.get("sellers")))
     if what == "search":
+        if opts.get("mylist"):
+            saved: list[Any] = read_file(SAVED_FILE).get("items") or []
+            return search(b, Search(kind="list", limits=list_limits(i for i in saved if json.is_object(i)),
+                                    pages=int(opts.get("pages") or 0)))
         if opts.get("names") or opts.get("kind"):
             s = Search(kind=str(opts.get("kind") or "item"), names=list(opts.get("names") or []),
                        cat=opts.get("cat"), max_price=int(opts.get("max_price") or 0), pages=int(opts.get("pages") or 0))

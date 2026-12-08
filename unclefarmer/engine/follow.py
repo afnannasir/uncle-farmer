@@ -28,16 +28,18 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from .. import atlas, gamekeys
-from ..clock import clock_for
-from ..i18n import _
-from .bot import snap_map, Bot
-from .botparts.base import STOPPING, NoWay, note_failure
-from .botparts.parts import Sighting
 from .. import phrases as phrase_book
-from . import teamheal
-from typing import Any
+from ..clock import clock_for
+from ..i18n import N_, _
+from . import followopts, teamheal, xpcard
+from .botparts.base import STOPPING, NoWay, note_failure, snap_map
+from .botparts.parts import Sighting
+
+if TYPE_CHECKING:
+    from .bot import Bot
 
 NEAR = 3          # tiles: close enough to stand beside them
 GAP = 4           # tiles: further than this and we catch up
@@ -51,6 +53,7 @@ ASK_EVERY = 3.0       # seconds between two "/6" rounds when they are out of sig
 ASK_PRESSES = 5       # "/6" presses per round: each names the next teammate on the map
 WAIT_LOOK = 2.0       # seconds between two looks while waiting for a way to the player
 WAIT_SAY_AGAIN = 60.0 # seconds: the "waiting here" line is said aloud at most this often
+ROLE_SAID = {"heal": N_("healing only"), "attack": N_("attacking only"), "both": N_("helping and healing")}
 
 
 def find_player(snap: dict[str, Any], name: str):
@@ -98,15 +101,15 @@ def _beside(bot: Bot, p: dict[str, Any]):
     return m.nearest_walkable(x, y, 4) or (x, y)
 
 
-def _walk_up(bot: Bot, name: str, cell: tuple[int, int]) -> str:
-    """Walk towards cell, stopping as soon as the player is within NEAR, or has moved on more than
-    GAP from the cell (walking on to where they were left us trailing behind; the caller aims
-    again at where they are now)."""
+def _walk_up(bot: Bot, name: str, cell: tuple[int, int], near: int = NEAR) -> str:
+    """Walk towards cell, stopping as soon as the player is within near (NEAR, or the distance the
+    player chose), or has moved on more than GAP from the cell (walking on to where they were left
+    us trailing behind; the caller aims again at where they are now)."""
     def close(me: dict[str, Any]):
         p = find_player(bot.snap(), name)
         if p is None:
             return False
-        return _dist(me, p) <= NEAR or math.hypot(p["x"] - cell[0], p["y"] - cell[1]) > GAP
+        return _dist(me, p) <= near or math.hypot(p["x"] - cell[0], p["y"] - cell[1]) > GAP
     return bot.walk_to(cell, near=close)
 
 
@@ -140,12 +143,16 @@ def teammate_position(bot: Bot, name: str):
     return None
 
 
-def teleport(bot: Bot, name: str, them: dict[str, Any] | None = None) -> bool:
+def teleport(bot: Bot, name: str, them: dict[str, Any] | None = None, *, verified_leader: bool = False) -> bool:
     """Shift+P to the team leader, when that may be our player. True when it put us within
     LEADER_NEAR of them. them: where they are, when known (decides who leads from a refusal)."""
     tp = bot.__dict__.setdefault("_teleport", {"off": None, "next": 0.0, "not_leader": set()})
     who = name.strip().lower()
     now = clock_for(bot).time()
+    if verified_leader:
+        tp["off"] = None
+        tp["not_leader"].discard(who)
+        tp["server_cooldown"] = False
     if _agent(bot) < 25 or tp["off"] or now < tp["next"] or who in tp["not_leader"] or bot.in_fight:
         return False
     key = bot.p.get("teleport_key") or "shift+p"
@@ -169,6 +176,8 @@ def teleport(bot: Bot, name: str, them: dict[str, Any] | None = None) -> bool:
     wait = re.search(r"(\d+) seconds?;? teleport cooldown", text)
     if wait:
         tp["next"] = now + int(wait.group(1)) + 0.5
+        if verified_leader:
+            tp["server_cooldown"] = True
         return False
     if "not on this map" in text or "within 20 yards" in text:
         if far or ("not on this map" in text and them is not None):
@@ -237,6 +246,15 @@ def parse_location(text: str):
 def come_to(bot: Bot, name: str, map_id: int | None = None, cell: tuple[int, int] | None = None) -> str:
     """Walk up to the player. map_id / cell: where they said they are (`come <map>`, or the
     location key E's text). Returns a short answer for them."""
+    was = getattr(bot, "coming", False)
+    bot.coming = True            # they called: a dungeon we stand in may be left (dungeonhold.applies)
+    try:
+        return _come_to(bot, name, map_id, cell)
+    finally:
+        bot.coming = was
+
+
+def _come_to(bot: Bot, name: str, map_id: int | None, cell: tuple[int, int] | None) -> str:
     looked: Sighting | None = None
     went_to_cell = False
 
@@ -337,11 +355,26 @@ def help_target(bot: Bot, snap: dict[str, Any], p: dict[str, Any]):
     """A monster the team is fighting: within HELP of the player or of a teammate in view, and
     struck by a player, wounded, or attacking us; nearest to the player first. It used to be only
     the player's own wounded monsters, so a follower stood by while the rest of the team fought
-    (players asked why it was so slow)."""
+    (players asked why it was so slow).
+    The player's choices (followopts): a follower that only heals never fights; with help off only
+    what attacks us is fought; with pull, also anything within that many tiles of the player,
+    before anyone hits it; the skip names never."""
+    if followopts.heal_only(bot):
+        return None
     hitting = bot.attackers()
     team = [p] + [m for m in teamheal.mates(bot, snap) if m.get("id") != p.get("id")]
-    mobs = [e for e in bot.targets(snap) if any(_dist(e, t) <= HELP for t in team)
-            and (e["id"] in hitting or e.get("hp", 0) < e.get("maxhp", 0) or _struck(bot, e["id"]))]
+    helps, pull = followopts.helps_team(bot), followopts.pull(bot)
+
+    def theirs(e: dict[str, Any]) -> bool:
+        if e["id"] in hitting:
+            return True
+        if pull is not None and _dist(e, p) <= pull:
+            return True               # (a choice of its own: with the team's fights left alone too)
+        if not helps:
+            return False
+        return (any(_dist(e, t) <= HELP for t in team)
+                and (e.get("hp", 0) < e.get("maxhp", 0) or _struck(bot, e["id"])))
+    mobs = [e for e in bot.targets(snap, skip=followopts.skip(bot)) if theirs(e)]
     return min(mobs, key=lambda e: _dist(e, p)) if mobs else None
 
 
@@ -357,30 +390,40 @@ def _exit_taken(mid: int, seen: tuple[float, float]) -> dict[str, Any] | None:
     return best[1] if best else None
 
 
-def follow(bot: Bot, name: str):
+def follow(bot: Bot, name: str, opts: dict[str, Any] | None = None):
     """Stay with the player until stopped: catch up when they move off, help with their fights,
     and go along when they change map. After LOST seconds without any sign of them, or with no way
-    to them, it waits and teleports to the team leader (_wait_for_leader): only the user stops it."""
+    to them, it waits and teleports to the team leader (_wait_for_leader): only the user stops it.
+    opts: a script line's options for this follow (followopts), before the character's settings."""
     bot.log(_("following {name}", name=name), speak=True)
     # Buffs are held back while following (the leader may not want them, and each one costs a
     # global cooldown and mana); the `buff` message turns them on for this follow.
-    bot.following = name
     try:
+        bot.following = name
+        bot.follow_opts = dict(opts or {})
+        if followopts.role(bot) != "both":
+            bot.log(_("{role} while following", role=_(ROLE_SAID[followopts.role(bot)])))
+        if followopts.heal_only(bot) and teamheal.heal_reach(bot) is None:
+            bot.log(_("healing only while following, but this character has no team heal on a key (or healing "
+                      "teammates is off on the Team tab): it will only follow"), speak=True)
         _follow(bot, name)
     finally:
         bot.following = None
+        bot.follow_opts = {}
 
 
 def _follow(bot: Bot, name: str):
     seen: tuple[int, float, float] | None = None     # (map id, x, y) where we last saw them
     lost_since = None
     searched = False            # walked to where one of our games last saw them
+    dungeon: Any = None         # the dungeon we were in at the last look (None: not in one)
     while True:
         bot.check()
         try:
             snap = bot.snap()
             me = bot.look_after(snap["self"])
             here = snap_map(snap)
+            dungeon = _out_of_dungeon(bot, dungeon, here)
             p = find_player(snap, name)
             if teamheal.look_after(bot, snap):
                 continue
@@ -421,6 +464,16 @@ def _follow(bot: Bot, name: str):
             lost_since, seen, searched = None, None, False
 
 
+def _out_of_dungeon(bot: Bot, was: Any, here: Any) -> Any:
+    """The dungeon we are in now (None: none). Just put out of one (the leader's way out, its end
+    chest, a death): the experience card the game ran on the way in is paused again, with
+    xp_card_pause on - following never pauses or uses a card otherwise."""
+    now = here if xpcard.dungeon_map(here) else None
+    if was is not None and now is None:
+        xpcard.left_dungeon(bot, _("out of {map}", map=atlas.label(was)))
+    return now
+
+
 def _wait_for_leader(bot: Bot, name: str, why: str) -> None:
     """No way to the player we know of: stay put (fighting what attacks us) and press Shift+P to
     the team leader whenever the game allows, until it takes us there, the player comes into view,
@@ -441,9 +494,10 @@ def _wait_for_leader(bot: Bot, name: str, why: str) -> None:
     told_off = False
     while True:
         bot.check()
-        if bot.attackers():
+        if bot.attackers() and not followopts.heal_only(bot):    # (a healer only: no fight, it waits on)
+            # then on to the teleport and the sleep: one it won't fight (a boss, a skip name) still
+            # hitting us would otherwise make this a loop that never rests
             bot.fight_back()
-            continue
         if bot.map_id() != start_map:
             return
         them = find_player(bot.snap(), name)
@@ -461,6 +515,11 @@ def _wait_for_leader(bot: Bot, name: str, why: str) -> None:
         bot.sleep(WAIT_LOOK)
 
 
+def keep(bot: Bot) -> int:
+    """Tiles kept from the player (followopts.distance: the player's choice, inside the heal's reach)."""
+    return followopts.distance(bot, teamheal.heal_reach(bot))
+
+
 def _keep_up(bot: Bot, name: str, snap: dict[str, Any], me: dict[str, Any], p: dict[str, Any]):
     """The player is in view: help with their fight, else catch up (by the teleport phrase when
     far), else wait a moment."""
@@ -468,10 +527,12 @@ def _keep_up(bot: Bot, name: str, snap: dict[str, Any], me: dict[str, Any], p: d
     if mob:
         bot.fight(mob)
         return
-    if _dist(me, p) > TELEPORT_FROM and teleport(bot, name, p):
+    near = keep(bot)
+    # (never inside the distance the player chose: Shift+P lands us right beside them)
+    if _dist(me, p) > max(TELEPORT_FROM, near + GAP) and teleport(bot, name, p):
         return
-    if _dist(me, p) > GAP:
-        _walk_up(bot, name, _beside(bot, p))
+    if _dist(me, p) > near + (GAP - NEAR):
+        _walk_up(bot, name, _beside(bot, p), near)
         return
     bot.sleep(0.3)
 

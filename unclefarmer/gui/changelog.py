@@ -8,7 +8,7 @@ import wx
 
 from .. import updater
 from ..i18n import _
-from .common import Dialog, markdown_text, ok_cancel, screen_area
+from .common import Dialog, MARGIN, markdown_text, ok_cancel, screen_area
 
 
 class ChangelogDialog(Dialog):
@@ -26,11 +26,11 @@ class ChangelogDialog(Dialog):
                                       "stable release, and it can break.")
             summary = wx.StaticText(self, label=message)
             summary.Wrap(min(self.FromDIP(640), screen_area(self).width - self.FromDIP(56)))
-            layout.Add(summary, 0, wx.EXPAND | wx.ALL, 8)
+            layout.Add(summary, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
         self.text = wx.TextCtrl(self, value=_("Loading the changelog…"), size=self.FromDIP(wx.Size(680, 350)),
                                 style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_WORDWRAP)
         self.text.SetName(_("Changelog"))
-        layout.Add(self.text, 1, wx.EXPAND | wx.ALL, 8)
+        layout.Add(self.text, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, MARGIN)
         if release is not None:
             ok_cancel(self, layout, ok_label=_("&Update now"))
             self.FindWindow(wx.ID_OK).Disable()
@@ -38,7 +38,7 @@ class ChangelogDialog(Dialog):
             row = self.CreateStdDialogButtonSizer(wx.CLOSE)
             self.FindWindow(wx.ID_CLOSE).Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
             self.SetEscapeId(wx.ID_CLOSE)
-            layout.Add(row, 0, wx.EXPAND | wx.ALL, 8)
+            layout.Add(row, 0, wx.EXPAND | wx.ALL, MARGIN)
         self.SetSizerAndFit(layout)
         self.text.SetFocus()
         threading.Thread(target=self._load, daemon=True).start()

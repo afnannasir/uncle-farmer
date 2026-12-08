@@ -149,7 +149,8 @@ class TalkMixin(FrameParts):
                 del self.chats[pid]
         for pid in live:
             if pid not in self.chats:
-                f = chat.Feed(pid, lambda feed, line: wx.CallAfter(self.chat_line, feed.pid, line))
+                f = chat.Feed(pid, lambda feed, line: wx.CallAfter(self.chat_line, feed.pid, line),
+                              lambda feed: wx.CallAfter(self.chat_names, feed.pid))
                 self.chats[pid] = f
                 f.start()
 
@@ -166,7 +167,8 @@ class TalkMixin(FrameParts):
         if mine or self.game_in_front(pid):
             return              # the player is in that game's window: no tones, nothing read out
         if line["channel"] == chat.PRIVATE:
-            trusted = trust.from_settings(self.s).has(line["name"], line.get("peer_id"))
+            server = settings.profile_server(self.character(pid) or "")
+            trusted = trust.from_settings(self.s, server).has(line["name"], line.get("peer_id"))
             tones.play(self.s.get("chat_tone_trusted", "chime") if trusted else self.s.get("chat_tone_others", "ding"))
             return              # read out (or not) by the private messages settings, as before
         when = self.s.get("chat_read", "open")
@@ -174,6 +176,11 @@ class TalkMixin(FrameParts):
             return
         if line["channel"] in self.s.get("chat_speak", chat.SPEAK_DEFAULT):
             speech.speak(line_text(line))           # no time: who and what is what matters
+
+    def chat_names(self, pid: int) -> None:
+        w = self.chat_windows.get(pid)
+        if w:
+            w.names_learnt()
 
     def open_chat(self) -> None:
         pid = self.selected_pid()
@@ -190,7 +197,8 @@ class TalkMixin(FrameParts):
 
     def edit_messages(self) -> None:
         from ..messages import MessagesDialog
-        with MessagesDialog(self, self.s) as d:
+        # new trusted names get the selected character's server (trust.with_server)
+        with MessagesDialog(self, self.s, settings.profile_server(self.selected_profile() or "")) as d:
             if d.ShowModal() == wx.ID_OK:
                 save_file(self, settings.save_app, self.s)
 

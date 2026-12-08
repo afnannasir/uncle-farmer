@@ -194,6 +194,14 @@ def user_dirs(_user_base: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(messages, "MESSAGES_DIR", os.path.join(app, "messages"))
     monkeypatch.setattr(messages, "REPLIES_FILE", os.path.join(app, "messages", "replies.txt"))
     monkeypatch.setattr(messages, "GOODBYES_FILE", os.path.join(app, "messages", "goodbyes.txt"))
+    from unclefarmer import gameids, learnids
+    gameids.forget()            # no table read for another test's folders
+    # each test notes the game's numbers apart: nothing a test noted is saved when Python exits
+    monkeypatch.setattr(learnids, "_notes", learnids.Notes())
+    from unclefarmer import playernames
+    monkeypatch.setattr(playernames, "store", playernames.Store())       # and the players' names
+    from unclefarmer.engine import npccheck
+    monkeypatch.setattr(npccheck, "store", npccheck.Store())             # and the NPCs talked to
 
 
 @pytest.fixture
@@ -208,9 +216,19 @@ def sim_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Callab
     monkeypatch.setattr(stats, "RESULTS", str(tmp_path / "results"))
     jsonio.save(paths.SETTINGS, {"daily_stop": False})
     games: list[simgame.SimGame] = []
+    # The pretend game's map is a walled cave from the game's data (Spider cave, 1503 by default) that
+    # stands in for a farming map: it isn't a dungeon the bot must wait in (engine/dungeonhold.py).
+    from unclefarmer.engine import dungeonhold
+    real_kept = dungeonhold.kept
+    sim_maps: set[int] = set()
+
+    def kept(mid: int) -> str | None:
+        return None if int(mid) in sim_maps else real_kept(mid)
+    monkeypatch.setattr(dungeonhold, "kept", kept)
 
     def new_game(seed: int = 7, map_id: int = 1503, monsters: int = 12) -> simgame.SimGame:
         g = simgame.SimGame(paths.AGENT_RUN, map_id=map_id, seed=seed, monsters=monsters)
+        sim_maps.add(int(map_id))
         games.append(g)
         return g
     yield new_game

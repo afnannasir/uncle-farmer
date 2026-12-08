@@ -31,7 +31,7 @@ from ..errors import carry_on
 from ..i18n import N_, _
 from ..link import AgentError
 from . import activities, keyboard, town
-from .botparts.base import GameBroken, Stopped
+from .botparts.base import GameBroken, Stopped, WrongCharacter
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -144,17 +144,17 @@ def action_text(b: Bot, action: str) -> str:
 
 
 def step_farms(b: Bot, action: str) -> bool:
-    """Does the step farm (a dungeon, or a saved script with a farm or dungeon line)? Such a step
-    is held to the day's farming window like any farming run. A script that can't be read or
-    parsed farms nothing: running it fails on its own."""
-    if action in dict(JOBS):
+    """Does the step farm on public maps (a saved script with a farm line)? Such a step is held to the
+    day's farming window like any farming run; a dungeon isn't (it spends no drop time). A script that
+    can't be read or parsed farms nothing: running it fails on its own."""
+    if action in dict(JOBS) or action == "dungeon":
         return False
     from .script import ScriptError, parse
     try:
         main, subs, _on_stop = parse(action_text(b, action))
     except (Stopped, ScriptError, ValueError):
         return False
-    return farms(main, subs)
+    return farms_public(main, subs)
 
 
 def run_action(b: Bot, action: str) -> None:
@@ -195,16 +195,36 @@ def farms(nodes: list[Any], subs: dict[str, list[Any]] | None = None) -> bool:
     return False
 
 
+def farms_public(nodes: list[Any], subs: dict[str, list[Any]] | None = None) -> bool:
+    """Does a parsed script have a farm or follow line, however deep? Only killing monsters on public
+    maps spends the day's drop time (a dungeon, gathering or a tool doesn't; following a leader does),
+    so only such a script is held to the daily stop and to the drop time left."""
+    todo: list[Any] = list(nodes) + [n for body in (subs or {}).values() for n in body]
+    while todo:
+        node = todo.pop()
+        if getattr(node, "kind", "") in ("farm", "follow"):
+            return True
+        todo.extend(getattr(node, "body", []) or [])
+        for _cond, body in getattr(node, "branches", []) or []:
+            todo.extend(body)
+    return False
+
+
 HERE = 0                 # first_farm_map: the first farm line names no map, so it farms where it stands
 
 
-def first_farm_map(nodes: list[Any], subs: dict[str, list[Any]] | None = None) -> int | None:
+def first_farm_map(nodes: list[Any], subs: dict[str, list[Any]] | None = None,
+                   done: Callable[[Any], bool] | None = None) -> int | None:
     """The map a parsed script farms on first: its first farm line, in reading order and however
     deep in its blocks (a plan's spots sit inside a repeat), then its subs'. HERE when that line
-    names no map; None when the script first goes into a dungeon, or doesn't farm."""
+    names no map; None when the script first goes into a dungeon, or doesn't farm. done(node): a
+    farm line the run will skip at once (its until= already true - a spot whose share of the drop
+    time is used up), passed over as the run passes over it."""
     def walk(body: list[Any]) -> tuple[bool, int | None]:
         for node in body:
             kind = getattr(node, "kind", "")
+            if kind == "farm" and done is not None and done(node):
+                continue
             if kind == "farm":
                 mid = (getattr(node, "opts", {}) or {}).get("map")
                 if isinstance(mid, str):
@@ -291,7 +311,7 @@ def run_stage(b: Bot, stage: str, log: Callable[..., None], stopped: Callable[[]
         try:
             run_step(b, job, farming_window, log)
             done.append((job, True))
-        except GameBroken:
+        except (GameBroken, WrongCharacter):
             done.append((job, False))
             if stage == "before":
                 raise

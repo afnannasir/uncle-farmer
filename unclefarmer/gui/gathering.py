@@ -14,7 +14,7 @@ import wx
 from .. import atlas, settings
 from ..engine import gathering
 from ..i18n import _
-from .common import (Dialog, Reader, standing, with_code, Form, buttons, error, group, info, labeled, modal, opens,
+from .common import (CONTROL_GAP, Dialog, Reader, standing, with_code, Form, buttons, error, group, info, labeled, modal, opens,
                      page, popup_actions, save_file, tabs)
 from .crafting import CHECK, START
 from .plan import NOT_SEEN
@@ -50,7 +50,7 @@ class GatheringDialog(Dialog):
         nb = tabs(self)
 
         panel, box = page(nb, _("Gangs"))
-        box.Add(wx.StaticText(panel, label=line), 0, wx.BOTTOM, 6)
+        box.Add(wx.StaticText(panel, label=line), 0, wx.BOTTOM, CONTROL_GAP)
         f = group(panel, box, _("Gangs' production areas (a Lake, Mining Area or Herbal Garden)"), 1)
         self.gang = f.check(_("Gather in &gangs' areas first, each once a game day (30 minutes inside)"), c["gang"])
         self.gangs: list[str] = list(gathering.gangs(c))
@@ -83,6 +83,9 @@ class GatheringDialog(Dialog):
         panel, box = page(nb, _("Selling"))
         f = group(panel, box, _("The collection"))
         self.sell = f.check(_("&Sell what is gathered to the Aquaculture, Ore or Herb Buyer"), c["sell"])
+        self.store = f.check(_("Pu&t it in the Storehouse instead of selling it (to sell at the market later)"),
+                             bool(c.get("store")))
+        self.sell_before_outside = f.check(_("Always Sell Gathering Before Going Outside"), c["sell_before_outside"])
         self.full = f.choice(_("When the bag is &full outside:"),
                              [_("Sell it and come back"), _("Stop")], WHEN_FULL.index(c["when_full"])
                              if c["when_full"] in WHEN_FULL else 0)
@@ -277,7 +280,8 @@ class GatheringDialog(Dialog):
                         outside=self.outside.GetValue(),
                         known_places=self.known.GetValue(), above=self.above.GetValue(),
                         place=self.choices[i] if 0 < i < len(self.choices) else "", places=self.own,
-                        sell=self.sell.GetValue(), when_full=WHEN_FULL[self.full.GetSelection()],
+                        sell=self.sell.GetValue(), store=self.store.GetValue(), sell_before_outside=self.sell_before_outside.GetValue(),
+                        when_full=WHEN_FULL[self.full.GetSelection()],
                         free_load=self.free.GetValue(), stop_vitality=self.vitality.GetValue(),
                         minutes=self.minutes.GetValue())
         self.p["gathering"] = self.cfg

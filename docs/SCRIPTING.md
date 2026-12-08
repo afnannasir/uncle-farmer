@@ -227,7 +227,7 @@ The first example farms Wolf Prairie for 30 minutes. The second stops after 200 
 
 By default, the bot wanders around the map at random. You can change this with `patrol=`.
 
-    patrol=<random|full|quick|short>
+    patrol=<random|full|quick|short|points>
 
 Here is what each option does:
 
@@ -235,12 +235,22 @@ Here is what each option does:
 - `full` follows a patrol loop that passes close to every spot on the map.
 - `quick` follows a shorter loop that passes close to most spots.
 - `short` takes the shortest lap that keeps nearly the whole map within 40 walking steps. This is especially useful in mazes, such as turkey cave.
+- `points` goes round your own points, in order, then from the first again. Give them with `points=`, up to 10, each as `x,y`, separated by semicolons. `points=` alone means `patrol=points`.
 
 When using a patrol loop, monsters more than 40 walking steps away are left alone until the next lap brings your character close enough.
 
 For example:
 
     farm map="Wolf Prairie" patrol=full
+    farm map="Margit Rainforest" points=120,80;150,90;180,140
+
+### Keeping out of a part of the map
+
+Use `nogo=` for circles the bot keeps out of: no monster inside one is looked for, and the patrol
+never heads into one. A monster that attacks your character from inside is still fought. Each circle
+is `x,y,radius`, separated by semicolons.
+
+    farm map="Margit Rainforest" nogo=26,219,45
 
 ### Limiting the farming area
 
@@ -484,6 +494,29 @@ These values help you keep track of what your character has accomplished during 
 
 For `shards_gained`, every shard picked up counts, even if it was later thrown away.
 
+### Checking what is around you
+
+| Name | What it tells you |
+|---|---|
+| `boss` | The name of the nearest field boss in view, or `""` when there is none |
+| `boss_dist` | How many tiles away that boss is, `-1` when there is none |
+| `in_dungeon` | `true` inside a dungeon, `false` elsewhere |
+| `bag_pct` | How full the bag is, by weight, as a percentage; `-1` until the character sheet has said |
+| `deaths` | How many times the character died during this run |
+
+The `near()` function tells you how far another player is:
+
+    near("<player name>")
+
+It gives the tiles to that player when they are in view (the whole name, in any case), and `-1` when they aren't. Mind the `-1`: `near("Tank") < 10` is also true when the tank is out of sight, and `boss_dist < 20` when there is no boss - write `near("Tank") >= 0 and near("Tank") < 10`, or `boss != "" and boss_dist < 20`. Each of these reads the game when it is used, so a `stop_when` rule with them reads it at every look. For example:
+
+    if boss != ""
+      chat team {boss} is here, at {boss_dist} tiles
+    end
+    if near("Tank") < 0
+      say my tank is out of sight
+    end
+
 ### Checking items in your bag
 
 The `bag()` function tells you how many of a particular item you currently have.
@@ -508,6 +541,7 @@ Uncle Farmer also provides a few useful mathematical functions.
 | `abs(x)` | Returns the absolute value of a number |
 | `round(x)` | Rounds a number |
 | `int(x)` | Converts a value to an integer |
+| `near("name")` | The tiles to that player in view, `-1` when not in view |
 
 For example, `random(1, 10)` gives you a random whole number from 1 to 10.
 
@@ -804,6 +838,8 @@ If you've configured these tools in Uncle Farmer, you can run them directly from
     gem_breaker check  only look: say what would be broken, break nothing
     potion_maker       make and fuse potions as set up in Tools, Potion Maker
     potion_maker check only look: read the Pharmacist's fees, make and buy nothing
+    craft_equipment    craft the list set up in Tools, Craft equipment
+    craft_equipment check  only look: read each line's fee at the artisan, craft and buy nothing
     enhance            run the Equipment Enhancer as set up in Tools
     enhance check      only look
 
@@ -833,6 +869,7 @@ You can use `only=` to choose which chores to run. The available names are:
 - `pet_rebirth`
 - `donation`
 - `construction`
+- `firing` (the daily shot of each turret the character keeps)
 - `feed`
 - `contribution_chests`
 - `secret_room`
@@ -845,7 +882,7 @@ This runs only the bank and donation chores.
 
 ### Losing experience
 
-The `lose_xp` command dies to guards on purpose, as set under **Tools → XP loser**, until the next level needs at least the experience you set (or until it has lost as much as you set). Where it dies, at the nearest village or at the nearest guard, is that window's choice too. It also stops when the level can't reach the goal and, if you ticked it there, when a death costs too little.
+The `lose_xp` command dies to guards on purpose, as set under **Tools → XP loser**, until the next level needs at least the experience you set (or until it has lost as much as you set). Where it dies, at the nearest village or at the nearest guard, is that window's choice too. It also stops when the level can't reach the goal and, if you ticked it there, when a death costs too little. With **as much as is worth it**, the bot sets the goal and the number of deaths itself: it stops where a death would take less than 0.05% of the level.
 
     lose_xp          die to guards until the goal is met
     lose_xp check    only read the experience and look for guards; nothing changes
@@ -872,6 +909,13 @@ If you want to sell the gathered items separately, use:
     sell_collection all          visit all three types of buyer
 
 The available types are `fish`, `ore`, and `herb`. If the character has no gathering skill and no type is specified, the bot chooses buyers for the goods it recognizes in the bag.
+
+To buy collection items at the player market instead, as set in **Tools, Buy collection items** (the items, the most gold coins a unit, the day's count, and what to do afterwards), use:
+
+    buy_collection               buy, cheapest first, up to the day's count
+    buy_collection check         only say what it would buy
+
+It sells what it bought to the buyers of those items (not only the character's own gathering type) when the tool says so, and the day's count is kept for each character until 00:00 GMT.
 
 ### Managing shards and your bag
 
@@ -933,6 +977,12 @@ hangings, shawls, armors, belts, shoes, pant legs, handwears, rings, other equip
 collections, usable items. Without it the category comes from the market list (all goods when
 the item isn't on it). `pages=` reads at most that many pages.
 
+    market search mylist
+    market search mylist pages=5
+
+Looks for every item of the window's **My list** at once: each category they are in is read
+once, cheapest first, and each item keeps its own most a unit. `pages=` counts in each category.
+
     market seller 1234
     market seller 1234,5678 category=materials
 
@@ -948,6 +998,16 @@ buy, without buying. A lot still in its first hour on display is never bought.
 
 `market search` and `market buy` with nothing after them run the window's own search and the
 lots ticked there.
+
+### The arnebia transfer
+
+    transfer give
+    transfer take
+
+One half of a lap of **Tools, Arnebia transfer**, as set in its window: `give` is the payer's
+(buy, enhance, put in the Soul Storehouse), `take` the main character's (take out, break down,
+break the crystals, sell the shards). Each refuses to run as another character. The window runs
+both, lap after lap; a script is for doing one half by hand.
 
 ### Entering a dungeon
 
@@ -974,6 +1034,7 @@ Here are the available forms:
     survey everything            every map you can walk out of, farming fields too (it can take days)
     survey <map>                 one map
     survey here                  the map you are on, even one you can't walk to (your gang's base, a dungeon)
+    survey <any of these> brief  only each NPC's first menu: much quicker, and nothing in a menu is pressed
 
 **What does a survey collect?**
 
@@ -982,6 +1043,7 @@ A survey walks each map so every part of it comes into view. It records:
 - Every NPC, including the game's own description of it.
 - Every kind of monster, including its level.
 - Each NPC's menu and the information available through it.
+- With the newest agent, the game's own numbers for them: what the NPC looks like, the name the server gave it, and which service its menu belongs to.
 
 When reading menus, the bot only presses entries that show more information. It never selects an entry that buys, sells, takes, teleports, enters, or confirms.
 
@@ -1234,6 +1296,7 @@ Use this section when you need a quick reminder of a command or its syntax.
 ### Farming
 
     farm [map=<map>|map=best] [minutes=<N>] [kills=<N>] [patrol=<kind>] [area=<x1>,<y1>,<x2>,<y2>]
+         [points=<x,y;...>] [nogo=<x,y,radius;...>]
          [only=<names>] [skip=<names>] [elites=<fight|avoid>] [until=<condition>]
     triggers off                    this script does its own Before/After farming steps
 
@@ -1255,10 +1318,16 @@ Use this section when you need a quick reminder of a command or its syntax.
     enhance [check]
     chores [check] [only=...]
     bounties [check]
-    construction_scan [publish=<kind>|auto=<kind>]    kind: announcement, broadcast or system
+    construction_scan [publish=<kind>|auto=<kind>|then=<kind>] [lines=yes|no] [taken=yes|no]
+                                    kind: announcement, broadcast or system;
+                                    auto: scan, then publish (a character without a gang elder's rights stops at once);
+                                    then: the same, but such a character still scans and only publishing is left out;
+                                    lines: an announcement with a line to each highland (default: Tools, Construction scanner)
+                                    taken: also scan highlands taken from other gangs (default: Tools, Construction scanner)
     gather [check]
     lose_xp [check]
     sell_collection [fish|ore|herb|all]
+    buy_collection [check]
     sell_shards
     clean_bag
     update_shard_prices
@@ -1267,9 +1336,25 @@ Use this section when you need a quick reminder of a command or its syntax.
 
 ### Following players
 
-    follow <player>
+    follow <player> [role=heal|attack|both] [distance=N] [pull=N|off] [help=on|off] [skip="A, B"]
     come <player> [<map> [at x,y]]
     manage_team                     set the team up (Team tab), then manage it until the run is stopped
+
+The `follow` options are this follow's own choices; any left out comes from the character's Team tab
+(Following a leader):
+
+- `role=heal` heals only: the character never attacks, not even what attacks it. `role=attack` never
+  heals the team. `role=both` (the default) helps the fights and heals.
+- `distance=N` keeps N tiles (1 to 30) from the player; a character that heals never goes further than
+  its heal reaches.
+- `pull=N` also attacks what comes within N tiles (1 to 30) of the player, before anyone hits it;
+  `pull=off` waits until the team is fighting it.
+- `help=off` fights only what attacks the character, not the team's fights.
+- `skip="Bone Dragon, Lich"` never attacks these monsters, whatever they do.
+
+For example, a healer soloing a dungeon with its tank:
+
+    follow Tank role=heal distance=6 skip="Bone Dragon"
 
 ### Keys and healing
 
@@ -1277,15 +1362,41 @@ Use this section when you need a quick reminder of a command or its syntax.
     key <key> [ms]
     hold <key> <s>
     wait <s>
+    wait_until <condition> [timeout=<s>]
     heal
     hearthstone
+    use <item>
 
-`keyboard_profile` applies a named layout saved in **Tools → Keyboard Manager** for the character running the script. Quote names with spaces. The command applies saved slots, leaves omitted slots alone, and casts any selected preparation skills. Place the command before the activity that needs the layout. Run it out of combat with game menus closed.
+`wait_until` waits until the condition is true, looking twice a second, for at most the timeout (60
+seconds unless you give one, a day at most); then `wait_met` is `true` if it came true, `false` if the
+time ran out. Stop and Pause work while it waits; `stop_when` rules are looked at after it, as after
+`wait`.
+
+    wait_until hp_pct >= 90 timeout=120
+    if not wait_met
+      say still hurt after two minutes
+    end
+
+`use` uses an item from the bag, by its name (a potion, a scroll, a card); then `used` is `true` if it
+went, `false` if the item isn't there or the game didn't take it, and the log says so.
+
+`keyboard_profile` applies a named layout saved in **Tools → Keyboard Manager** for the character running the script: its own, its class's or everyone's (in that order when two have the same name). Quote names with spaces. The command applies saved slots, leaves omitted slots alone, and casts any selected preparation skills; what the character can't have (a skill not learned, an item, beast or pet it hasn't got) is left alone and named in the log. Place the command before the activity that needs the layout. Run it out of combat with game menus closed.
 
 ### Messages and values
 
     say <text>
+    chat <room> <text>
     set <name> = <value>
+
+`chat` writes a line on a chat channel of the game, with `{values}` worked out as in `say`. The room is
+one of `team`, `gang`, `international`, `global`, `map`, `nearby` or `private` (the private channel you
+joined). A line the game won't take (no international room joined, for instance) is said in the log
+and the script goes on. The game takes any line for the team or the gang: with no team it goes nowhere,
+and a character in no gang sends nothing to the gang. One room gets one line every 3 seconds at most (a
+loop with no `wait` would send many a second, and the game may mute a character for that: the next line
+waits its turn), and a line is cut to 300 characters.
+
+    chat team {boss} on {map_name} at {x}, {y}
 
 ### Stopping and ending a run
 

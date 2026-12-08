@@ -11,9 +11,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 
-msgid " (estimated: it includes shards)"
-msgstr " (estimado: incluye fragmentos)"
-
 msgid " (locked here)"
 msgstr " (bloqueado aquí)"
 
@@ -26,11 +23,25 @@ msgstr " ({rate} por hora)"
 msgid " ({rate} casts an hour)"
 msgstr " ({rate} lanzamientos por hora)"
 
-msgid " - estimated: it includes shards"
-msgstr " - estimado: incluye fragmentos"
+msgid " - {n} bought with no stored price, not counted"
+msgstr ""
 
-msgid " - {n} used up with no stored price, not counted"
-msgstr " - {n} consumidos sin precio guardado, no se cuentan"
+msgid "\"{keys}\": a shortcut needs a key besides Ctrl, Alt and Shift."
+msgstr "\"{keys}\": un atajo necesita una tecla además de Ctrl, Alt y Shift."
+
+msgid ""
+"\"{keys}\": the bot doesn't know the key {part}. Use a letter, a digit, F1 to F24, Pause, Space, Insert, Delete, Home, End, PageUp, PageDown or an arrow."
+msgstr ""
+"\"{keys}\": el bot no conoce la tecla {part}. Usa una letra, un número, F1 a F24, Pause, Space, Insert, Delete, Home, End, PageUp, PageDown o una flecha."
+
+msgid "\"{keys}\": write the keys joined by +, for example Ctrl+Shift+R."
+msgstr "\"{keys}\": escribe las teclas unidas por +, por ejemplo Ctrl+Shift+R."
+
+msgid "\"{keys}\": {part} isn't Ctrl, Alt or Shift."
+msgstr "\"{keys}\": {part} no es Ctrl, Alt ni Shift."
+
+msgid "\"{typed}\" isn't a highland number."
+msgstr ""
 
 msgid "&About Uncle Farmer"
 msgstr "&Acerca de Uncle Farmer"
@@ -47,6 +58,9 @@ msgstr "&Añadir"
 msgid "&Add a supply"
 msgstr "&Añadir un suministro"
 
+msgid "&Add a turret"
+msgstr ""
+
 msgid "&Add an item"
 msgstr "&Añadir un objeto"
 
@@ -56,6 +70,9 @@ msgstr "&Añadir filtro nuevo"
 msgid "&Add where I stand"
 msgstr "&Añadir donde estoy"
 
+msgid "&All the defaults"
+msgstr "Todo por &defecto"
+
 msgid "&Another character"
 msgstr "Otro person&aje"
 
@@ -64,6 +81,9 @@ msgstr "Responder &a desconocidos:"
 
 msgid "&Apply profile"
 msgstr "&Aplicar perfil"
+
+msgid "&Arnebia transfer"
+msgstr ""
 
 msgid "&Assistant (it kills for you; you can't fight in there):"
 msgstr "&Asistente (mata por ti; no puedes pelear allí):"
@@ -83,8 +103,14 @@ msgstr "&Bolsa y suministros"
 msgid "&Bot"
 msgstr "&Bot"
 
+msgid "&Bought today (the game's day, from 00:00 GMT):"
+msgstr "Comprados &hoy (día del juego, desde las 00:00 GMT):"
+
 msgid "&Browse"
 msgstr "Examinar (&B)"
+
+msgid "&Buy what is still missing at the market"
+msgstr ""
 
 msgid "&Call them by their name"
 msgstr "Llamarlos por su nombre (&C)"
@@ -104,8 +130,19 @@ msgstr "&Cueva:"
 msgid "&Change key"
 msgstr "&Cambiar tecla"
 
+msgid ""
+"&Change the medals for farming, before the run sets out (the medals not ticked come off)"
+msgstr ""
+
+msgid ""
+"&Change the talents for farming, at the nearest talent master before the run sets out"
+msgstr ""
+
 msgid "&Character"
 msgstr "Personaje (&C)"
+
+msgid "&Character chain"
+msgstr ""
 
 msgid "&Character:"
 msgstr "Personaje (&C):"
@@ -122,6 +159,9 @@ msgstr "&Comprobar (F5)"
 msgid "&Check only"
 msgstr "Solo &comprobar"
 
+msgid "&Circles (x,y,radius; ...):"
+msgstr ""
+
 msgid "&Close"
 msgstr "&Cerrar"
 
@@ -131,15 +171,13 @@ msgstr "&Cerrar las ventanas que el juego abre solo"
 msgid "&Commands for trusted players"
 msgstr "&Comandos para jugadores de confianza"
 
-msgid ""
-"&Construction builds a day (the game allows 2; free, each pays contribution and arnebia):"
-msgstr ""
-"&Construcciones al día (el juego permite 2; gratis, cada una paga contribución y arnebia):"
-
 msgid "&Copy the address"
 msgstr "&Copiar la dirección"
 
 msgid "&Create my team when the run starts, if I'm in none"
+msgstr ""
+
+msgid "&Crude"
 msgstr ""
 
 msgid "&DETERMINISTIC: stop the sequence if this action fails"
@@ -193,8 +231,15 @@ msgstr "Correo &electrónico:"
 msgid "&Enabled"
 msgstr "Activado (&E)"
 
+msgid ""
+"&End a line as soon as one of these grades comes (a normal recipe makes any grade):"
+msgstr ""
+
 msgid "&End:"
 msgstr "Fin (&E):"
+
+msgid "&Enhance each piece to (+1 to +5):"
+msgstr ""
 
 msgid "&Equipment Enhancer"
 msgstr "Mejorador de &equipo"
@@ -224,6 +269,12 @@ msgstr "Buscar el juego en ejecución (&F)"
 msgid "&Find:"
 msgstr "Buscar (&F):"
 
+msgid "&Fire at it even when another gang occupies it"
+msgstr ""
+
+msgid "&Fire each turret once a game day"
+msgstr ""
+
 msgid "&Fix the speed of voice messages the game plays by itself"
 msgstr ""
 "Corregir la velocidad de los mensajes de voz que el juego reproduce solo (&F)"
@@ -242,6 +293,10 @@ msgstr "Jue&gos:"
 
 msgid "&Gang name (another gang's):"
 msgstr "Nombre de la pandilla (de otra pandilla) (&G):"
+
+msgid ""
+"&Gang's name, exactly as the turret's list of gangs shows it, capitals too:"
+msgstr ""
 
 msgid "&Gem Maker"
 msgstr "Creador de &gemas"
@@ -293,11 +348,20 @@ msgstr "Ayuda (&H)"
 msgid "&Highest gem level to break:"
 msgstr ""
 
+msgid "&Highland number:"
+msgstr ""
+
 msgid "&History"
 msgstr "&Historial"
 
+msgid "&How many (0: as many as it can):"
+msgstr ""
+
 msgid "&How many:"
 msgstr "Cuántos (&H):"
+
+msgid "&How:"
+msgstr "&Cómo:"
 
 msgid "&Import"
 msgstr "&Importar"
@@ -314,16 +378,30 @@ msgstr "&Instalar"
 msgid "&Items for sale (Enter searches):"
 msgstr ""
 
+msgid "&Items to buy (the market's collections):"
+msgstr "&Objetos a comprar (colecciones del mercado):"
+
+msgid "&Keep a piece with a bonus, whatever its grade"
+msgstr ""
+
 msgid "&Keep at least this many of each gem and level:"
 msgstr ""
 
 msgid "&Keep at least this many of each level:"
 msgstr "Conservar al menos esta cantidad de cada nivel (&K):"
 
+msgid "&Keep pieces with a bonus (\"plus\" in their details, the G key)"
+msgstr ""
+
 msgid ""
 "&Keep this many crystals in the bag before starting (0: only as needed):"
 msgstr ""
 "Tener esta cantidad de cristales en la bolsa antes de empezar (0: solo los necesarios) (&K):"
+
+msgid ""
+"&Keep this many tiles from the player (no further than my heal reaches):"
+msgstr ""
+"Mant&enerse a este número de casillas del jugador (no más allá del alcance de mis curas):"
 
 msgid "&Keep:"
 msgstr "Conservar (&K):"
@@ -333,6 +411,9 @@ msgstr "Gestor de teclado (&K)"
 
 msgid "&Keyboard shortcuts"
 msgstr "Atajos de teclado (&K)"
+
+msgid "&Keys (for example Ctrl+Shift+R or F7; empty: none):"
+msgstr "&Teclas (por ejemplo Ctrl+Shift+R o F7; vacío: ninguna):"
 
 msgid "&Keys the bot presses:"
 msgstr "Teclas que pulsa el bot (&K):"
@@ -346,6 +427,15 @@ msgstr "Idioma (&L):"
 msgid "&Leave a team another player leads when the run starts"
 msgstr ""
 
+msgid "&Leave the map for a while when a boss keeps coming back"
+msgstr "Sa&lir del mapa un rato cuando un jefe sigue volviendo"
+
+msgid "&Legendary"
+msgstr ""
+
+msgid "&Let every character farm again today"
+msgstr ""
+
 msgid "&Let it shut down"
 msgstr "Dejar que se apague (&L)"
 
@@ -354,6 +444,9 @@ msgstr "Nive&l:"
 
 msgid "&Log"
 msgstr "Registro (&L)"
+
+msgid "&Log back in now"
+msgstr ""
 
 msgid "&Log:"
 msgstr "Registro (&L):"
@@ -374,6 +467,9 @@ msgstr "&Mapa:"
 msgid "&Market searcher and buyer"
 msgstr ""
 
+msgid "&Material:"
+msgstr ""
+
 msgid "&Messages"
 msgstr "&Mensajes"
 
@@ -382,6 +478,9 @@ msgstr "&Mensajes:"
 
 msgid "&Most a unit (0 = any):"
 msgstr ""
+
+msgid "&Most gold coins a unit:"
+msgstr "&Máximo de monedas de oro por unidad:"
 
 msgid "&Movement:"
 msgstr "&Movimiento:"
@@ -395,8 +494,8 @@ msgstr "Silenciar este juego (&M)"
 msgid "&Muted Sounds:"
 msgstr "Sonidos silenciados (&M):"
 
-msgid "&Names or ids (separated by commas):"
-msgstr "&Nombres o identificadores (separados por comas):"
+msgid "&Names or ids, separated by commas (Kim@S1: trusted on S1 only):"
+msgstr "&Nombres o ids, separados por comas (Kim@S1: de confianza solo en S1):"
 
 msgid "&Never fight:"
 msgstr "&Nunca pelear:"
@@ -425,6 +524,9 @@ msgstr "Pelear s&olo con (nombres, separados por comas):"
 msgid "&Open the chests that turn up while farming"
 msgstr "Abrir l&os cofres que aparecen mientras se farmea"
 
+msgid "&Open the file"
+msgstr "&Abrir el archivo"
+
 msgid ""
 "&Open the game again, log in and carry on where the run was (at most {n} times a day)"
 msgstr ""
@@ -432,10 +534,19 @@ msgstr ""
 msgid "&Open the log folder"
 msgstr "Abrir la carpeta de registr&os"
 
+msgid "&Other names (by commas, as the game writes them):"
+msgstr "Otros &nombres (separados por comas, como los escribe el juego):"
+
 msgid "&PK mode:"
 msgstr "Modo &PK:"
 
 msgid "&Pages at most (0 = all):"
+msgstr ""
+
+msgid "&Part to hit:"
+msgstr ""
+
+msgid "&Patrol points (x,y; x,y; ... up to 10):"
 msgstr ""
 
 msgid "&Pause"
@@ -446,6 +557,9 @@ msgstr "&Pausa entre teclas de ataque (segundos):"
 
 msgid "&People:"
 msgstr "&Personas:"
+
+msgid "&Perfect"
+msgstr ""
 
 msgid "&Period:"
 msgstr "&Periodo:"
@@ -458,6 +572,9 @@ msgstr ""
 
 msgid "&Pick from monsters near me"
 msgstr "Elegir entre los monstruos cercanos (&P)"
+
+msgid "&Piece:"
+msgstr ""
 
 msgid "&Place:"
 msgstr "Lugar (&P):"
@@ -472,6 +589,12 @@ msgid "&Practise for (minutes; 0: in, share, out; time inside uses drop time):"
 msgstr ""
 "&Practicar durante (minutos; 0: entrar, compartir, salir; el tiempo dentro consume tiempo de caída de recompensas):"
 
+msgid "&Prepare a report for the developers"
+msgstr "&Preparar un informe para los desarrolladores"
+
+msgid "&Press the keys..."
+msgstr ""
+
 msgid "&Private messages"
 msgstr "Mensajes &privados"
 
@@ -481,14 +604,23 @@ msgstr "Runas de &protección (un fallo conserva el nivel):"
 msgid "&Publish"
 msgstr ""
 
+msgid "&Quality of the recipe:"
+msgstr ""
+
 msgid "&Quick guide"
 msgstr "Guía rápida (&Q)"
+
+msgid "&Rare"
+msgstr ""
 
 msgid "&Read keys from the game"
 msgstr "Lee&r las teclas del juego"
 
 msgid "&Read new messages:"
 msgstr "Lee&r mensajes nuevos:"
+
+msgid "&Read the file again"
+msgstr "&Leer el archivo otra vez"
 
 msgid "&Refresh the market list"
 msgstr ""
@@ -525,6 +657,9 @@ msgstr ""
 
 msgid "&Results:"
 msgstr "&Resultados:"
+
+msgid "&Role while following:"
+msgstr "&Rol al seguir:"
 
 msgid "&Room (part of its name; empty: the highest level free room):"
 msgstr "Sala (pa&rte de su nombre; vacío: la sala libre de mayor nivel):"
@@ -563,6 +698,9 @@ msgstr ""
 msgid "&Sell shards by the bag manager's rules (when done, or when too heavy)"
 msgstr ""
 
+msgid "&Sell the collection to the town's buyers when done"
+msgstr "&Vender la colección a los compradores de la ciudad al terminar"
+
 msgid "&Sell what is gathered to the Aquaculture, Ore or Herb Buyer"
 msgstr "Vender lo recolectado al comprador de acuicultura, minerale&s o hierbas"
 
@@ -583,8 +721,14 @@ msgid ""
 msgstr ""
 "Disparar a los monstruos al alcance mientras camina hacia el &siguiente (un personaje que pelea desde lejos)"
 
+msgid "&Shortcuts:"
+msgstr "Ata&jos:"
+
 msgid "&Show the time after each message"
 msgstr "Mo&strar la hora después de cada mensaje"
+
+msgid "&Sophisticated"
+msgstr ""
 
 msgid "&Sounds:"
 msgstr "&Sonidos:"
@@ -622,8 +766,17 @@ msgstr "Probar fil&tro"
 msgid "&Then:"
 msgstr "Después (&T):"
 
+msgid "&Throw away the pieces of these grades as they come:"
+msgstr ""
+
 msgid "&Throw away:"
 msgstr "&Tirar:"
+
+msgid "&Tick the medals worn now, in both lists"
+msgstr ""
+
+msgid "&Tick the talents that are on now, in both lists"
+msgstr ""
 
 msgid "&Time (HH:MM, this computer's clock):"
 msgstr ""
@@ -633,6 +786,9 @@ msgstr "Hora (horas:minu&tos):"
 
 msgid "&Time limit"
 msgstr "Límite de &tiempo"
+
+msgid "&To craft, top to bottom:"
+msgstr ""
 
 msgid "&Tools"
 msgstr "Herramien&tas"
@@ -661,6 +817,12 @@ msgstr "&Ver como script"
 msgid "&Walk whenever the maps connect on foot"
 msgstr "Caminar siempre que los mapas se conecten a pie (&W)"
 
+msgid "&What it does:"
+msgstr ""
+
+msgid "&What to copy:"
+msgstr "&Qué copiar:"
+
 msgid "&What to do:"
 msgstr "Qué hacer (&W):"
 
@@ -672,6 +834,9 @@ msgstr "Dónde morir (&W):"
 
 msgid "&Who may join:"
 msgstr ""
+
+msgid "&Works:"
+msgstr "&Funciona:"
 
 msgid "&Write an email"
 msgstr "Escribir un correo (&W)"
@@ -687,6 +852,11 @@ msgstr "Perdedor de e&xperiencia"
 
 msgid "&Yes, switch language"
 msgstr "Sí, cambiar de idioma (&Y)"
+
+msgid ""
+"&Your own line, with %boss%, %map% and %pos% for the boss, the map and where it stands (empty: the bot's line, in English):"
+msgstr ""
+"Tu p&ropia línea, con %boss%, %map% y %pos% para el jefe, el mapa y dónde está (vacía: la línea del bot, en inglés):"
 
 msgid "&Your places:"
 msgstr "Tus lugares (&Y):"
@@ -717,9 +887,6 @@ msgstr "(Tomado de {twin}, del mismo tamaño.)"
 
 msgid "(a development build)"
 msgstr "(una versión de desarrollo)"
-
-msgid "(and {n} more with no price then)"
-msgstr "(y {n} más sin precio entonces)"
 
 msgid "(no plan yet)"
 msgstr ""
@@ -766,6 +933,10 @@ msgstr ""
 msgid ", {n} threads"
 msgstr ", {n} hilos"
 
+msgid ""
+"- stopped after {lot}: the game didn't say whether it was bought; look in the bag"
+msgstr ""
+
 msgid "1 chest opened"
 msgstr "1 cofre abierto"
 
@@ -804,6 +975,9 @@ msgstr ""
 msgid "A bot is running. Stop it and quit?"
 msgstr "Hay un bot en marcha. ¿Detenerlo y salir?"
 
+msgid "A character chain is already going."
+msgstr ""
+
 msgid "A city s&quare"
 msgstr "Una plaza de ciudad (&q)"
 
@@ -815,11 +989,38 @@ msgid ""
 msgstr ""
 "Un archivo que alcanza el tamaño indicado arriba se conserva como nombre.1, los más antiguos pasan a nombre.2 y así sucesivamente, y el más antiguo se elimina. El registro de ejecución del día se rota de la misma forma dentro de su día."
 
+msgid ""
+"A key that works from anywhere acts on the game in front when it is one of yours (the Games list selects it), and from any other program on the game selected in the list. The keys about the selected game (the next or previous one, its status, its window) keep the selection, so the next game, then the next, goes round the list even from inside a game."
+msgstr ""
+
+msgid ""
+"A line that can't be used is said when Uncle Farmer starts, and that action keeps its default."
+msgstr ""
+"Una línea que no se puede usar se avisa al iniciar Uncle Farmer, y esa acción mantiene su valor por defecto."
+
+msgid ""
+"A list's context menu moves the selected entry up or down, or removes it; Delete removes it too. A turret fires at the targets paired with it, then at the targets with no pair, then at the random gangs. A highland another gang occupies is left alone, unless its entry says to fire even when occupied (the context menu turns that on or off)."
+msgstr ""
+
+msgid ""
+"A name can belong to another player on another server: the names you add get the selected character's server (Kim@S1). A name or id without a server is trusted on every server."
+msgstr ""
+"Un nombre puede ser de otro jugador en otro servidor: los nombres que añades reciben el servidor del personaje seleccionado (Kim@S1). Un nombre o id sin servidor es de confianza en todos los servidores."
+
 msgid "A name for this place:"
 msgstr "Un nombre para este lugar:"
 
+msgid "A no-go circle of {r} tiles around {x}, {y} added."
+msgstr ""
+
+msgid "A piece to add"
+msgstr ""
+
 msgid "A plan named {name} already exists. Replace it?"
 msgstr "Ya existe un plan llamado {name}. ¿Reemplazarlo?"
+
+msgid "A report is already being prepared. Its message comes when it is saved."
+msgstr "Ya se está preparando un informe. Su mensaje llegará cuando se guarde."
 
 msgid ""
 "A scheduled plan starts in the game the character is logged in to, as the Start button would. A time missed while Uncle Farmer was closed doesn't run later; a game busy with another run waits up to 15 minutes."
@@ -835,8 +1036,27 @@ msgstr "Una parte del tiempo de &drop del día (se mantiene al reiniciar)"
 msgid "A sound's mute setting must be on or off."
 msgstr "El ajuste de silencio de un sonido debe ser activado o desactivado."
 
+msgid "A spot has 10 patrol points at most."
+msgstr ""
+
+msgid ""
+"A talent master (a city officer, such as Chancellor Bren or Guard Captain Suke) can switch talents. Each reset costs 200 arnebia for every talent point the talents put on take, even when nothing changes, so the bot only goes when the talents on aren't the ones ticked."
+msgstr ""
+
 msgid "A team dungeon: the game lets in groups of 2 to 3 players."
 msgstr "Una mazmorra de equipo: el juego admite grupos de 2 a 3 jugadores."
+
+msgid "A&dd a target"
+msgstr ""
+
+msgid "A&dd to the list"
+msgstr ""
+
+msgid "A&dd..."
+msgstr ""
+
+msgid "A&im at:"
+msgstr ""
 
 msgid "About the skill:"
 msgstr "Sobre la habilidad:"
@@ -879,6 +1099,12 @@ msgstr "Actividad:"
 msgid "Ad&vanced"
 msgstr "A&vanzado"
 
+msgid "Add a character to the chain"
+msgstr ""
+
+msgid "Add a circle aro&und me"
+msgstr ""
+
 msgid "Add a gang"
 msgstr "Añadir una pandilla"
 
@@ -889,20 +1115,51 @@ msgid "Add a gang to gather in, or untick gathering in gangs' areas."
 msgstr ""
 "Añade una pandilla en cuyo territorio recolectar, o desmarca la recolección en territorios de pandillas."
 
+msgid "Add a highland"
+msgstr ""
+
+msgid "Add a highland to fire at, or aim at our gang's area."
+msgstr ""
+
 msgid "Add a leftover matching shard for +20% (level 2 and up)"
 msgstr "Añadir un fragmento sobrante a juego para +20 % (nivel 2 en adelante)"
+
+msgid ""
+"Add a patrol point first (Add where I stand), or choose another movement."
+msgstr ""
+
+msgid "Add a pla&yer"
+msgstr ""
 
 msgid "Add a place"
 msgstr "Añadir un lugar"
 
+msgid "Add a random gang's &highland"
+msgstr ""
+
 msgid "Add a supply"
 msgstr "Añadir un suministro"
+
+msgid "Add a turret"
+msgstr ""
+
+msgid "Add a turret first."
+msgstr ""
+
+msgid "Add a turret this character keeps, or untick firing."
+msgstr ""
 
 msgid "Add an item"
 msgstr "Añadir un objeto"
 
+msgid "Add at least one character to the chain."
+msgstr ""
+
 msgid "Add at least one farming spot."
 msgstr "Añade al menos un punto de farmeo."
+
+msgid "Add at least one piece to the list."
+msgstr ""
 
 msgid "Add new filter"
 msgstr "Añadir filtro nuevo"
@@ -915,6 +1172,12 @@ msgstr "Añadir lo seleccionado a Sonidos guardados"
 
 msgid "Add to &filter list"
 msgstr "Añadir a la lista de &filtros"
+
+msgid "Add to this character's lists (what is only here stays)"
+msgstr "Añadir a las listas de este personaje (lo que solo está aquí se queda)"
+
+msgid "Add where I &stand"
+msgstr ""
 
 msgid "Added to the draft. Choose Save to apply."
 msgstr "Añadido al borrador. Elige Guardar para aplicar."
@@ -935,6 +1198,9 @@ msgstr "&Tras un límite de tiempo"
 
 msgid "After farming"
 msgstr "Después de farmear"
+
+msgid "After farming list"
+msgstr "Lista después de farmear"
 
 msgid "After the run, &stay in town and manage the team until I stop it"
 msgstr ""
@@ -969,11 +1235,17 @@ msgstr "Ya está en marcha."
 msgid "Also count se&llers (slow the first time)"
 msgstr ""
 
+msgid "Also repair highlands taken from other &gangs"
+msgstr "Reparar también los highlands tomados a otras &gangs"
+
 msgid "Also: {names}"
 msgstr "También: {names}"
 
 msgid "Always"
 msgstr "Siempre"
+
+msgid "Always Sell Gathering Before Going Outside"
+msgstr ""
 
 msgid ""
 "Always fight the &nearest monster (off: melee picks a calm one beside a pack)"
@@ -996,12 +1268,23 @@ msgstr "Otro personaje"
 msgid "Another gang's, by its name"
 msgstr "De otra pandilla, por su nombre"
 
-msgid "Another program is using the Pause key; the Pause shortcut won't work."
+msgid "Another gang's, by name"
 msgstr ""
-"Otro programa está usando la tecla Pausa; el atajo de Pausa no funcionará."
+
+msgid ""
+"Another program is using {keys}, so {action} works only in Uncle Farmer."
+msgstr ""
+"Otro programa usa {keys}, así que {action} solo funciona en Uncle Farmer."
 
 msgid "Answering"
 msgstr "Respondiendo"
+
+msgid "Anywhere, even inside the game"
+msgstr "En cualquier lugar, incluso dentro del juego"
+
+msgid ""
+"Applied keyboard profile {name}, except what couldn't be put on: {missed}."
+msgstr ""
 
 msgid "Applied keyboard profile {name}."
 msgstr "Perfil de teclado {name} aplicado."
@@ -1012,6 +1295,9 @@ msgstr ""
 
 msgid "Apply keyboard profile {name}"
 msgstr "Aplicar perfil de teclado {name}"
+
+msgid "Ar&ea:"
+msgstr ""
 
 msgid ""
 "Are you sure you want to kill this game?\n"
@@ -1025,18 +1311,33 @@ msgstr "Zona a mi al&rededor"
 msgid "Arnebia"
 msgstr "Arnebia"
 
-msgid ""
-"Arnebia paid out at shops and for fares: {n} (a bought item is an expense once it is used up)"
+msgid "Arnebia paid out while farming, fares included: {n}"
 msgstr ""
-"Arnebia pagada en tiendas y pasajes: {n} (un objeto comprado cuenta como gasto cuando se consume)"
+
+msgid "Arnebia the payer always &keeps:"
+msgstr ""
+
+msgid "Arnebia transfer"
+msgstr ""
+
+msgid "Arnebia transfer: logging {old} out for {new}"
+msgstr ""
 
 msgid ""
-"Arnebia spent on items used up (from the stored prices; bought items are not counted here):"
+"Arnebia transfer: the merchant sells no more for now - going on at {time}"
 msgstr ""
-"Arnebia gastada en objetos consumidos (según los precios guardados; los objetos comprados no se cuentan aquí):"
+
+msgid "Arnebia transfer: {name} {what}"
+msgstr ""
+
+msgid "As File, Settings, Speech and language says"
+msgstr "Como dice Archivo, Ajustes, Voz e idioma"
 
 msgid "As many as I can"
 msgstr "Tantos como pueda"
+
+msgid "As much as is worth it:"
+msgstr ""
 
 msgid "At a &clock time"
 msgstr "A una hora del reloj (&c)"
@@ -1044,12 +1345,19 @@ msgstr "A una hora del reloj (&c)"
 msgid "At a place I choose"
 msgstr "En un lugar que yo elija"
 
-msgid "At the shops' fixed prices:"
-msgstr "A los precios fijos de las tiendas:"
+msgid "At the &end of the chain:"
+msgstr ""
 
 msgid "Attack keys: enter keys separated by spaces, for example: j y . h"
 msgstr ""
 "Teclas de ataque: escribe las teclas separadas por espacios, por ejemplo: j y . h"
+
+msgid "Attack only: never heal the team"
+msgstr "Solo atacar: no curar nunca al equipo"
+
+msgid "Attack th&e monsters that come near the player before anyone hits them"
+msgstr ""
+"Atacar a los monstruos que se acercan al jugador antes de que nadie los &golpee"
 
 msgid "Automatic, by class"
 msgstr "Automático, según la clase"
@@ -1060,6 +1368,9 @@ msgstr ""
 msgid "Available sound IDs could not be read. Adding sounds is unavailable."
 msgstr ""
 "No se pudieron leer los IDs de sonido disponibles. No se pueden añadir sonidos."
+
+msgid "Back in after {minutes} minutes."
+msgstr ""
 
 msgid "Back where the run started"
 msgstr "De vuelta donde empezó la ejecución"
@@ -1078,6 +1389,9 @@ msgstr "Mérito de campo de batalla"
 
 msgid "Before farming"
 msgstr "Antes de farmear"
+
+msgid "Before farming list"
+msgstr "Lista antes de farmear"
 
 msgid "Before moving on to the next spot (only with more than one spot)"
 msgstr "Antes de pasar al siguiente punto (solo con más de un punto)"
@@ -1102,6 +1416,9 @@ msgstr "Entre combates"
 msgid "Binding for {key}"
 msgstr "Asignación para {key}"
 
+msgid "Bosses"
+msgstr "Jefes"
+
 msgid "Bot"
 msgstr "Bot"
 
@@ -1123,11 +1440,17 @@ msgstr ""
 msgid "Break them now?"
 msgstr ""
 
+msgid "Breakdown Equipment"
+msgstr ""
+
 msgid "Breaking can't be undone."
 msgstr ""
 
 msgid "Breaks {n} {item}."
 msgstr ""
+
+msgid "Bring the selected game to the &front"
+msgstr "Traer el juego seleccionado al &frente"
 
 msgid "Broadcast (with a sound)"
 msgstr ""
@@ -1153,11 +1476,33 @@ msgstr ""
 msgid "Build the S&upply Camp under construction"
 msgstr ""
 
+msgid "Busy - in a character chain. Send stop first."
+msgstr ""
+
+msgid "Busy - in the arnebia transfer. Send stop first."
+msgstr ""
+
 msgid "Busy - send stop first."
 msgstr "Ocupado: envía primero la orden de detener."
 
+msgid "Busy, one command at a time. Still on: {what}."
+msgstr ""
+
+msgid "Buy co&llection items"
+msgstr "Comprar objetos de co&lección"
+
+msgid "Buy collection items"
+msgstr "Comprar objetos de colección"
+
 msgid "Buy {lots} lots, {items} items, {gold} gold coins in all?"
 msgstr ""
+
+msgid ""
+"Buy {n} {shard} at the Shard Market, a bagful at a time, and put each bagful in the storehouse{cost}."
+msgstr ""
+
+msgid "Buying collection items"
+msgstr "Comprando objetos de colección"
 
 msgid "By item"
 msgstr ""
@@ -1168,14 +1513,23 @@ msgstr ""
 msgid "C&hannel:"
 msgstr "Canal (&h):"
 
+msgid "C&haracter:"
+msgstr ""
+
 msgid "C&hat"
 msgstr "C&hat"
 
 msgid "C&lock:"
 msgstr "Re&loj:"
 
+msgid "C&ommon"
+msgstr ""
+
 msgid "C&opy"
 msgstr "C&opiar"
+
+msgid "Call the team when there are more monsters than:"
+msgstr ""
 
 msgid "Cancel"
 msgstr "Cancelar"
@@ -1210,6 +1564,12 @@ msgstr "Cambiar tecla"
 msgid "Change target mode"
 msgstr "Cambiar el modo de objetivo"
 
+msgid "Change the &number"
+msgstr ""
+
+msgid "Change them in File, Keyboard shortcuts, or in {file}."
+msgstr "Cámbialos en Archivo, Atajos de teclado, o en {file}."
+
 msgid "Change&log"
 msgstr ""
 
@@ -1228,6 +1588,37 @@ msgstr "Canales"
 msgid "Character"
 msgstr "Personaje"
 
+msgid "Character chain"
+msgstr ""
+
+msgid "Character chain: couldn't close the game ({err})"
+msgstr ""
+
+msgid "Character chain: logging {old} out for {new}"
+msgstr ""
+
+msgid "Character chain: the game is closed"
+msgstr ""
+
+msgid "Character chain: the game stays open, a bot is running in it"
+msgstr ""
+
+msgid "Character chain: waiting for {name}'s game to come back"
+msgstr ""
+
+msgid "Character chain: {name} didn't start: {why}"
+msgstr ""
+
+msgid ""
+"Character chain: {name} has nothing to run (its plan or its Autopilot day isn't there) - left out today"
+msgstr ""
+
+msgid "Character chain: {name}, {what}"
+msgstr ""
+
+msgid "Character chain: {n} characters, one after the other"
+msgstr ""
+
 msgid "Character settings - {name}"
 msgstr "Ajustes del personaje - {name}"
 
@@ -1241,6 +1632,9 @@ msgstr "Hoja del personaje"
 
 msgid "Character:"
 msgstr "Personaje:"
+
+msgid "Characters, in &order:"
+msgstr ""
 
 msgid "Chat - {name}"
 msgstr "Chat - {name}"
@@ -1298,6 +1692,10 @@ msgstr ""
 msgid "Choose a character."
 msgstr "Elige un personaje."
 
+msgid ""
+"Choose a character. Only characters whose account the bot knows can be in the chain: log in to one once by hand."
+msgstr ""
+
 msgid "Choose a city square:"
 msgstr "Elige una plaza de ciudad:"
 
@@ -1325,8 +1723,15 @@ msgstr "Elegir en un cuadro de diálogo"
 msgid "Choose the Mist World folder (the one with mw.exe)"
 msgstr "Elige la carpeta de Mist World (la que tiene mw.exe)"
 
+msgid "Choose the payer and the main character."
+msgstr ""
+
 msgid "Choose the pet to rebirth, or untick pet rebirth."
 msgstr "Elige la mascota que renacerá, o desmarca el renacimiento de mascotas."
+
+msgid ""
+"Choose the piece to enhance (or scan the payer first: Character, Scan now)."
+msgstr ""
 
 msgid "Choose where to go first."
 msgstr "Elige adónde ir primero."
@@ -1336,6 +1741,9 @@ msgstr "Ciudad"
 
 msgid "City squares"
 msgstr "Plazas de ciudad"
+
+msgid "Cl&ass:"
+msgstr ""
 
 msgid "Cl&ear"
 msgstr "Borrar (&e)"
@@ -1366,6 +1774,9 @@ msgstr "Cerrar un cuadro de diálogo"
 
 msgid "Close the game"
 msgstr "Cerrar el juego"
+
+msgid "Close the open Uncle Farmer window first."
+msgstr "Cierra primero la ventana abierta de Uncle Farmer."
 
 msgid "Close without saving"
 msgstr "Cerrar sin guardar"
@@ -1409,11 +1820,22 @@ msgstr "Comandos para jugadores de confianza"
 msgid "Commands: {list}"
 msgstr "Comandos: {list}"
 
+msgid "Common"
+msgstr ""
+
+msgid "Confirm"
+msgstr ""
+
 msgid "Connected"
 msgstr "Conectado"
 
 msgid "Connecting..."
 msgstr "Conectando..."
+
+msgid ""
+"Construction &builds a day (the game allows 2; free, each pays contribution and arnebia):"
+msgstr ""
+"C&onstrucciones al día (el juego permite 2; gratis, cada una da contribución y arnebia):"
 
 msgid "Construction &scanner"
 msgstr ""
@@ -1448,11 +1870,26 @@ msgstr "Copiado"
 msgid "Copied {email}."
 msgstr "Se copió {email}."
 
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Copy &from another character"
+msgstr "Copiar &de otro personaje"
+
+msgid "Copy &from:"
+msgstr "Copiar &de:"
+
 msgid "Copy &selection"
 msgstr "Copiar la &selección"
 
+msgid "Copy from another character"
+msgstr "Copiar de otro personaje"
+
 msgid "Corpses"
 msgstr "Cadáveres"
+
+msgid "Could not log back in after the wait, so the run is stopping."
+msgstr ""
 
 msgid "Could not read known sound IDs: {error}"
 msgstr "No se pudieron leer los IDs de sonido conocidos: {error}"
@@ -1468,8 +1905,11 @@ msgstr ""
 msgid "Couldn't apply the settings: {err}"
 msgstr "No se pudieron aplicar los ajustes: {err}"
 
-msgid "Couldn't assign {binding} to {key}."
-msgstr "No se pudo asignar {binding} a {key}."
+msgid "Couldn't be read: {names}"
+msgstr "No se pudieron leer: {names}"
+
+msgid "Couldn't bring {name} to the front."
+msgstr "No se pudo traer {name} al frente."
 
 msgid "Couldn't carry on {what} for {name}: {why}"
 msgstr ""
@@ -1509,11 +1949,17 @@ msgid ""
 "Couldn't load the changelog. Check your internet connection and try again."
 msgstr ""
 
+msgid "Couldn't log out: {why}"
+msgstr ""
+
 msgid "Couldn't open it."
 msgstr "No se pudo abrir."
 
 msgid "Couldn't open it: {err}"
 msgstr "No se pudo abrir: {err}"
+
+msgid "Couldn't open {path}: {err}"
+msgstr "No se pudo abrir {path}: {err}"
 
 msgid "Couldn't prepare {skill}."
 msgstr "No se pudo preparar {skill}."
@@ -1527,14 +1973,17 @@ msgstr "No se pudo leer la configuración del teclado del juego."
 msgid "Couldn't read the game: {err}"
 msgstr "No se pudo leer el juego: {err}"
 
+msgid "Couldn't read the shared keyboard profiles ({file})."
+msgstr ""
+
 msgid "Couldn't save the schedules: {err}"
 msgstr "No se pudieron guardar los horarios: {err}"
 
+msgid "Couldn't save {path}: {err}"
+msgstr "No se pudo guardar {path}: {err}"
+
 msgid "Couldn't save: {err}"
 msgstr "No se pudo guardar: {err}"
-
-msgid "Couldn't set the quick phrase on {key}."
-msgstr "No se pudo poner la frase rápida en {key}."
 
 msgid "Couldn't shut the computer down: {err}"
 msgstr "No se pudo apagar el equipo: {err}"
@@ -1553,6 +2002,12 @@ msgstr "No se pudo."
 
 msgid "Cra&ftsman:"
 msgstr "Artesano (&f):"
+
+msgid "Craft e&quipment"
+msgstr ""
+
+msgid "Craft equipment"
+msgstr ""
 
 msgid "Craftsman and selling"
 msgstr ""
@@ -1574,11 +2029,17 @@ msgid ""
 msgstr ""
 "Golpes críticos: {crits}, rupturas de defensa: {breaks}, golpes normales: {normals}"
 
+msgid "Crude"
+msgstr ""
+
 msgid "Crystals"
 msgstr "Cristales"
 
 msgid "Crystals: what they give and cost is read from the craftsman's page."
 msgstr ""
+
+msgid "Ctrl+Tab moves between the main window's tabs."
+msgstr "Ctrl+Tab pasa entre las pestañas de la ventana principal."
 
 msgid "Cut Flesh"
 msgstr "Cortar carne"
@@ -1609,6 +2070,12 @@ msgstr "Muerte"
 
 msgid "Deaths before stopping:"
 msgstr "Muertes antes de detenerse:"
+
+msgid "Deaths: {n}"
+msgstr ""
+
+msgid "Default for &this one"
+msgstr "Por defecto para &esta"
 
 msgid "Delay after success (&seconds):"
 msgstr "Espera tras el éxito (&segundos):"
@@ -1651,6 +2118,9 @@ msgstr "No coincide"
 msgid "Don't donate"
 msgstr "No donar"
 
+msgid "Don't fire at a highland at or be&low this percent:"
+msgstr ""
+
 msgid "Don't fuse"
 msgstr ""
 
@@ -1691,6 +2161,15 @@ msgid "Drop time used after reaching safety (seconds):"
 msgstr ""
 "Tiempo de caída de recompensas usado tras llegar a un lugar seguro (segundos):"
 
+msgid "Drop time used: {used}"
+msgstr ""
+
+msgid "Drop time used: {used} (the game gives {day} a day)"
+msgstr ""
+
+msgid "Drop time used: {used} ({n} of the runs don't say)"
+msgstr ""
+
 msgid "Drop time:"
 msgstr "Tiempo de caída de recompensas:"
 
@@ -1719,6 +2198,12 @@ msgstr "E&xportar ajustes del personaje"
 msgid "Each from its own recipe"
 msgstr ""
 
+msgid "Each piece"
+msgstr ""
+
+msgid "Each piece, &on average:"
+msgstr ""
+
 msgid "Each sound needs an ID, a name, and a mute setting."
 msgstr "Cada sonido necesita un ID, un nombre y un ajuste de silencio."
 
@@ -1742,6 +2227,12 @@ msgstr "Editar horario"
 
 msgid "Elite"
 msgstr "Élite"
+
+msgid "Empty the l&ist"
+msgstr ""
+
+msgid "Enable Team Monster Hunting"
+msgstr ""
 
 msgid "Enable/&disable"
 msgstr "Activar/&desactivar"
@@ -1832,11 +2323,32 @@ msgstr "Equipo"
 msgid "Equipment Enhancer"
 msgstr "Mejorador de equipo"
 
+msgid "Equipment Maker"
+msgstr ""
+
+msgid "Equipment Maker and spending"
+msgstr ""
+
+msgid "Equipment picked up while farming: throw away these rarities"
+msgstr ""
+
 msgid "Errors only"
 msgstr "Solo errores"
 
 msgid "Every (minutes):"
 msgstr "Cada (minutos):"
+
+msgid "Every character"
+msgstr ""
+
+msgid "Every character of its class"
+msgstr ""
+
+msgid "Every character of the chain can farm again today."
+msgstr ""
+
+msgid "Every character the bot can log in is in the chain already."
+msgstr ""
 
 msgid "Every day"
 msgstr "Todos los días"
@@ -1852,6 +2364,12 @@ msgid ""
 "Every shard into gems, then each colour up as far as it goes (failures give back a shard, which is used again). Expected:"
 msgstr ""
 "Cada fragmento se convierte en gemas, y luego cada color sube hasta donde llegue (los fallos devuelven un fragmento, que se vuelve a usar). Esperado:"
+
+msgid "Every this many minutes of farmin&g, and when the bag is full:"
+msgstr ""
+
+msgid "Every {cls} character"
+msgstr ""
 
 msgid "Everyone can get replies again."
 msgstr "Todos pueden volver a recibir respuestas."
@@ -1877,6 +2395,12 @@ msgid ""
 "Experience cards to keep running while farming (the strongest ticked one in the bag first)"
 msgstr ""
 "Tarjetas de experiencia que se mantienen activas mientras se farmea (primero la más fuerte marcada que haya en la bolsa)"
+
+msgid "Experience lost (deaths): {n}"
+msgstr ""
+
+msgid "Experience lost: {n}"
+msgstr ""
 
 msgid "Expert"
 msgstr "Experto"
@@ -1908,6 +2432,9 @@ msgstr "Plan de farmeo"
 msgid "Farming spot"
 msgstr "Punto de farmeo"
 
+msgid "Farming time: {used}, {kills} kills, {deaths} deaths"
+msgstr ""
+
 msgid "Feed the pet a Rice Roll"
 msgstr "Dar un rollito de arroz a la mascota"
 
@@ -1926,8 +2453,22 @@ msgstr "Pele&ar con monstruos que otro jugador ya está matando"
 msgid "Fight on"
 msgstr "Seguir peleando"
 
+msgid ""
+"Fight on the way out and farm the map waited on, when its &monsters are no stronger than the farm's"
+msgstr ""
+"Luchar en el camino de salida y farmear el mapa de espera, si sus &monstruos no son más fuertes que los del mapa de farmeo"
+
 msgid "Fighting"
 msgstr "Peleando"
+
+msgid "Fighting settings (not the keys)"
+msgstr "Ajustes de combate (no las teclas)"
+
+msgid "Fighting settings: set as theirs"
+msgstr "Ajustes de combate: como los suyos"
+
+msgid "Fighting settings: set as theirs, but not each skill's use"
+msgstr "Ajustes de combate: como los suyos, salvo el uso de cada habilidad"
 
 msgid "Fighting:"
 msgstr "Peleando:"
@@ -1943,6 +2484,18 @@ msgstr "Ajustes del filtro"
 
 msgid "Filter text or &pattern:"
 msgstr "Texto o &patrón del filtro:"
+
+msgid "Fire even when &occupied (on or off)"
+msgstr ""
+
+msgid "Firing at other gangs' highlands"
+msgstr ""
+
+msgid "Firing at our gang's area (a shot kills the player it hits)"
+msgstr ""
+
+msgid "First &wait away from the map (seconds):"
+msgstr "Primera espera &fuera del mapa (segundos):"
 
 msgid "Fishing"
 msgstr "Pesca"
@@ -1986,14 +2539,34 @@ msgstr "Del almacén y luego de la tienda"
 msgid "From trusted players"
 msgstr "De jugadores de confianza"
 
+msgid ""
+"From {name}:\n"
+"{lines}\n"
+"\n"
+"Nothing is kept until you save."
+msgstr ""
+"De {name}:\n"
+"{lines}\n"
+"\n"
+"No se guarda nada hasta que guardes."
+
 msgid "Full bag"
 msgstr "Bolsa llena"
+
+msgid "Full bag and equipment by rarity"
+msgstr "Bolsa llena y equipo por rareza"
+
+msgid "Full bag and equipment by rarity: set as theirs"
+msgstr "Bolsa llena y equipo por rareza: como los suyos"
 
 msgid "Full loop (every lane, a longer lap)"
 msgstr "Circuito completo (todos los carriles, una vuelta más larga)"
 
 msgid "Full patrol loop"
 msgstr "Ronda de patrulla completa"
+
+msgid "Fusion beast {id}"
+msgstr ""
 
 msgid "Game"
 msgstr "Juego"
@@ -2072,9 +2645,6 @@ msgstr ""
 msgid "Gem Maker"
 msgstr "Creador de gemas"
 
-msgid "Gem Maker, Equipment Enhancer and chores"
-msgstr "Creador de gemas, Mejorador de equipo y tareas"
-
 msgid "Gems"
 msgstr "Gemas"
 
@@ -2151,6 +2721,15 @@ msgstr "Continuando"
 msgid "Going on."
 msgstr "Continuando."
 
+msgid "Going outside was stopped: {why}"
+msgstr ""
+
+msgid "Got it: logging out for {n} minutes, then back in."
+msgstr ""
+
+msgid "Got it: logging out for {n} minutes, then back to farming."
+msgstr ""
+
 msgid "Grand Master"
 msgstr "Gran maestro"
 
@@ -2172,6 +2751,9 @@ msgid ""
 msgstr ""
 "La salud se mantuvo por debajo del {pct} % durante {secs} segundos: me detengo para que tomes el control"
 
+msgid "HP {hp}"
+msgstr "PV {hp}"
+
 msgid "HP {hp}/{max} ({pct}%) - {item}"
 msgstr "Salud {hp}/{max} ({pct} %) - {item}"
 
@@ -2187,11 +2769,19 @@ msgstr "Salud:"
 msgid "Hand it to (names or ids; the &first one in the team gets it):"
 msgstr ""
 
+msgid ""
+"Harvest every fresh corpse in sight, not &just our kills (ours first, up to 8 others after each kill)"
+msgstr ""
+"Recolectar todos los cadáveres frescos a la vista, no solo los nuestros (los nuestros primero, hasta 8 a&jenos tras cada muerte)"
+
 msgid "Heal a teammate when their HP is below (%):"
 msgstr "Curar a un compañero cuando su salud esté por debajo de (%):"
 
 msgid "Heal it when its HP is below (%):"
 msgstr "Curarla cuando su salud esté por debajo de (%):"
+
+msgid "Heal only: never attack, not even what attacks me"
+msgstr "Solo curar: no atacar nunca, ni siquiera lo que me ataca"
 
 msgid "Heal the pet with my healing &skill (Priest, Sorceress)"
 msgstr "Curar a la mascota con mi habilidad de curación (&Sacerdote, Hechicera)"
@@ -2224,6 +2814,15 @@ msgstr "Curando a la mascota"
 msgid "Hearthstone hotkey"
 msgstr "Tecla de la Piedra de Hogar"
 
+msgid "Help the fights and heal"
+msgstr "Ayudar en los combates y curar"
+
+msgid "Help with the team's fi&ghts (off: only what attacks me)"
+msgstr "Ayudar en los com&bates del equipo (si no: solo lo que me ataca)"
+
+msgid "Herbal garden"
+msgstr ""
+
 msgid "Here, next to you."
 msgstr "Aquí, a tu lado."
 
@@ -2241,8 +2840,26 @@ msgstr ""
 msgid "Highest l&evel to make:"
 msgstr "Niv&el máximo a fabricar:"
 
+msgid "Highland {n}"
+msgstr ""
+
+msgid "Highland {n} - paired with: {targets}"
+msgstr ""
+
+msgid "Highlands where this character is the &turret administrator:"
+msgstr ""
+
 msgid "History of {what} for {who}"
 msgstr "Historial de {what} de {who}"
+
+msgid "Hit the highest"
+msgstr ""
+
+msgid "Hit the turret"
+msgstr ""
+
+msgid "Hit the wall"
+msgstr ""
 
 msgid "Ho&w the game works"
 msgstr "Cómo funciona el juego (&w)"
@@ -2289,6 +2906,10 @@ msgstr ""
 
 msgid ""
 "I died on {map}. How do I come back? Send: respawn crystal, respawn map or respawn city"
+msgstr ""
+
+msgid ""
+"I don't know this character's saved account, so I couldn't log back in. Log in to it once with Uncle Farmer open first."
 msgstr ""
 
 msgid "I don't know where a Shard Market is"
@@ -2392,11 +3013,24 @@ msgstr "Importar ajustes en este personaje:"
 msgid "Important events only"
 msgstr "Solo eventos importantes"
 
+msgid "In Uncle Farmer and in the games only"
+msgstr ""
+
+msgid "In Uncle Farmer's main window"
+msgstr "En la ventana principal de Uncle Farmer"
+
 msgid "In all"
+msgstr ""
+
+msgid ""
+"In hand: {bought} pieces with the payer, {stored} in the Soul Storehouse, {taken} with the main character, {crystals} crystals and {shards} shards still to sell."
 msgstr ""
 
 msgid "In the bag: {n} {gem}."
 msgstr "En la bolsa: {n} {gem}."
+
+msgid "Include highlands taken from other &gangs"
+msgstr "Incluir los highlands tomados a otras &gangs"
 
 msgid "Include maps &without monsters"
 msgstr "Incluir mapas sin monstruos (&w)"
@@ -2444,6 +3078,10 @@ msgstr "Respuesta de sonido no válida del agente del juego."
 msgid "It also stops by itself:"
 msgstr "También se detiene por sí solo:"
 
+msgid ""
+"It stops at the number, the price limit, your arnebia reserve, or a full storehouse."
+msgstr ""
+
 msgid "Item"
 msgstr ""
 
@@ -2456,11 +3094,17 @@ msgstr "Tipo de objeto {id}"
 msgid "Item:"
 msgstr "Objeto:"
 
-msgid "Items"
-msgstr "Objetos"
+msgid "Items a &day, at most (the game allows {n}):"
+msgstr "Objetos por &día, como máximo (el juego permite {n}):"
 
 msgid "Items with no rule: touch &only what this run picked up"
 msgstr "&Objetos sin regla: tocar solo lo que recogió esta ejecución"
+
+msgid "Its Autopilot day"
+msgstr ""
+
+msgid "Its own gang's (cheaper)"
+msgstr ""
 
 msgid "JSON files (*.json)|*.json"
 msgstr "Archivos JSON (*.json)|*.json"
@@ -2474,6 +3118,9 @@ msgstr "Únete primero a una sala internacional en el juego."
 msgid "Join the &Telegram group"
 msgstr "Unirse al grupo de &Telegram"
 
+msgid "KEYBOARD SHORTCUTS"
+msgstr "ATAJOS DE TECLADO"
+
 msgid "Keep &old files:"
 msgstr "C&onservar archivos antiguos:"
 
@@ -2486,14 +3133,20 @@ msgstr ""
 msgid "Keep at least this many of each crystal and le&vel:"
 msgstr ""
 
-msgid "Keep away from bosses"
-msgstr "Mantenerse lejos de los jefes"
+msgid "Keep away from &bosses"
+msgstr "Mantenerse lejos de los &jefes"
 
 msgid "Keep farming, just tell me"
 msgstr "Seguir farmeando, solo avisarme"
 
+msgid "Keep list"
+msgstr "Lista de conservar"
+
 msgid "Keep the class's b&uffs up"
 msgstr "Mantener activas las mejoras de la clase (&u)"
+
+msgid "Keeping away"
+msgstr "Mantenerse lejos"
 
 msgid "Key"
 msgstr "Tecla"
@@ -2507,8 +3160,14 @@ msgstr "Gestor de teclado"
 msgid "Keyboard profile information"
 msgstr ""
 
+msgid "Keyboard profile {name} stopped; it couldn't put on: {missed}."
+msgstr ""
+
 msgid "Keyboard profile {name} was not found."
 msgstr "No se encontró el perfil de teclado {name}."
+
+msgid "Keyboard s&hortcuts"
+msgstr "Ata&jos de teclado"
 
 msgid "Keyboard shortcuts"
 msgstr "Atajos de teclado"
@@ -2530,6 +3189,9 @@ msgstr "Tipo"
 
 msgid "Kind: {what}"
 msgstr "Tipo: {what}"
+
+msgid "Lake"
+msgstr ""
 
 msgid "Language"
 msgstr "Idioma"
@@ -2567,6 +3229,9 @@ msgstr "Último monstruo eliminado: {name}"
 msgid "Last run: {r}"
 msgstr "Última ejecución: {r}"
 
+msgid "Last: {note}"
+msgstr ""
+
 msgid "Leading a team"
 msgstr ""
 
@@ -2591,6 +3256,9 @@ msgstr "Dejar sin cambios"
 msgid "Leaves {n} {item}."
 msgstr ""
 
+msgid "Legendary"
+msgstr ""
+
 msgid "Let everyone get replies &again"
 msgstr "Dej&ar que todos reciban respuestas otra vez"
 
@@ -2598,6 +3266,9 @@ msgid ""
 "Let other programs press &keys in the game (NVDA Remote, a controller mapper)"
 msgstr ""
 "Permitir que otros programas pulsen teclas en el juego (NVDA Remote, un mapeador de mando) (&K)"
+
+msgid "Level {level} {cls}, {piece}, {quality}: {count}"
+msgstr ""
 
 msgid "Levels gained: {n}, now level {level}"
 msgstr "Niveles ganados: {n}, ahora nivel {level}"
@@ -2610,6 +3281,9 @@ msgstr "Limitar el &precio en el mercado"
 
 msgid "Limits"
 msgstr "Límites"
+
+msgid "List"
+msgstr ""
 
 msgid "Listed"
 msgstr ""
@@ -2648,8 +3322,18 @@ msgstr ""
 msgid "Log in to the character in the game first."
 msgstr "Inicia sesión primero con el personaje en el juego."
 
+msgid "Logged out for a while ({n} min left)"
+msgstr ""
+
 msgid "Logging"
 msgstr "Registros"
+
+msgid "Logging back in now."
+msgstr ""
+
+msgid "Longest wait: it doubles each time the boss is still t&here (seconds):"
+msgstr ""
+"Espera más larga: se duplica cada vez que el jefe sigue a&hí (segundos):"
 
 msgid "Look for a chest the game announces on the map"
 msgstr "Buscar el cofre que el juego anuncia en el mapa"
@@ -2695,6 +3379,9 @@ msgstr "Mana:"
 
 msgid "Made or received:"
 msgstr "Fabricado o recibido:"
+
+msgid "Main mansion"
+msgstr ""
 
 msgid "Make a gem"
 msgstr "Fabricar una gema"
@@ -2774,6 +3461,19 @@ msgstr ""
 msgid "Materials"
 msgstr ""
 
+msgid "Materials for &one, and what your bag had at the last scan:"
+msgstr ""
+
+msgid "Medals"
+msgstr ""
+
+msgid ""
+"Medals are changed from the bag wherever the character is, at no cost. A medal of a kind already worn takes its place, and each medal waits about 10 seconds after its own last change. The Contribution Medals all share a name: each one shows its bonus once a run has read it."
+msgstr ""
+
+msgid "Medals to &farm with:"
+msgstr ""
+
 msgid "Medium"
 msgstr ""
 
@@ -2792,11 +3492,17 @@ msgstr "Mensaje añadido a la lista de filtros."
 msgid "Mining"
 msgstr "Minería"
 
+msgid "Mining area"
+msgstr ""
+
 msgid "Minutes of drop time on this spot:"
 msgstr "Minutos de tiempo de drop en este sitio:"
 
 msgid "Minutes to look for it:"
 msgstr "Minutos para buscarlo:"
+
+msgid "Minutes to wait when they gi&ve no number:"
+msgstr ""
 
 msgid "Minutes without a kill:"
 msgstr "Minutos sin matar:"
@@ -2805,6 +3511,9 @@ msgid "Minutes:"
 msgstr "Minutos:"
 
 msgid "Missing Bloods and Pelts"
+msgstr ""
+
+msgid "Missing materials"
 msgstr ""
 
 msgid "Mist World"
@@ -2841,6 +3550,9 @@ msgstr ""
 msgid "Monday"
 msgstr "Lunes"
 
+msgid "Monster encounter message:"
+msgstr ""
+
 msgid ""
 "Monster hits: {hits} hits ({crits} critical, {breaks} defence breaks, {normals} normal), {misses} misses"
 msgstr ""
@@ -2865,6 +3577,15 @@ msgid ""
 "Morality is {n} (a black name): a death can cost worn gear, so the XP loser won't run"
 msgstr ""
 "La moralidad es {n} (nombre negro): una muerte puede costar equipo puesto, así que el Perdedor de experiencia no se ejecutará"
+
+msgid "Most gold c&oins on materials in one run (0: no limit):"
+msgstr ""
+
+msgid "Most gold coins a &piece (0: any price):"
+msgstr ""
+
+msgid "Most gold coins a piece at the market"
+msgstr ""
 
 msgid ""
 "Most gold coins a piece at the market (0: the cheapest first, any price)"
@@ -2909,8 +3630,21 @@ msgstr "Mover a tirar (&w)"
 msgid "Move to throw a&way"
 msgstr "Mover a tirar (&w)"
 
+msgid "Move u&p"
+msgstr ""
+
+msgid ""
+"Moves arnebia from a character made for paying to your main character of the same account, at a loss: the payer buys pieces of equipment from the Weapon or Armor Merchant, enhances them at the Forger and puts them in the Soul Storehouse of Giant Rock City; the main character takes them out, breaks them down at the Blacksmith, breaks the crystals into shards and sells them. One character after the other in the game selected when it starts, lap after lap, until the payer can't pay for another piece. Nothing of yours is touched: only the pieces, crystals and shards of the transfer. Stop stops it; Start carries on where it was."
+msgstr ""
+
+msgid "Moving on to the next character of the chain."
+msgstr ""
+
 msgid "Mute e&very game"
 msgstr "Silenciar todos los juegos (&v)"
+
+msgid "Mute this character's game's own &speech:"
+msgstr "&Silenciar la voz del propio juego de este personaje:"
 
 msgid "My friends in the game"
 msgstr ""
@@ -2918,13 +3652,20 @@ msgstr ""
 msgid "My list ({n})"
 msgstr ""
 
+msgid ""
+"My list is empty. Search for an item, or Remember this item, to add one."
+msgstr ""
+
 msgid "My own gang's (gangs pay less)"
 msgstr "De mi propia pandilla (las pandillas pagan menos)"
+
+msgid "My own points, in order, round and round"
+msgstr ""
 
 msgid "NPCs"
 msgstr "NPC"
 
-msgid "Names or &ids who may join (separated by commas):"
+msgid "Names or &ids who may join (separated by spaces or commas):"
 msgstr ""
 
 msgid "Nearby"
@@ -2935,6 +3676,13 @@ msgstr "Ganancias netas: {n} arnebia"
 
 msgid "Never"
 msgstr "Nunca"
+
+msgid "Never attack these monsters while following (names, by co&mmas):"
+msgstr ""
+"No atacar nunca estos &monstruos al seguir (nombres, separados por comas):"
+
+msgid "Never shoot"
+msgstr ""
 
 msgid "Never spend arnebia belo&w:"
 msgstr "No gastar nunca arnebia por debajo de (&w):"
@@ -2972,10 +3720,6 @@ msgstr "Panel siguiente"
 msgid "No"
 msgstr "No"
 
-msgid "No Gem Maker, Equipment Enhancer or chores runs."
-msgstr ""
-"No hay ejecuciones del Creador de gemas, el Mejorador de equipo ni de tareas."
-
 msgid "No bot is running."
 msgstr "No hay ningún bot en marcha."
 
@@ -2986,6 +3730,13 @@ msgid "No changelog entry for {v}. Showing the full changelog."
 msgstr ""
 
 msgid "No changelog entry for {v}. Showing the release notes."
+msgstr ""
+
+msgid ""
+"No character can be logged in by the bot yet: log in to each one once by hand, so its account is known."
+msgstr ""
+
+msgid "No character chain is going in this game."
 msgstr ""
 
 msgid ""
@@ -3033,6 +3784,9 @@ msgstr "No hay ningún juego con el agente en marcha."
 msgid "No gem kinds known yet."
 msgstr "Aún no se conoce ningún tipo de gema."
 
+msgid "No key: use the menu."
+msgstr "Ninguna tecla: usa el menú."
+
 msgid "No known buyer, so it will be stored instead"
 msgstr "No hay comprador conocido, así que se guardará en su lugar"
 
@@ -3043,11 +3797,20 @@ msgid ""
 "No most price is set for any material, so the market's cheapest lots are bought at any price. Go on?"
 msgstr ""
 
+msgid "No other character has settings yet."
+msgstr "Ningún otro personaje tiene ajustes todavía."
+
+msgid "No other jobs."
+msgstr ""
+
 msgid "No pet"
 msgstr "Sin mascota"
 
 msgid "No pet out"
 msgstr "Ninguna mascota fuera"
+
+msgid "No piece the payer can use is known yet."
+msgstr ""
 
 msgid "No plan called {name}."
 msgstr "No hay ningún plan llamado {name}."
@@ -3057,9 +3820,6 @@ msgstr "Aún no hay planes"
 
 msgid "No plans yet. Press New plan to make one."
 msgstr "Aún no hay planes. Pulsa Nuevo plan para crear uno."
-
-msgid "No price stored, not counted: {list}"
-msgstr "Sin precio guardado, no se cuentan: {list}"
 
 msgid "No release of Uncle Farmer can be seen on GitHub yet."
 msgstr "Aún no se ve ninguna versión de Uncle Farmer en GitHub."
@@ -3082,6 +3842,9 @@ msgstr ""
 msgid "No tone"
 msgstr "Sin tono"
 
+msgid "No turret"
+msgstr ""
+
 msgid "No way found from {map} - travel part of the way yourself first."
 msgstr ""
 "No se encontró camino desde {map}: recorre tú mismo parte del trayecto primero."
@@ -3090,6 +3853,10 @@ msgid ""
 "No {what} potion on your hotkeys. Put one on a hotkey and scan, or choose one from the bag."
 msgstr ""
 "No hay poción de {what} en tus teclas rápidas. Pon una en una tecla y analiza, o elige una de la bolsa."
+
+msgid ""
+"No-go circles: no monster in them is looked for, and the patrol keeps out"
+msgstr ""
 
 msgid "Nobody in sight"
 msgstr "No hay nadie a la vista"
@@ -3100,8 +3867,15 @@ msgstr "Ninguno"
 msgid "None in the bag"
 msgstr "Ninguno en la bolsa"
 
+msgid ""
+"None of the medals ticked to farm with is in the bag any more: tick others on the Medals page."
+msgstr ""
+
 msgid "Normal"
 msgstr "Normal"
+
+msgid "Normal (any grade, crude to legendary)"
+msgstr ""
 
 msgid "North edge (y):"
 msgstr "Borde norte (y):"
@@ -3118,6 +3892,9 @@ msgstr ""
 msgid "Not logged in."
 msgstr "Sin sesión iniciada."
 
+msgid "Not read in the game yet: the bot reads the real recipe at the artisan."
+msgstr ""
+
 msgid "Not read yet"
 msgstr "Aún sin leer"
 
@@ -3129,6 +3906,9 @@ msgid ""
 msgstr ""
 "Aún no analizado. Inicia sesión con este personaje en el juego y pulsa Analizar ahora. El bot también analiza al iniciar una ejecución."
 
+msgid "Note:"
+msgstr "Nota:"
+
 msgid "Nothing changed in the bag."
 msgstr "No cambió nada en la bolsa."
 
@@ -3137,6 +3917,9 @@ msgstr "Aún no se ha ganado nada."
 
 msgid "Nothing has happened yet."
 msgstr "Aún no ha pasado nada."
+
+msgid "Nothing in hand."
+msgstr ""
 
 msgid "Nothing to do: no gems or shards in the bag yet."
 msgstr "Nada que hacer: aún no hay gemas ni fragmentos en la bolsa."
@@ -3171,6 +3954,12 @@ msgstr "No hay dónde conseguirlos: fabrica lo que permite la bolsa."
 
 msgid "Nowhere, use what's in the bag"
 msgstr "En ninguna parte, usar lo que hay en la bolsa"
+
+msgid "Number keys"
+msgstr ""
+
+msgid "Number of &shards to stock:"
+msgstr ""
 
 msgid ""
 "Officers to visit (each pays for his own bosses, after your killing blow)"
@@ -3211,6 +4000,10 @@ msgstr ""
 
 msgid ""
 "Only maps for my &level (monsters 9 levels below to 5 above: full experience and loot)"
+msgstr ""
+
+msgid ""
+"Only pieces picked up during the run are thrown away: never one that was in the bag when it began."
 msgstr ""
 
 msgid "Only what is in the bag"
@@ -3274,14 +4067,24 @@ msgstr "O escribe su &nombre:"
 msgid "Other"
 msgstr "Otro"
 
+msgid "Other gangs' highlands"
+msgstr ""
+
 msgid "Other items"
 msgstr "Otros objetos"
 
 msgid "Other items picked up:"
 msgstr "Otros objetos recogidos:"
 
+msgid ""
+"Other jobs (Gem Maker, selling, restocking, chores, runs that never farmed...)"
+msgstr ""
+
 msgid "Our blue potions"
 msgstr "Nuestras pociones azules"
+
+msgid "Our gang's area"
+msgstr ""
 
 msgid "Our own gang"
 msgstr "Nuestra propia pandilla"
@@ -3333,13 +4136,19 @@ msgstr ""
 msgid "Page {page}, {key}"
 msgstr "Página {page}, {key}"
 
+msgid "Pair with a t&urret"
+msgstr ""
+
+msgid "Pair with a turret"
+msgstr ""
+
 msgid "Patrol loops: {loops}"
 msgstr "Rutas de patrulla: {loops}"
 
 msgid ""
-"Pause the card while a&way from the monsters: town trips, the walk back after a death, the end of farming (each pause costs a minute of the card; never in a dungeon)"
+"Pause the card while a&way from the monsters: town trips, the walk back after a death, the way out of a dungeon, the end of farming (each pause costs a minute of the card; never in a dungeon)"
 msgstr ""
-"Pausar la tarjeta mientras estamos lejos de los monstruos: viajes a la ciudad, el camino de vuelta tras una muerte, el final del farmeo (cada pausa cuesta un minuto de la tarjeta; nunca en una mazmorra) (&w)"
+"Pausar la tarjeta mientras estamos lejos de los monstruos: viajes a la ciudad, el camino de vuelta tras una muerte, la salida de una mazmorra, el final del farmeo (cada pausa cuesta un minuto de la tarjeta; nunca en una mazmorra) (&w)"
 
 msgid "Paused"
 msgstr "En pausa"
@@ -3358,6 +4167,9 @@ msgstr "Pagar como máximo esta &entrada (arnebia):"
 
 msgid "Paying to go in"
 msgstr "Pagando para entrar"
+
+msgid "Perfect"
+msgstr ""
 
 msgid "Pet HP"
 msgstr "Salud de la mascota"
@@ -3390,6 +4202,9 @@ msgstr "Renacimiento de mascota"
 msgid "Pet rebirth (free ones only, never for diamonds)"
 msgstr "Renacimiento de mascota (solo los gratuitos, nunca por diamantes)"
 
+msgid "Pet {id}"
+msgstr ""
+
 msgid "Pet:"
 msgstr "Mascota:"
 
@@ -3408,6 +4223,9 @@ msgstr ""
 msgid "Pick someone in People, or type a name or id in New chat first."
 msgstr ""
 "Elige primero a alguien en Personas, o escribe un nombre o identificador en Nuevo chat."
+
+msgid "Pieces &bought in a lap, at most:"
+msgstr ""
 
 msgid "Pla&n:"
 msgstr "Pla&n:"
@@ -3431,6 +4249,9 @@ msgstr ""
 msgid "Plan {name} was imported."
 msgstr "Se importó el plan {name}."
 
+msgid "Plan {plan}"
+msgstr ""
+
 msgid "Plan, from the last scan of your bag:"
 msgstr "Plan, según el último análisis de tu bolsa:"
 
@@ -3449,6 +4270,12 @@ msgstr "Planes y scripts"
 msgid "Players near:"
 msgstr "Jugadores cerca:"
 
+msgid "Players never to &shoot (allies):"
+msgstr ""
+
+msgid "Point {n} added at {x}, {y}. Movement is now My own points."
+msgstr ""
+
 msgid ""
 "Polson Wetland: Poison Immunity isn't activated - its ground poisons us whenever we are off a fusion beast, and every fight there is on foot"
 msgstr ""
@@ -3460,6 +4287,12 @@ msgstr ""
 msgid "Potions"
 msgstr "Pociones"
 
+msgid "Prepare a report"
+msgstr "Preparar un informe"
+
+msgid "Preparing the report..."
+msgstr "Preparando el informe..."
+
 msgid "Preparing the update to {v}"
 msgstr "Preparando la actualización a {v}"
 
@@ -3469,6 +4302,16 @@ msgstr "Puls&ar una habilidad una y otra vez hasta que el juego la lance"
 msgid "Press s&kills through the game, not the keyboard"
 msgstr "Pulsar las habilidades a través del juego, no del teclado (&k)"
 
+msgid "Press the keys"
+msgstr ""
+
+msgid ""
+"Press the keys for {action} now, with Ctrl, Alt or Shift if you want them. Escape: leave without changing them."
+msgstr ""
+
+msgid "Press the keys:"
+msgstr ""
+
 msgid "Press the new key for {action}:"
 msgstr "Pulsa la nueva tecla para {action}:"
 
@@ -3477,6 +4320,9 @@ msgstr "Objeto anterior"
 
 msgid "Previous panel"
 msgstr "Panel anterior"
+
+msgid "Prices &kept:"
+msgstr ""
 
 msgid "Private channel"
 msgstr "Canal privado"
@@ -3502,7 +4348,23 @@ msgstr "Nombre del perfil (&M):"
 msgid "Program version: {v}"
 msgstr "Versión del programa: {v}"
 
+msgid ""
+"Pu&t it in the Storehouse instead of selling it (to sell at the market later)"
+msgstr ""
+
 msgid "Publish &as:"
+msgstr ""
+
+msgid "Publish when the scan &finishes, without asking"
+msgstr "Publicar al &terminar el escaneo, sin preguntar"
+
+msgid "Purchase"
+msgstr ""
+
+msgid "Put each highland on its own &line (gang announcement only)"
+msgstr ""
+
+msgid "Put finished gems in the s&torehouse, so the bag keeps its room"
 msgstr ""
 
 msgid "Put into the storehouse:"
@@ -3512,8 +4374,23 @@ msgid "Put needed skills and items on &empty keys (never on keys in use)"
 msgstr ""
 "Poner las habilidades y objetos necesarios &en teclas vacías (nunca en teclas en uso)"
 
+msgid "Put the &usual medals back on when the run ends, wherever it ends"
+msgstr ""
+
+msgid ""
+"Put the &usual talents back when the run ends in a town with a talent master (no trip for it)"
+msgstr ""
+
+msgid ""
+"Put the fighting settings back to their defaults? The pause between attack keys, the times and casts to give up a fight, the skill pressing, the attack range, the chase, the target keys, each skill's use, the fight readings, and the fighting boxes of the character window. Keys, bag, supplies and everything else stay as they are. Nothing is kept until you save."
+msgstr ""
+"¿Volver los ajustes de combate a sus valores por defecto? La pausa entre teclas de ataque, los tiempos y lanzamientos para abandonar un combate, la pulsación de habilidades, el alcance de ataque, la persecución, las teclas de objetivo, el uso de cada habilidad, las lecturas en combate y las casillas de combate de la ventana del personaje. Las teclas, la bolsa, los suministros y todo lo demás quedan igual. No se guarda nada hasta que guardes."
+
 msgid "Put the pet &away when the run ends"
 msgstr "Guardar &a la mascota cuando termine la ejecución"
+
+msgid "Put the pieces kept into the town st&orehouse"
+msgstr ""
 
 msgid ""
 "Put the potions made into the town st&orehouse, then make more, a bagful at a time (your numbers then count the storehouse too)"
@@ -3542,8 +4419,17 @@ msgstr "Frase rápida para {key} (en blanco la deja sin cambios)"
 msgid "Quick phrases"
 msgstr "Frases rápidas"
 
+msgid "Ra&ndom gangs, when every target is at the limit (no limit):"
+msgstr ""
+
+msgid "Radius of a new c&ircle:"
+msgstr ""
+
 msgid "Range (tiles):"
 msgstr "Alcance (casillas):"
+
+msgid "Rare"
+msgstr ""
 
 msgid "Re&move"
 msgstr "Quitar (&m)"
@@ -3607,6 +4493,9 @@ msgstr ""
 msgid "Remem&ber this item"
 msgstr ""
 
+msgid "Remo&ve"
+msgstr ""
+
 msgid "Remove"
 msgstr "Quitar"
 
@@ -3647,11 +4536,27 @@ msgid "Replace the saved plan {name}? Nothing changes until you choose Yes."
 msgstr ""
 "¿Reemplazar el plan guardado {name}? No cambia nada hasta que elijas Sí."
 
+msgid "Replace this character's lists with theirs"
+msgstr "Reemplazar las listas de este personaje por las suyas"
+
 msgid "Reply lines"
 msgstr "Líneas de respuesta"
 
 msgid "Replying to {name}: {message}"
 msgstr "Respondiendo a {name}: {message}"
+
+msgid ""
+"Report saved: {path}\n"
+"{count} files. E-mail addresses in it are hidden. Send this one file to the developers."
+msgstr ""
+"Informe guardado: {path}\n"
+"{count} archivos. Las direcciones de correo están ocultas. Envía solo este archivo a los desarrolladores."
+
+msgid "Reset the &fighting settings to their defaults"
+msgstr "Volver los ajustes de &combate a los valores por defecto"
+
+msgid "Reset the fighting settings"
+msgstr "Restablecer los ajustes de combate"
 
 msgid "Respawning in the city."
 msgstr ""
@@ -3713,6 +4618,9 @@ msgid ""
 "Results of {what}, its {n} parts added up (it was interrupted and carried on)"
 msgstr ""
 
+msgid "Return Leadership to Original Leader Between Encounters"
+msgstr ""
+
 msgid "Revive on the spot with &Resurrection Crystals"
 msgstr "&Revivir en el sitio con Cristales de resurrección"
 
@@ -3741,11 +4649,20 @@ msgid "Runs from source: it never updates itself (use git pull)."
 msgstr ""
 "Se ejecuta desde el código fuente: nunca se actualiza solo (usa git pull)."
 
+msgid "Runs that never farmed"
+msgstr ""
+
 msgid "Runs: {n}"
 msgstr "Ejecuciones: {n}"
 
 msgid "S&can now"
 msgstr "Analizar ahora (&c)"
+
+msgid "S&et that price"
+msgstr ""
+
+msgid "S&hared with:"
+msgstr ""
 
 msgid "S&hoot while walking (a character that fights from afar)"
 msgstr "Disparar mientras camina (un personaje que pelea desde lejos) (&h)"
@@ -3759,6 +4676,9 @@ msgstr "Habilidades (&k):"
 msgid "S&peak incoming messages:"
 msgstr "Decir en voz alta los mensajes entrantes (&p):"
 
+msgid "S&tart the transfer"
+msgstr ""
+
 msgid "S&top"
 msgstr "De&tener"
 
@@ -3770,6 +4690,9 @@ msgstr "Guardar (&t):"
 
 msgid "STOPPED: {why}"
 msgstr "DETENIDO: {why}"
+
+msgid "Sa&ve"
+msgstr ""
 
 msgid "Saturation"
 msgstr ""
@@ -3798,6 +4721,9 @@ msgstr "¿Guardar los cambios del script?"
 msgid "Save the keyboard profile before applying it."
 msgstr "Guarda el perfil de teclado antes de aplicarlo."
 
+msgid "Save the report"
+msgstr "Guardar el informe"
+
 msgid "Save the results"
 msgstr ""
 
@@ -3805,9 +4731,8 @@ msgid "Saved account email:"
 msgstr "Correo de la cuenta guardada:"
 
 msgid ""
-"Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings."
+"Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings. A profile shared with the class or with every character is in each of their Keyboard Managers; applying it puts on what the character has and names what it couldn't."
 msgstr ""
-"Las asignaciones guardadas reemplazan sus casillas del juego. Las casillas marcadas Dejar sin cambios conservan sus asignaciones actuales."
 
 msgid "Saved keyboard &profiles:"
 msgstr "&Perfiles de teclado guardados:"
@@ -3875,6 +4800,9 @@ msgstr ""
 msgid "Search &for:"
 msgstr ""
 
+msgid "Search my &whole list"
+msgstr ""
+
 msgid "Secret room"
 msgstr "Sala secreta"
 
@@ -3883,6 +4811,12 @@ msgstr "Elige primero un juego."
 
 msgid "Select a plan first."
 msgstr "Elige primero un plan."
+
+msgid "Select the &next game"
+msgstr "Seleccionar el juego &siguiente"
+
+msgid "Select the &previous game"
+msgstr "Seleccionar el juego &anterior"
 
 msgid "Select the same character before applying the keyboard profile."
 msgstr "Selecciona el mismo personaje antes de aplicar el perfil de teclado."
@@ -3893,6 +4827,9 @@ msgstr "Vender y guardar según estas listas, y luego volver"
 msgid "Sell it and come back"
 msgstr "Venderlo y volver"
 
+msgid "Sell list"
+msgstr "Lista de venta"
+
 msgid "Sell s&hards now"
 msgstr "Vender fragmentos a&hora"
 
@@ -3901,6 +4838,9 @@ msgstr "Vender fragmentos ahora: iniciado a mano"
 
 msgid "Sell the &collection now"
 msgstr "Vender la &colección ahora"
+
+msgid "Sell the collection to the town's buyers, then buy on"
+msgstr "Vender la colección a los compradores de la ciudad y seguir comprando"
 
 msgid "Seller &IDs (several: 1234, 5678):"
 msgstr ""
@@ -3931,10 +4871,19 @@ msgstr ""
 msgid "Send respawn crystal, respawn map or respawn city."
 msgstr ""
 
+msgid "Send the &whole report, up to 1000 characters"
+msgstr ""
+
 msgid ""
 "Send this to the whole gang as: {where}?\n"
 "\n"
 "{report}"
+msgstr ""
+
+msgid "Send wait and 1 to 999 minutes, for example: wait 45"
+msgstr ""
+
+msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr ""
 
 msgid "Set the attack &range myself"
@@ -3968,10 +4917,6 @@ msgstr ""
 msgid "Shard Market price when last seen: {price} arnebia"
 msgstr ""
 "Precio en el Mercado de fragmentos la última vez que se vio: {price} arnebia"
-
-msgid "Shard prices change at the Shard Market, so these prices are estimated:"
-msgstr ""
-"Los precios de los fragmentos cambian en el Mercado de fragmentos, así que estos precios son estimados:"
 
 msgid "Shards"
 msgstr "Fragmentos"
@@ -4083,12 +5028,24 @@ msgstr "Príncipe copo de nieve"
 msgid "Snowflake princess"
 msgstr "Princesa copo de nieve"
 
+msgid ""
+"So far: the payer spent {spent}, the main character received {received} ({share}%), {n} pieces in {laps} laps."
+msgstr ""
+
 msgid "Sold:"
 msgstr "Vendido:"
+
+msgid ""
+"Some keyboard shortcuts couldn't be used: see the Log tab, or File, Keyboard shortcuts."
+msgstr ""
+"Algunos atajos de teclado no se pudieron usar: mira la pestaña Registro, o Archivo, Atajos de teclado."
 
 msgid "Some sound requests were missed because the event buffer filled."
 msgstr ""
 "Se perdieron algunas peticiones de sonido porque se llenó el búfer de eventos."
+
+msgid "Sophisticated"
+msgstr ""
 
 msgid "Sound &ID:"
 msgstr "&ID del sonido:"
@@ -4158,6 +5115,12 @@ msgstr "Decir el &progreso mientras se ejecuta"
 msgid "Speak the &results when a run ends"
 msgstr "Decir los &resultados cuando termine una ejecución"
 
+msgid "Speak the results of the game in front"
+msgstr "Decir los resultados del juego en primer plano"
+
+msgid "Speak the selected game's st&atus"
+msgstr "Decir el es&tado del juego seleccionado"
+
 msgid "Speech"
 msgstr "Voz"
 
@@ -4195,8 +5158,27 @@ msgstr "Quedarse quieto"
 msgid "Start a new file after (MB, 0 = never):"
 msgstr "Empezar un archivo nuevo tras (MB, 0 = nunca):"
 
+msgid "Start or stop the bot (in a game window: that game's bot)"
+msgstr "Iniciar o detener el bot (en una ventana de juego: el bot de ese juego)"
+
+msgid "Start the c&hain"
+msgstr ""
+
+msgid "Start the totals &again"
+msgstr ""
+
+msgid ""
+"Start the totals again? What is in hand (pieces, crystals, shards) is kept and handed over as before."
+msgstr ""
+
 msgid "Starting"
 msgstr "Iniciando"
+
+msgid "Starting the arnebia transfer: {payer} to {main}."
+msgstr ""
+
+msgid "Starting the character chain."
+msgstr ""
 
 msgid "Starting {what}."
 msgstr "Iniciando {what}."
@@ -4210,6 +5192,9 @@ msgstr "Estado:"
 msgid "Stay away from &elite zones"
 msgstr "Mant&enerse lejos de las zonas de élite"
 
+msgid "Stay logged in on the last character"
+msgstr ""
+
 msgid "Stays where it is when it stops (monsters may still attack)."
 msgstr "Se queda donde está al detenerse (los monstruos aún pueden atacar)."
 
@@ -4218,6 +5203,12 @@ msgstr "Pasos de distancia a mantener con un jefe:"
 
 msgid "Still short &after that:"
 msgstr "Si &aún falta después de eso:"
+
+msgid "Stock shards (the gem and the price limit above)"
+msgstr ""
+
+msgid "Stock shards: buy Level 1 shards and keep them in the storehouse"
+msgstr ""
 
 msgid "Stop"
 msgstr "Detener"
@@ -4252,6 +5243,9 @@ msgid "Stop before the next &level (instead of the character's setting)"
 msgstr ""
 "Detenerse antes del siguiente nivel (en &lugar del ajuste del personaje)"
 
+msgid "Stop buying"
+msgstr "Dejar de comprar"
+
 msgid "Stop every day"
 msgstr "Detener todos los días"
 
@@ -4263,6 +5257,10 @@ msgstr "Detener si el equipo roto &no se puede reparar"
 
 msgid "Stop so I can take over"
 msgstr "Detenerse para que yo tome el control"
+
+msgid ""
+"Stop the &whole run when a piece with a bonus comes (else it is said and the list goes on)"
+msgstr ""
 
 msgid "Stop the bot first."
 msgstr "Detén primero el bot."
@@ -4301,6 +5299,12 @@ msgstr "Deteniendo"
 msgid "Stopping every bot"
 msgstr "Deteniendo todos los bots"
 
+msgid "Stopping the arnebia transfer."
+msgstr ""
+
+msgid "Stopping the character chain."
+msgstr ""
+
 msgid "Stopping {what}, then following you."
 msgstr "Deteniendo {what} y luego siguiéndote."
 
@@ -4318,6 +5322,9 @@ msgid ""
 msgstr ""
 "Guardado o vendido en un viaje de bolsa: en la página Bolsa llena, elige vender y guardar cuando la bolsa esté llena"
 
+msgid "Storehouse list"
+msgstr "Lista del Storehouse"
+
 msgid "Storehouse only"
 msgstr "Solo el almacén"
 
@@ -4330,6 +5337,9 @@ msgstr "Guardando objetos"
 msgid "Strangers"
 msgstr "Desconocidos"
 
+msgid "Subscribe to Team Hunting"
+msgstr ""
+
 msgid "Summary:"
 msgstr "Resumen:"
 
@@ -4339,18 +5349,36 @@ msgstr "Domingo"
 msgid "Supplies"
 msgstr "Suministros"
 
+msgid "Supplies: {added} put in, {same} already there"
+msgstr "Suministros: {added} añadidos, {same} ya estaban"
+
 msgid "System message"
+msgstr ""
+
+msgid "Take every piece off the list?"
 msgstr ""
 
 msgid "Take their commands while the game &window is in front"
 msgstr "Aceptar sus comandos mientras la ventana del juego esté al frente (&w)"
 
+msgid "Take them out of the town &storehouse"
+msgstr ""
+
 msgid "Taken out of the storehouse:"
 msgstr "Sacado del almacén:"
+
+msgid "Talents"
+msgstr ""
+
+msgid "Talents to &farm with:"
+msgstr ""
 
 msgid "Talk with other players and the developer in the Telegram group: {link}"
 msgstr ""
 "Habla con otros jugadores y con el desarrollador en el grupo de Telegram: {link}"
+
+msgid "Tar&gets, tried in order:"
+msgstr ""
 
 msgid "Target east"
 msgstr "Objetivo al este"
@@ -4370,8 +5398,21 @@ msgstr "Equipo"
 msgid "Team &name (letters and numbers):"
 msgstr ""
 
+msgid "Team Monster Hunting"
+msgstr ""
+
 msgid "Team mode"
 msgstr "Modo equipo"
+
+msgid "Team settings"
+msgstr "Ajustes de equipo"
+
+msgid "Team settings: set as theirs"
+msgstr "Ajustes de equipo: como los suyos"
+
+msgid ""
+"Team tab: enter a one-line monster encounter message to enable Team Monster Hunting."
+msgstr ""
 
 msgid ""
 "Team tab: the team name needs 1 to 20 letters and numbers, without spaces."
@@ -4387,14 +5428,39 @@ msgstr ""
 msgid "Teleport to the team leader"
 msgstr "Teletransportarse al líder del equipo"
 
+msgid "Tell the &Gang chat of each boss seen"
+msgstr "Avisar en el chat &Gang de cada jefe visto"
+
+msgid "Tell the &Team chat of each boss seen"
+msgstr "Avisar en el chat &Team de cada jefe visto"
+
+msgid "Tell the Gl&obal chat of each boss seen (the whole server reads it)"
+msgstr "Avisar en el chat Gl&obal de cada jefe visto (lo lee todo el servidor)"
+
+msgid "Tell the I&nternational chat of each boss seen"
+msgstr "Avisar en el chat I&nternational de cada jefe visto"
+
 msgid "Tell them now and then that I'm a&way"
 msgstr "Decirles de vez en cuando que estoy ausente (&w)"
+
+msgid "Telling other players"
+msgstr "Avisar a otros jugadores"
 
 msgid "Test &message:"
 msgstr "&Mensaje de prueba:"
 
+msgid "That command is turned off on this character."
+msgstr ""
+
 msgid "That filter already exists."
 msgstr "Ese filtro ya existe."
+
+msgid ""
+"That game is in a character chain: stop the chain first (Stop, Shift+F5)."
+msgstr ""
+
+msgid "That game is in the arnebia transfer: stop it first (Stop, Shift+F5)."
+msgstr ""
 
 msgid ""
 "That is longer than the game's 200 characters: it goes in {n} parts, one every 2 seconds (3 on Global), as fast as the game allows."
@@ -4429,6 +5495,12 @@ msgstr "Esa hora ya pasó: elige una posterior."
 
 msgid "That was too short to send - hold on a little longer."
 msgstr "Fue demasiado corto para enviarlo: mantén pulsado un poco más."
+
+msgid "The &main character (receives it):"
+msgstr ""
+
+msgid "The &payer (its arnebia goes):"
+msgstr ""
 
 msgid ""
 "The Log tab in the main window always shows a run's lines. This level is for the log files, which also take the app's own warnings and the crashes with their tracebacks."
@@ -4465,6 +5537,47 @@ msgstr ""
 msgid "The area is now 40 tiles around you."
 msgstr "La zona ahora son 40 casillas a tu alrededor."
 
+msgid "The arnebia transfer is already going."
+msgstr ""
+
+msgid ""
+"The arnebia transfer is over ({why}): the payer spent {spent}, the main character received {received} ({share}%), {lost} lost on the way; {n} pieces in {laps} laps."
+msgstr ""
+
+msgid "The arnebia transfer stopped."
+msgstr ""
+
+msgid "The arnebia transfer stopped. Start carries on where it was."
+msgstr ""
+
+msgid "The arnebia transfer stopped: another bot is running in its game."
+msgstr ""
+
+msgid "The arnebia transfer stopped: its characters were changed."
+msgstr ""
+
+msgid "The arnebia transfer stopped: its game isn't running any more."
+msgstr ""
+
+msgid "The arnebia transfer stopped: logging out didn't answer"
+msgstr ""
+
+msgid "The arnebia transfer stopped: logging out didn't work ({why})"
+msgstr ""
+
+msgid ""
+"The arnebia transfer stopped: the game was lost. Open it again, then Start carries on where it was."
+msgstr ""
+
+msgid "The arnebia transfer stopped: the half of {name} never started"
+msgstr ""
+
+msgid "The arnebia transfer stopped: two halves in a row did nothing ({why})."
+msgstr ""
+
+msgid "The arnebia transfer stopped: {why}. Start carries on where it was."
+msgstr ""
+
 msgid "The bag is full at (% of its load):"
 msgstr "La bolsa está llena al (% de su carga):"
 
@@ -4477,11 +5590,21 @@ msgstr ""
 msgid "The best one on my hotkeys"
 msgstr "La mejor de mis teclas rápidas"
 
+msgid "The best weapon for the payer (scan it first: Character, Scan now)"
+msgstr ""
+
+msgid "The best weapon for the payer ({name})"
+msgstr ""
+
 msgid "The bot decides"
 msgstr "Lo decide el bot"
 
 msgid "The bot didn't stop in time, so it isn't following you."
 msgstr "El bot no se detuvo a tiempo, así que no te está siguiendo."
+
+msgid ""
+"The bot doesn't know this character's class yet. Capture its keys first."
+msgstr ""
 
 msgid "The bot drinks it as soon as that much {what} is missing."
 msgstr "El bot la bebe en cuanto falta esa cantidad de {what}."
@@ -4499,16 +5622,61 @@ msgstr "El bot no está en marcha."
 msgid "The bot reads the real one from the Forger every try."
 msgstr "El bot lee el valor real del forjador en cada intento."
 
+msgid ""
+"The bot sets the goal and the number of deaths itself: it stops where a death would take less than 0.05% of the level (about 97% of it). The deaths limit above only counts until it knows the level: after three deaths, or at once when an earlier run learned it."
+msgstr ""
+
 msgid "The bot stops buying before it would spend more than {cap}."
 msgstr ""
 
 msgid "The cave (a character goes into one cave a game day)"
 msgstr "La cueva (un personaje entra en una cueva por día de juego)"
 
-msgid "The character hasn't learned {skill}."
-msgstr "El personaje no ha aprendido {skill}."
+msgid "The chain couldn't be saved: {err}"
+msgstr ""
+
+msgid ""
+"The character chain is empty: add characters in Run, Character chain first."
+msgstr ""
+
+msgid ""
+"The character chain is over. These characters couldn't farm today: {names}"
+msgstr ""
+
+msgid "The character chain is over: every character has farmed today."
+msgstr ""
+
+msgid ""
+"The character chain is over: the day's farming is over (the drop time resets at {reset})."
+msgstr ""
+
+msgid "The character chain is over: the day's farming is over."
+msgstr ""
+
+msgid "The character chain stopped."
+msgstr ""
+
+msgid "The character chain stopped: another bot is running in its game."
+msgstr ""
+
+msgid "The character chain stopped: its game isn't running any more."
+msgstr ""
+
+msgid "The character chain stopped: logging out didn't answer"
+msgstr ""
+
+msgid "The character chain stopped: logging out didn't work ({why})"
+msgstr ""
+
+msgid "The character is on {here}, not on {map}: go to this spot's map first."
+msgstr ""
+"El personaje está en {here}, no en {map}: ve primero al mapa de este lugar."
 
 msgid "The character's plan"
+msgstr ""
+
+msgid ""
+"The characters farm one after the other in the game selected when the chain starts. Each one is logged in by itself (its saved account), does its plan or its Autopilot day, and is done for the game's day when its run ends by itself; then the next one comes. Stop ends the whole chain. A character done with more than 10 minutes of drop time left is done again once the others are."
 msgstr ""
 
 msgid "The clipboard couldn't be opened."
@@ -4551,6 +5719,10 @@ msgstr "La más rápida"
 
 msgid "The fees are read off the Pharmacist's pages (Check only shows them)."
 msgstr ""
+
+msgid "The fighting settings are back to their defaults. Save to keep them."
+msgstr ""
+"Los ajustes de combate han vuelto a sus valores por defecto. Guarda para conservarlos."
 
 msgid "The game didn't confirm {skill}."
 msgstr "El juego no confirmó {skill}."
@@ -4606,6 +5778,9 @@ msgstr ""
 msgid "The game's map says: {about}"
 msgstr "El mapa del juego dice: {about}"
 
+msgid "The game's own speech"
+msgstr "La voz del propio juego"
+
 msgid "The game's skill texts don't describe this one."
 msgstr "Los textos de habilidades del juego no describen esta."
 
@@ -4640,15 +5815,34 @@ msgstr "La cueva más alta que permite mi nivel"
 msgid "The interrupted runs won't carry on."
 msgstr ""
 
+msgid "The last 3 days"
+msgstr "Los últimos 3 días"
+
+msgid "The last 7 days"
+msgstr "Los últimos 7 días"
+
 msgid ""
 "The last scan found no gathering skill. Learn Fishing, Mining or Collect Herbs (one of them) from the gang's Guru Elder or Master Pepper, then scan again."
 msgstr ""
 "El último análisis no encontró ninguna habilidad de recolección. Aprende Pesca, Minería o Recolectar hierbas (una de ellas) con el anciano gurú de la pandilla o el maestro Pepper, y analiza de nuevo."
 
+msgid "The last scan found no medal on this character, worn or in the bag."
+msgstr ""
+
 msgid "The listener is busy or disconnected. Try again."
 msgstr "El oyente está ocupado o desconectado. Inténtalo de nuevo."
 
+msgid "The main character's Gem C&raftsman:"
+msgstr ""
+
+msgid "The main character's ot&her gang, by name:"
+msgstr ""
+
 msgid "The market"
+msgstr ""
+
+msgid ""
+"The medals aren't known yet: log in to this character in the game and press Scan now on the Overview page."
 msgstr ""
 
 msgid "The names or ids below"
@@ -4659,6 +5853,21 @@ msgstr "La más cercana de la ciudad"
 
 msgid "The nearest map where no monsters spawn."
 msgstr "El mapa más cercano donde no aparecen monstruos."
+
+msgid "The number of a highland whose turret this character keeps:"
+msgstr ""
+
+msgid "The p&iece to enhance:"
+msgstr ""
+
+msgid "The payer and the main character must be two characters."
+msgstr ""
+
+msgid "The payer's &Forger and Gem Craftsman:"
+msgstr ""
+
+msgid "The payer's other &gang, by name:"
+msgstr ""
 
 msgid ""
 "The pet's rows count only with a pet ticked in Character, Settings, and the blue potions only for a character that uses MP. Between two caves the bot tops up again."
@@ -4673,6 +5882,12 @@ msgstr "El plan como script"
 
 msgid "The plan was saved, but the old file couldn't be removed: {err}"
 msgstr "El plan se guardó, pero no se pudo quitar el archivo antiguo: {err}"
+
+msgid "The player's name, as the game writes it:"
+msgstr ""
+
+msgid "The report couldn't be saved to {path}: {error}"
+msgstr "No se pudo guardar el informe en {path}: {error}"
 
 msgid "The room"
 msgstr "La sala"
@@ -4710,6 +5925,9 @@ msgid "The script's login character is not a known saved character: {name}"
 msgstr ""
 "El personaje de inicio de sesión del script no es un personaje guardado conocido: {name}"
 
+msgid "The settings couldn't be saved: {err}"
+msgstr ""
+
 msgid "The shards are worth about {total} arnebia at the last seen prices."
 msgstr ""
 
@@ -4738,9 +5956,16 @@ msgid "The strongest one"
 msgstr "La más fuerte"
 
 msgid ""
+"The talents aren't known yet: log in to this character in the game and press Scan now on the Overview page."
+msgstr ""
+
+msgid ""
 "The throw-away list is empty. Choose what to throw away in Character, Bag and supplies first."
 msgstr ""
 "La lista de objetos a tirar está vacía. Elige primero qué tirar en Personaje, Bolsa y suministros."
+
+msgid "The totals start again."
+msgstr ""
 
 msgid "The town storehouse"
 msgstr ""
@@ -4753,6 +5978,10 @@ msgstr "Los ajustes de la secuencia de disparadores no son válidos."
 
 msgid "The trigger's enabled setting must be true or false."
 msgstr "El ajuste de activación del disparador debe ser verdadero o falso."
+
+msgid ""
+"The two characters must be on the same account: the Soul Storehouse is shared by an account's characters only."
+msgstr ""
 
 msgid "The update couldn't start: {why}"
 msgstr "No se pudo iniciar la actualización: {why}"
@@ -4804,9 +6033,19 @@ msgstr ""
 msgid "They come from {source}, a bagful at a time."
 msgstr "Vienen de {source}, una bolsa llena cada vez."
 
+msgid "They may &log me out for a while and back in (wait)"
+msgstr ""
+
 msgid "This character has no gathering skill to add a place for."
 msgstr ""
 "Este personaje no tiene ninguna habilidad de recolección para la que añadir un lugar."
+
+msgid "This character only"
+msgstr ""
+
+msgid ""
+"This conversation with {name} is on server {server}, not the one this game is on now: the same id is another player here."
+msgstr ""
 
 msgid "This copy"
 msgstr "Esta copia"
@@ -4867,6 +6106,12 @@ msgstr ""
 "\n"
 "No se toca nada más. Los objetos tirados se pierden para siempre."
 
+msgid "Throw-away list"
+msgstr "Lista de tirar"
+
+msgid "Throw-away list (shards and items)"
+msgstr "Lista de tirar (shards y objetos)"
+
 msgid "Thrown away:"
 msgstr "Tirado:"
 
@@ -4879,14 +6124,43 @@ msgstr "Marca al menos un día."
 msgid "Tick at least one gem, or a kind of crystal."
 msgstr ""
 
+msgid "Tick at least one item, or type its name."
+msgstr "Marca al menos un objeto, o escribe su nombre."
+
+msgid "Tick at least one thing to copy."
+msgstr "Marca al menos una cosa para copiar."
+
 msgid "Tick the lots to buy in Results first (Space)."
+msgstr ""
+
+msgid ""
+"Tick the medals to farm with on the Medals page, or untick Change the medals for farming."
 msgstr ""
 
 msgid "Tick the monsters to fight:"
 msgstr "Marca los monstruos con los que pelear:"
 
+msgid ""
+"Tick the talents to farm with on the Talents page, or untick Change the talents for farming."
+msgstr ""
+
+msgid ""
+"Tick the usual medals on the Medals page, or untick Put the usual medals back on."
+msgstr ""
+
+msgid ""
+"Tick the usual talents on the Talents page, or untick Put the usual talents back."
+msgstr ""
+
 msgid "Time (HH:MM):"
 msgstr "Hora (HH:MM):"
+
+msgid "Time apart from jobs and pauses: {run}"
+msgstr ""
+
+msgid ""
+"Time apart from jobs and pauses: {run}, of which {other} trips and waits"
+msgstr ""
 
 msgid "Time between potions (seconds):"
 msgstr "Tiempo entre pociones (segundos):"
@@ -4898,9 +6172,6 @@ msgstr ""
 
 msgid "Time remaining: {left}"
 msgstr "Tiempo restante: {left}"
-
-msgid "Time used: {used}, {kills} kills, {deaths} deaths"
-msgstr "Tiempo usado: {used}, {kills} monstruos eliminados, {deaths} muertes"
 
 msgid "Time: hours go from 0 to 23 and minutes from 0 to 59"
 msgstr "Hora: las horas van de 0 a 23 y los minutos de 0 a 59"
@@ -4916,6 +6187,11 @@ msgstr "Horas"
 
 msgid "To (seconds):"
 msgstr "Hasta (segundos):"
+
+msgid ""
+"To scan or publish, log in to the character in the game and stop its bot first."
+msgstr ""
+"Para escanear o publicar, inicia sesión primero con el personaje en el juego y detén su bot."
 
 msgid "Today"
 msgstr "Hoy"
@@ -4948,12 +6224,8 @@ msgstr "Herramientas"
 msgid "Total"
 msgstr ""
 
-msgid "Total arnebia spent on items used: {n}"
-msgstr "Arnebia total gastada en objetos usados: {n}"
-
-msgid "Total expenses: {n} arnebia (items used up, at their stored prices)"
+msgid "Total expenses: {n} arnebia (bought at the shops)"
 msgstr ""
-"Gastos totales: {n} arnebia (objetos consumidos, a sus precios guardados)"
 
 msgid "Travel"
 msgstr "Viaje"
@@ -4990,6 +6262,12 @@ msgstr "Activar o desactivar (&f)"
 msgid "Turned &on"
 msgstr "Activad&o"
 
+msgid "Turret firing"
+msgstr ""
+
+msgid "Turret {n}"
+msgstr ""
+
 msgid "Type a message first."
 msgstr "Escribe primero un mensaje."
 
@@ -5001,8 +6279,20 @@ msgstr ""
 msgid "Type one or more seller IDs."
 msgstr ""
 
+msgid "Type the gang's name, or choose another place."
+msgstr ""
+
+msgid "Type the gang's name."
+msgstr ""
+
 msgid "Type the name of the gang whose craftsmen to use."
 msgstr "Escribe el nombre de la pandilla cuyos artesanos usar."
+
+msgid "U&sual medals:"
+msgstr ""
+
+msgid "U&sual talents:"
+msgstr ""
 
 msgid "Uncle Farmer"
 msgstr "Uncle Farmer"
@@ -5072,6 +6362,11 @@ msgid ""
 msgstr ""
 "El agente de Uncle Farmer debe reinstalarse: {why}. Detén todos los bots en marcha y luego usa Archivo, Ajustes, Instalar."
 
+msgid ""
+"Uncle Farmer's keyboard shortcuts. One line an action: action = keys = where."
+msgstr ""
+"Atajos de teclado de Uncle Farmer. Una línea por acción: acción = teclas = dónde."
+
 msgid "Unit price"
 msgstr ""
 
@@ -5137,6 +6432,9 @@ msgstr "Usar objeto"
 msgid "Use keyboard_profile followed by one quoted profile name."
 msgstr "Usa keyboard_profile seguido de un nombre de perfil entre comillas."
 
+msgid "Use only the skills of page &1 (never turn to skill page 2)"
+msgstr "Usar solo las habilidades de la página &1 (nunca pasar a la página 2)"
+
 msgid "Use the &combos of the activated talents"
 msgstr "Usar los &combos de los talentos activados"
 
@@ -5198,6 +6496,11 @@ msgstr "Caminar a una mazmorra o mapa (&l)"
 msgid "Waiting {seconds} seconds after {job}"
 msgstr "Esperando {seconds} segundos tras {job}"
 
+msgid ""
+"Walk away from it this many times within 5 minutes before leaving (0: leave at once):"
+msgstr ""
+"Alejarse de él este número de veces en 5 minutos antes de salir (0: salir enseguida):"
+
 msgid "Walk d&iagonally across open ground (both direction keys at once)"
 msgstr ""
 "Cam&inar en diagonal por terreno abierto (ambas teclas de dirección a la vez)"
@@ -5247,6 +6550,9 @@ msgstr "Vagar al azar"
 msgid "Warnings and errors"
 msgstr "Advertencias y errores"
 
+msgid "Weapon"
+msgstr ""
+
 msgid "Wednesday"
 msgstr "Miércoles"
 
@@ -5267,7 +6573,13 @@ msgstr "Lo que falta"
 msgid "What the bot knows about this character:"
 msgstr "Lo que el bot sabe de este personaje:"
 
+msgid "What the chat gets, for example:"
+msgstr "Lo que recibe el chat, por ejemplo:"
+
 msgid "What to break"
+msgstr ""
+
+msgid "What to fire at"
 msgstr ""
 
 msgid ""
@@ -5296,11 +6608,18 @@ msgstr "Cuando el farmeo se detiene solo (nunca después de pulsar Detener)"
 msgid "When its amiability is below:"
 msgstr "Cuando su cariño esté por debajo de:"
 
+msgid ""
+"When menus do nothing (chests, rides, dungeons, shops): wait a moment before choosing, and try once &more with the arrow keys and Enter"
+msgstr ""
+
 msgid "When nothing is killed for a while, try elsewhere, then stop"
 msgstr "Si no se mata nada durante un rato, probar en otro sitio y luego parar"
 
 msgid "When the bag is &full outside:"
 msgstr "Cuando la bolsa esté llena &fuera:"
+
+msgid "When the bag is too &heavy:"
+msgstr "Cuando la bolsa &pesa demasiado:"
 
 msgid "When the last cave is done"
 msgstr "Cuando se termine la última cueva"
@@ -5311,11 +6630,17 @@ msgstr "Cuándo detenerse"
 msgid "Whenever it's ready"
 msgstr "Siempre que esté lista"
 
+msgid "Whenever its window isn't in front"
+msgstr "Siempre que su ventana no esté en primer plano"
+
 msgid "Where"
 msgstr "Dónde"
 
 msgid "Where it is"
 msgstr "Dónde está"
+
+msgid "Where the transfer i&s:"
+msgstr ""
 
 msgid "Where to end"
 msgstr "Dónde terminar"
@@ -5326,8 +6651,14 @@ msgstr "Dónde farmear"
 msgid "Which crystal level an item takes:"
 msgstr "Qué nivel de cristal necesita un objeto:"
 
+msgid "Which days should the report hold?"
+msgstr "¿Qué días debe incluir el informe?"
+
 msgid "Which plan? Send: start <plan name>"
 msgstr "¿Qué plan? Envía: start <nombre del plan>"
+
+msgid "Which turret fires at {entry}? (only that one does)"
+msgstr "¿Qué torreta dispara a {entry}? (solo esa lo hace)"
 
 msgid "While a bot runs"
 msgstr "Mientras un bot se ejecuta"
@@ -5364,6 +6695,24 @@ msgstr ""
 msgid "With your {top} max HP that is below {pct}%."
 msgstr "Con tu salud máxima de {top}, eso es menos del {pct} %."
 
+msgid "Within this many tiles of the player:"
+msgstr "A esta cantidad de casillas del jugador:"
+
+msgid "Works"
+msgstr "Funciona"
+
+msgid ""
+"Works everywhere: while Uncle Farmer runs, {keys} no longer reaches the game, NVDA or any other program. A key no program uses is best, such as Pause or a key from F7 to F12 with Ctrl or Shift."
+msgstr ""
+"Funciona en cualquier lugar: mientras Uncle Farmer está abierto, {keys} ya no llega al juego, a NVDA ni a ningún otro programa. Lo mejor es una tecla que ningún programa use, como Pause o una tecla de F7 a F12 con Ctrl o Shift."
+
+msgid "Works while an Uncle Farmer window is in front."
+msgstr "Funciona cuando una ventana de Uncle Farmer está en primer plano."
+
+msgid ""
+"Works while an Uncle Farmer window or one of the games is in front: in a game, {keys} no longer reaches the game. In any other program, {keys} does what it always did."
+msgstr ""
+
 msgid "Worst hit received: {hit}"
 msgstr "Peor golpe recibido: {hit}"
 
@@ -5373,6 +6722,14 @@ msgstr "Peor golpe normal recibido: {hit}"
 msgid "Would you like to switch to {language}?"
 msgstr "¿Quieres cambiar a {language}?"
 
+msgid ""
+"Write each no-go circle as x,y,radius, separated by semicolons: 26,219,45"
+msgstr ""
+
+msgid ""
+"Write the patrol points as x,y separated by semicolons, 10 at most: 120,80; 150,90"
+msgstr ""
+
 msgid "Write the time as HH:MM, for example 06:30."
 msgstr ""
 
@@ -5381,6 +6738,10 @@ msgstr "X:"
 
 msgid "XP loser"
 msgstr "Perdedor de experiencia"
+
+msgid ""
+"XP loser: the next level needs {xp} experience; dying to guards as long as it is worth it (the goal is set after {k} deaths)"
+msgstr ""
 
 msgid ""
 "XP loser: the next level needs {xp} experience; dying to guards until it needs {goal}"
@@ -5402,6 +6763,9 @@ msgstr "Ayer"
 msgid "You are already on {map}."
 msgstr "Ya estás en {map}."
 
+msgid "You aren't in {room} any more: join it again in the game."
+msgstr "Ya no estás en {room}: vuelve a unirte en el juego."
+
 msgid "You have (last scan):"
 msgstr "Tienes (último análisis):"
 
@@ -5414,6 +6778,12 @@ msgid ""
 "Your system language is supported. Would you like to use {language} in Uncle Farmer?"
 msgstr ""
 "El idioma de tu sistema es compatible. ¿Quieres usar {language} en Uncle Farmer?"
+
+msgid "Your turrets"
+msgstr ""
+
+msgid "Zip files"
+msgstr "Archivos zip"
 
 msgid "a chat line"
 msgstr "una línea de chat"
@@ -5430,11 +6800,38 @@ msgstr "falta una condición o un valor"
 msgid "a death now costs less than {n} experience - stopped"
 msgstr ""
 
+msgid "a login by hand is under way"
+msgstr "hay un inicio de sesión a mano en curso"
+
 msgid "a monster"
 msgstr "un monstruo"
 
 msgid "a number the Gem Craftsman will tell"
 msgstr "un número que dirá el sintetizador de gemas"
+
+msgid "a piece at +0 can't be broken down - left in the bag"
+msgstr ""
+
+msgid "a piece taken out of the Soul Storehouse didn't show in the bag"
+msgstr ""
+
+msgid "a piece the transfer bought isn't in the bag any more - left out"
+msgstr ""
+
+msgid ""
+"a piece the transfer put in the Soul Storehouse isn't there any more - left out"
+msgstr ""
+
+msgid "a piece the transfer took out isn't in the bag any more - left out"
+msgstr ""
+
+msgid ""
+"a piece went into the Soul Storehouse, and {k} new ones of that name are there: none is taken for the transfer's - take it out by hand"
+msgstr ""
+
+msgid ""
+"a rune is ticked on the Forger's page and wouldn't come off - nothing was forged"
+msgstr ""
 
 msgid "a skill with no name"
 msgstr "una habilidad sin nombre"
@@ -5442,16 +6839,24 @@ msgstr "una habilidad sin nombre"
 msgid "a sub needs a name"
 msgstr "un sub necesita un nombre"
 
+msgid "a talent reset costs {cost} arnebia, there is {have} - nothing changed"
+msgstr ""
+
+msgid "a text box is open in the game"
+msgstr "hay un cuadro de texto abierto en el juego"
+
 msgid ""
 "a text box is open in the game (chat?) - the game ignores keys until you close it with Escape"
 msgstr ""
 "hay un cuadro de texto abierto en el juego (¿chat?): el juego ignora las teclas hasta que lo cierres con Escape"
 
+msgid ""
+"a {tool} was used after all ({n} left: a late answer, or a repair by hand) - the gear counts as repaired, no other toolbox spent"
+msgstr ""
+"se usó una {tool} de todos modos (quedan {n}: una respuesta tardía o una reparación a mano) - el equipo cuenta como reparado, no se gasta otra caja"
+
 msgid "about to be killed by someone else"
 msgstr "a punto de ser eliminado por otro"
-
-msgid "about {price}"
-msgstr "unas {price}"
 
 msgid "accepted into the team: {names}"
 msgstr ""
@@ -5498,6 +6903,9 @@ msgstr "ya hecho hoy"
 msgid "already fed today"
 msgstr "ya alimentado hoy"
 
+msgid "already in a gang's area: {skill} here until its half hour ends"
+msgstr ""
+
 msgid "already in a town - staying here"
 msgstr ""
 
@@ -5511,6 +6919,12 @@ msgid ""
 "already on {map}, where this run farms first - the Before farming list is skipped"
 msgstr ""
 "ya estoy en {map}, donde esta ejecución farmea primero: se omite la lista de Antes de farmear"
+
+msgid "an announcement about the server wasn't understood: {line}"
+msgstr "no se entendió un anuncio sobre el servidor: {line}"
+
+msgid "another character came in"
+msgstr ""
 
 msgid "anything"
 msgstr ""
@@ -5547,6 +6961,12 @@ msgstr "llegué a {map} en {x},{y}"
 
 msgid "arrived on {map} at {x},{y} - planning the way on from here"
 msgstr "llegué a {map} en {x},{y}: planificando el camino desde aquí"
+
+msgid "as many as it can"
+msgstr ""
+
+msgid "as much as is worth it (the bot decides the goal and the deaths)"
+msgstr ""
 
 msgid "asking for hunting bounties"
 msgstr ""
@@ -5586,6 +7006,9 @@ msgstr ""
 
 msgid "attacking guards with the {key} key"
 msgstr "atacando guardias con la tecla {key}"
+
+msgid "attacking only"
+msgstr "solo atacando"
 
 msgid "attacks {how}"
 msgstr "ataca {how}"
@@ -5648,11 +7071,17 @@ msgstr "antes de farmear"
 msgid "belts"
 msgstr ""
 
+msgid "blacksmith"
+msgstr ""
+
 msgid "blocks are nested too deeply (over {max})"
 msgstr "los bloques están anidados demasiado profundo (más de {max})"
 
 msgid "blue"
 msgstr "azul"
+
+msgid "bought {item} for {n} arnebia"
+msgstr ""
 
 msgid "bought {n} for {cost} gold coins"
 msgstr ""
@@ -5662,6 +7091,10 @@ msgstr ""
 
 msgid "bought {n} {item}"
 msgstr "se compraron {n} {item}"
+
+msgid "bought {n} {item} for {cost} gold coins - {left} left to buy today"
+msgstr ""
+"comprados {n} {item} por {cost} monedas de oro - quedan {left} por comprar hoy"
 
 msgid "bought {n} {shard}"
 msgstr "se compraron {n} {shard}"
@@ -5673,6 +7106,9 @@ msgid "bought {n} {shard}: the spare arnebia pays for no more"
 msgstr "se compraron {n} {shard}: la arnebia de sobra no alcanza para más"
 
 msgid "breaking gems"
+msgstr ""
+
+msgid "broke a piece down into {n} {crystal}"
 msgstr ""
 
 msgid "broke {n} gems and crystals"
@@ -5711,6 +7147,14 @@ msgstr "construido {n} veces; {made} ya hechas hoy"
 
 msgid "built {n} times; {why}"
 msgstr "construido {n} veces; {why}"
+
+msgid "buying collection items"
+msgstr "comprando objetos de colección"
+
+msgid ""
+"buying collection items: {items}, at most {most} gold coins a unit, {left} left today"
+msgstr ""
+"comprando objetos de colección: {items}, como máximo {most} monedas de oro por unidad, quedan {left} hoy"
 
 msgid "buying the ticked lots..."
 msgstr ""
@@ -5820,10 +7264,23 @@ msgstr "lanzado {n} veces"
 msgid "casting {skill} to {place}"
 msgstr "lanzando {skill} hacia {place}"
 
+msgid ""
+"changing medals needs the agent that comes with this version: restart the game once"
+msgstr ""
+
 msgid "charge in"
 msgstr "cargar al ataque"
 
+msgid "chat to which room? write: chat <room> <text>, the room one of: {rooms}"
+msgstr "¿chat a qué sala? escribe: chat <sala> <texto>, la sala una de: {rooms}"
+
+msgid "chat: write the text after the room"
+msgstr "chat: escribe el texto después de la sala"
+
 msgid "cheapest {what}"
+msgstr ""
+
+msgid "check only: nothing was bought or stored"
 msgstr ""
 
 msgid ""
@@ -5859,6 +7316,11 @@ msgstr "eligiendo \"{entry}\""
 msgid "chose \"Open the chest\" but the chest is still there"
 msgstr "eligió \"Abrir el cofre\" pero el cofre sigue ahí"
 
+msgid ""
+"chose \"Open the chest\" but the chest is still there - once more with the keys"
+msgstr ""
+"eligió \"Abrir el cofre\" pero el cofre sigue ahí - otra vez con las teclas"
+
 msgid "circles seen on {map}: {names}"
 msgstr "círculos vistos en {map}: {names}"
 
@@ -5877,6 +7339,14 @@ msgstr "cobrados los ingresos del depósito"
 msgid "collected {n} Value Product incomes"
 msgstr "cobrados {n} ingresos de Productos de valor"
 
+msgid ""
+"collection: bought {n} items for {spent} gold coins; {left} left to buy today. {why}"
+msgstr ""
+"colección: comprados {n} objetos por {spent} monedas de oro; quedan {left} por comprar hoy. {why}"
+
+msgid "collection: would buy {n} items for {spent} gold coins. {why}"
+msgstr "colección: compraría {n} objetos por {spent} monedas de oro. {why}"
+
 msgid "collections"
 msgstr ""
 
@@ -5892,6 +7362,9 @@ msgid ""
 msgstr ""
 "come: camino hasta ti. Lo mejor: pulsa E, cópialo con Shift+C y envía come y lo que copiaste. También sirve come y el nombre de un mapa."
 
+msgid "confirm"
+msgstr ""
+
 msgid "construction report published"
 msgstr ""
 
@@ -5903,6 +7376,19 @@ msgstr ""
 
 msgid ""
 "construction scanner: nothing changed since the last report, nothing published"
+msgstr ""
+
+msgid ""
+"construction scanner: only a gang announcement keeps line breaks, so this goes out as one line"
+msgstr ""
+
+msgid ""
+"construction scanner: scanned; this character can't publish (it takes a gang elder's rights), so nothing was sent"
+msgstr ""
+"escáner de construcciones: escaneado; este personaje no puede publicar (hacen falta los derechos de un anciano de la gang), no se envió nada"
+
+msgid ""
+"construction scanner: the game's agent is too old for line breaks, so this goes out as one line; restart Mist World so it loads the new one"
 msgstr ""
 
 msgid ""
@@ -5936,9 +7422,18 @@ msgstr "no se pudo añadir el {shard}"
 msgid "couldn't cast {skill} ({why}) - trying again in 5 minutes"
 msgstr "no se pudo lanzar {skill} ({why}): se reintenta en 5 minutos"
 
+msgid "couldn't change these medals: {names}"
+msgstr ""
+
+msgid "couldn't choose {piece} on the {who}'s list"
+msgstr ""
+
 msgid "couldn't confirm the repair with a {tool} - not marked repaired"
 msgstr ""
 "no se pudo confirmar la reparación con {tool}: no se marca como reparado"
+
+msgid "couldn't confirm {piece}"
+msgstr ""
 
 msgid "couldn't finish at the game's end: {err}"
 msgstr "no se pudo terminar al final del juego: {err}"
@@ -5985,6 +7480,10 @@ msgstr "no se pudo entrar en la sala secreta"
 msgid "couldn't get there - going to the nearest map without monsters"
 msgstr "no se pudo llegar: voy al mapa sin monstruos más cercano"
 
+msgid ""
+"couldn't get to a talent master ({why}) - farming with the talents as they are"
+msgstr ""
+
 msgid "couldn't get to page {page} of {cat}"
 msgstr ""
 
@@ -5993,6 +7492,10 @@ msgstr "no se pudo llegar al panel {n} con las flechas"
 
 msgid "couldn't get to the bag with the arrow keys"
 msgstr "no se pudo llegar a la bolsa con las flechas"
+
+msgid ""
+"couldn't get to the talent master ({why}) - the talents stay as they are"
+msgstr ""
 
 msgid "couldn't get to {name} - next one"
 msgstr "no se pudo llegar a {name}: pasando al siguiente"
@@ -6016,6 +7519,9 @@ msgstr "no se pudo mover a la opción del menú"
 msgid "couldn't open the Gem Craftsman's shard synthesis"
 msgstr "no se pudo abrir la síntesis de fragmentos del sintetizador de gemas"
 
+msgid "couldn't open the collection buyer's list"
+msgstr ""
+
 msgid "couldn't put the PK mode back ({why})"
 msgstr "no se pudo volver a poner el modo PK ({why})"
 
@@ -6025,8 +7531,15 @@ msgstr "no se pudo volver a poner el modo PK en {mode}: ponlo tú a mano"
 msgid "couldn't put things on empty keys: {err}"
 msgstr "no se pudieron poner objetos en teclas vacías: {err}"
 
+msgid "couldn't put {item} in the storehouse: {why}"
+msgstr ""
+
 msgid "couldn't put {pet} away; keeping it out"
 msgstr "no se pudo guardar a {pet}; se mantiene fuera"
+
+msgid ""
+"couldn't reach the gang's Equipment Maker; going to the nearest city's blacksmith"
+msgstr ""
 
 msgid ""
 "couldn't reach the {who} of the gang {gang}; going to the nearest city's"
@@ -6042,6 +7555,21 @@ msgstr "no se pudo llegar a {item} en la bolsa"
 
 msgid "couldn't reach {skill} in the skills panel"
 msgstr "no se pudo llegar a {skill} en el panel de habilidades"
+
+msgid ""
+"couldn't read the bag before farming: only the items you chose a rule for are sold, stored or thrown away this run"
+msgstr ""
+"no pude leer la bolsa antes de farmear: en esta partida solo se venden, guardan o tiran los objetos para los que elegiste una regla"
+
+msgid ""
+"couldn't read the equipment in the bag before farming: none of it is thrown away for now"
+msgstr ""
+"no pude leer el equipo de la bolsa antes de farmear: por ahora no se tira nada"
+
+msgid ""
+"couldn't read the server's announcements (the notices menu): looking again at the next one"
+msgstr ""
+"no se pudieron leer los anuncios del servidor (menú de avisos): se volverá a mirar con el próximo"
 
 msgid "couldn't read the storehouse's list: only the bag counts"
 msgstr ""
@@ -6085,6 +7613,9 @@ msgstr "no se pudo guardar {item}: {why}"
 msgid "couldn't switch the target key to NPCs"
 msgstr "no se pudo cambiar la tecla de objetivo a NPC"
 
+msgid "couldn't switch {talent} in the Reset Talents menu - nothing changed"
+msgstr ""
+
 msgid "couldn't take {item} out of the storehouse: {why}"
 msgstr "no se pudo sacar {item} del almacén: {why}"
 
@@ -6096,6 +7627,9 @@ msgstr "no se pudo hablar con el {npc}"
 
 msgid "couldn't talk to {npc}"
 msgstr "no se pudo hablar con {npc}"
+
+msgid "couldn't tell {room} of {boss}: {why}"
+msgstr "no se pudo avisar en {room} de {boss}: {why}"
 
 msgid "couldn't throw away: {list}"
 msgstr "no se pudo tirar: {list}"
@@ -6115,9 +7649,26 @@ msgstr "no se pudo escribir en el juego: {why}"
 msgid "couldn't walk into {village} - trying another village"
 msgstr "no se pudo entrar caminando en {village}: pruebo con otra aldea"
 
+msgid "couldn't walk to the cable car's door ({why}) - waiting to be put out"
+msgstr ""
+"no se pudo caminar hasta la puerta del teleférico ({why}) - esperando a que nos saquen"
+
 msgid "couldn't {what} the experience card: {why} - trying again in a minute"
 msgstr ""
 "no se pudo {what} la tarjeta de experiencia: {why}; se reintenta en un minuto"
+
+msgid ""
+"craft equipment done: {n} pieces made ({grades}), {fees} arnebia in fees, {gold} gold coins on materials, {thrown} thrown away, {stored} into the storehouse"
+msgstr ""
+
+msgid "crafted {piece}: {grade} ({fee} arnebia)"
+msgstr ""
+
+msgid "crafting equipment"
+msgstr ""
+
+msgid "crafting {piece} ({quality}), {count}"
+msgstr ""
 
 msgid "critical"
 msgstr "crítico"
@@ -6145,8 +7696,15 @@ msgid ""
 msgstr ""
 "élites demonizados o demasiado cerca de uno, dejados en paz según los ajustes del personaje"
 
+msgid "deposit equipment"
+msgstr ""
+
 msgid "died and came back outside {map}"
 msgstr "murió y volvió fuera de {map}"
+
+msgid ""
+"died on the way to the talent master - farming with the talents as they are"
+msgstr ""
 
 msgid "died on {map} ({n} so far)"
 msgstr "murió en {map} ({n} hasta ahora)"
@@ -6158,11 +7716,19 @@ msgid "died {n} times: the next level needs {xp} experience now (goal {goal})"
 msgstr ""
 "murió {n} veces: el siguiente nivel necesita ahora {xp} de experiencia (objetivo {goal})"
 
+msgid ""
+"died {n} times: the next level needs {xp} experience now (the goal is set after {k} deaths)"
+msgstr ""
+
 msgid "disbanded {team}: the team is to be called {name}"
 msgstr ""
 
 msgid "done here - going to {map}, where no monsters spawn"
 msgstr "terminado aquí: voy a {map}, donde no aparecen monstruos"
+
+msgid ""
+"done: a death would now take less than {share}% of the level (the next level needs at least {goal} experience)"
+msgstr ""
 
 msgid "done: made {n} {gem}; {have} in the bag"
 msgstr "hecho: se fabricaron {n} {gem}; hay {have} en la bolsa"
@@ -6208,11 +7774,17 @@ msgid ""
 msgstr ""
 "end_at admite start, safe, hearthstone, here o un mapa (y 'at x,y'): {what}"
 
+msgid "enhance equipment"
+msgstr ""
+
 msgid "enhancing equipment"
 msgstr "mejorando equipo"
 
 msgid "entrance unknown"
 msgstr "entrada desconocida"
+
+msgid "equipment pieces"
+msgstr ""
 
 msgid "error"
 msgstr "error"
@@ -6223,8 +7795,14 @@ msgstr "todos los días a las {time}"
 msgid "every farm of the script is already done - stopping"
 msgstr "todos los farm del script ya están hechos - deteniendo"
 
+msgid "every turret has fired today"
+msgstr ""
+
 msgid "everything"
 msgstr "todo"
+
+msgid "everywhere, even in the game"
+msgstr "en cualquier lugar, incluso en el juego"
 
 msgid "experience card paused ({card}): {why}"
 msgstr "tarjeta de experiencia en pausa ({card}): {why}"
@@ -6262,6 +7840,12 @@ msgstr ""
 
 msgid "farming {map}"
 msgstr "farmeando {map}"
+
+msgid "farming {map} meanwhile, near where we came in"
+msgstr "farmeando {map} mientras tanto, cerca de donde llegamos"
+
+msgid "farming {map} meanwhile, up to {n} steps from where we came in"
+msgstr "farmeando {map} mientras tanto, hasta {n} pasos de donde llegamos"
 
 msgid "fed {beast}"
 msgstr "se alimentó a {beast}"
@@ -6308,8 +7892,25 @@ msgid ""
 "follow: I stay with you, help the team fight and go where you go. A Priest or Sorceress heals the team. No buffs unless you send buff. Lost, I wait and teleport to the leader."
 msgstr ""
 
+msgid "follow: help= is on or off, not {value}"
+msgstr "follow: help= es on u off, no {value}"
+
+msgid "follow: role= is heal, attack or both, not {value}"
+msgstr "follow: role= es heal, attack o both, no {value}"
+
+msgid ""
+"follow: unknown option {option} - write role=, distance=, pull=, help= or skip="
+msgstr ""
+"follow: opción desconocida {option} - escribe role=, distance=, pull=, help= o skip="
+
+msgid "follow: {option}= is from 1 to {most} tiles, not {value}"
+msgstr "follow: {option}= va de 1 a {most} casillas, no {value}"
+
 msgid "following {name}"
 msgstr "siguiendo a {name}"
+
+msgid "for the experience of the end chest"
+msgstr "para la experiencia del cofre final"
 
 msgid "found it: {npc} at {x},{y} - but couldn't save it for next time"
 msgstr ""
@@ -6354,6 +7955,10 @@ msgstr "memoria del juego: {used} de {limit} MB en uso"
 msgid "game {pid}"
 msgstr "juego {pid}"
 
+msgid ""
+"games works in Uncle Farmer's windows and in the games' windows, and nowhere else: in any other program the key does what it always did."
+msgstr ""
+
 msgid "gang construction"
 msgstr "construcción de pandilla"
 
@@ -6374,6 +7979,9 @@ msgstr "revisión de recolección: {notes}"
 
 msgid "gathering finished: {notes}"
 msgstr "recolección terminada: {notes}"
+
+msgid "gathering items remain unsold: {items}"
+msgstr ""
 
 msgid "gathering with {skill} ({rank})"
 msgstr "recolectando con {skill} ({rank})"
@@ -6408,9 +8016,6 @@ msgstr "volviendo a {map}{at}"
 
 msgid "going home with the hearthstone"
 msgstr "yendo a casa con la Piedra de Hogar"
-
-msgid "going into a dungeon"
-msgstr ""
 
 msgid "going into the dungeons without a pet (Tools, Dungeons)"
 msgstr "entrando en las mazmorras sin mascota (Herramientas, Mazmorras)"
@@ -6481,6 +8086,14 @@ msgstr "curar"
 msgid "healed {n}"
 msgstr "curado {n}"
 
+msgid "healing only"
+msgstr "solo curando"
+
+msgid ""
+"healing only while following, but this character has no team heal on a key (or healing teammates is off on the Team tab): it will only follow"
+msgstr ""
+"solo curar al seguir, pero este personaje no tiene curación de equipo en una tecla (o curar a los compañeros está desactivado en la pestaña Team): solo va a seguir"
+
 msgid "heals the pet with {skill} below {pct}% of its HP"
 msgstr "cura a la mascota con {skill} por debajo del {pct} % de su salud"
 
@@ -6499,11 +8112,24 @@ msgid ""
 msgstr ""
 "help: lista los comandos. help y el nombre de un comando dice qué hace ese, por ejemplo: help follow"
 
+msgid "helping and healing"
+msgstr "ayudando y curando"
+
 msgid "herbs"
 msgstr "hierbas"
 
 msgid "here, with Resurrection Crystals"
 msgstr "aquí, con Cristales de resurrección"
+
+msgid ""
+"highland {n} is occupied by the {occupier} gang: its owner has changed - skipped"
+msgstr ""
+
+msgid "highland {n} is one our gang holds - never fired at"
+msgstr "el highland {n} es de nuestra gang: nunca se le dispara"
+
+msgid "highland {n} isn't {gang}'s any more: its owner has changed - skipped"
+msgstr ""
 
 msgid "hit {n} times on the way - giving up this walk"
 msgstr "golpeado {n} veces por el camino: abandono esta caminata"
@@ -6522,6 +8148,15 @@ msgstr ""
 msgid "hunting bounties: {list}"
 msgstr ""
 
+msgid "in Uncle Farmer and in the games only"
+msgstr ""
+
+msgid "in a no-go circle of this farming spot"
+msgstr ""
+
+msgid "in a no-go circle of this spot"
+msgstr "en un círculo prohibido de este lugar"
+
 msgid "in an elite or boss zone we keep out of"
 msgstr "en una zona de élite o jefe de la que nos mantenemos alejados"
 
@@ -6533,6 +8168,23 @@ msgstr "en la ciudad"
 
 msgid "in {cave}: {n} minutes to kill all we can"
 msgstr "en {cave}: {n} minutos para matar todo lo que podamos"
+
+msgid ""
+"in {map}: no experience card used until its end chest - the dungeon's experience comes with the chest"
+msgstr ""
+"en {map}: ninguna tarjeta de experiencia hasta su cofre final - la experiencia de la mazmorra llega con el cofre"
+
+msgid ""
+"in {map}: not leaving it - the wedding's gift would be lost. Take the gift from its NPC, then start again"
+msgstr ""
+
+msgid ""
+"in {map}: not leaving the dungeon by ourselves (the day's visit would be lost) - farming it until the game moves us out, then ending the run"
+msgstr ""
+
+msgid ""
+"in {map}: not leaving the dungeon by ourselves (the day's visit would be lost) - farming it until the game moves us out, then on to {dest}"
+msgstr ""
 
 msgid "in {room}; practice time left: {m} minutes"
 msgstr "en {room}; tiempo de práctica restante: {m} minutos"
@@ -6546,10 +8198,16 @@ msgstr "en el juego de {who}"
 msgid "it didn't start"
 msgstr "no se inició"
 
+msgid "it never ended ({step})"
+msgstr "nunca terminó ({step})"
+
 msgid ""
 "it's {time} - the day's farming is over (the drop time resets at {reset})"
 msgstr ""
 "son las {time}: el farmeo del día terminó (el tiempo de caída de recompensas se reinicia a las {reset})"
+
+msgid "its Autopilot day"
+msgstr ""
 
 msgid "its game is busy with {what}"
 msgstr ""
@@ -6557,6 +8215,9 @@ msgstr ""
 msgid "its items aren't the verified ones (the game may have changed it)"
 msgstr ""
 "sus objetos no son los verificados (puede que el juego lo haya cambiado)"
+
+msgid "its listing isn't on the page exactly once"
+msgstr ""
 
 msgid "its price isn't the one read ({now} now)"
 msgstr ""
@@ -6573,14 +8234,24 @@ msgid ""
 msgstr ""
 "keep_level admite la experiencia que aún debe necesitar el siguiente nivel, de 0 a {most}: {what}"
 
+msgid "kept for its bonus: {piece}"
+msgstr ""
+
 msgid "kept in the bag, as their rules say: {list}"
 msgstr "conservado en la bolsa, como dicen sus reglas: {list}"
+
+msgid "kept {name}: it has a bonus"
+msgstr ""
 
 msgid "key {key}"
 msgstr "tecla {key}"
 
 msgid "key {key} didn't work: {why}"
 msgstr "la tecla {key} no funcionó: {why}"
+
+msgid "keys: for example F5, Ctrl+Shift+R or Shift+Pause; none for no key."
+msgstr ""
+"teclas: por ejemplo F5, Ctrl+Shift+R o Shift+Pause; none para ninguna tecla."
 
 msgid "landed in the gang's inner hall, which is walled off from the craftsmen"
 msgstr ""
@@ -6621,6 +8292,10 @@ msgstr "saliendo primero de {map}, para encontrar el más cercano desde fuera"
 
 msgid "leaving {map} for {dest} to get unstuck"
 msgstr "saliendo de {map} hacia {dest} para desatascarme"
+
+msgid "leaving {name} alone on {map}: more HP than the monsters of the farm"
+msgstr ""
+"dejando en paz a {name} en {map}: más HP que los monstruos del mapa de farmeo"
 
 msgid "leaving {skill} out of this trip and planning again"
 msgstr "dejo {skill} fuera de este viaje y planifico de nuevo"
@@ -6667,12 +8342,26 @@ msgstr "línea {n} otra vez tras reaparecer"
 msgid "line {n}: a condition or value is missing"
 msgstr "línea {n}: falta una condición o un valor"
 
+msgid ""
+"line {n}: couldn't use {item} (not in the bag, or the game didn't take it)"
+msgstr ""
+"línea {n}: no se pudo usar {item} (no está en la bolsa, o el juego no lo aceptó)"
+
 msgid "line {n}: died every time I tried it"
 msgstr "línea {n}: murió cada vez que lo intenté"
+
+msgid "line {n}: not sent to {room}: the character is in no gang"
+msgstr "línea {n}: no enviado a {room}: el personaje no está en ningún gang"
+
+msgid "line {n}: not sent to {room}: {why}"
+msgstr "línea {n}: no enviado a {room}: {why}"
 
 msgid "line {n}: subs are nested more than {max} calls deep"
 msgstr ""
 "línea {n}: los subs están anidados a más de {max} llamadas de profundidad"
+
+msgid "line {n}: the chat line is cut to {most} characters"
+msgstr "línea {n}: la línea del chat se corta a {most} caracteres"
 
 msgid "line {n}: the number grew too large (over {bits} bits)"
 msgstr "línea {n}: el número creció demasiado (más de {bits} bits)"
@@ -6694,6 +8383,18 @@ msgstr "carga {a} de {b}"
 
 msgid "log in to a character first"
 msgstr "inicia sesión primero con un personaje"
+
+msgid "logged out for {minutes} minutes, as {name} asked"
+msgstr ""
+
+msgid "logging back in didn't start: {why}"
+msgstr ""
+
+msgid "logging back in didn't work ({n} of {most}): {why}"
+msgstr ""
+
+msgid "logging back in didn't work: {why}"
+msgstr ""
 
 msgid "login must be the first command in a script"
 msgstr "login debe ser el primer comando de un script"
@@ -6755,6 +8456,9 @@ msgstr "se hicieron {n} {gem}; hay {have} en la bolsa"
 msgid "made {n} {potion} for {fee} arnebia"
 msgstr ""
 
+msgid "main character"
+msgstr ""
+
 msgid "make {n} batches of {potion}"
 msgstr ""
 
@@ -6774,6 +8478,10 @@ msgid ""
 "market list made: {items} items in {lots} lots, {pages} pages, {min:.1f} minutes"
 msgstr ""
 
+msgid ""
+"market search mylist takes only pages=<n>: each item keeps its own most a unit"
+msgstr ""
+
 msgid "market seller needs seller IDs: market seller 1234,5678"
 msgstr ""
 
@@ -6781,6 +8489,10 @@ msgid "market what? scan, search, seller or buy"
 msgstr ""
 
 msgid "market: nothing to buy at that price"
+msgstr ""
+
+msgid ""
+"market: {lot}: the game says we act too fast - trying again in {s} seconds"
 msgstr ""
 
 msgid "market: {lot}: {words}"
@@ -6834,6 +8546,12 @@ msgstr "mute: el juego deja de hablar (solo mi juego)."
 msgid "muted request"
 msgstr "petición silenciada"
 
+msgid "my list is empty: remember some items first"
+msgstr ""
+
+msgid "my whole list ({n} items)"
+msgstr ""
+
 msgid "near a boss"
 msgstr "cerca de un jefe"
 
@@ -6845,6 +8563,10 @@ msgstr "nunca más"
 
 msgid "new"
 msgstr "nuevo"
+
+msgid ""
+"next: in a character chain, I stop here, this character counts as done today, and the next one of the chain logs in and farms."
+msgstr ""
 
 msgid "no Gem Protection Rune left, and combining is set to use one"
 msgstr ""
@@ -6888,6 +8610,9 @@ msgstr ""
 msgid "no construction report yet: scan first"
 msgstr ""
 
+msgid "no crystals could be made for the pieces"
+msgstr ""
+
 msgid "no daily chores to do: turn some on in Tools, Daily chores"
 msgstr ""
 "no hay tareas diarias que hacer: activa alguna en Herramientas, Tareas diarias"
@@ -6906,11 +8631,19 @@ msgid "no empty skill key for {skills}, so the bot can't use them"
 msgstr ""
 "no hay tecla de habilidad vacía para {skills}, así que el bot no puede usarlas"
 
+msgid ""
+"no experience card started: the server restarts at {time}, which wipes it"
+msgstr ""
+"no se usa tarjeta de experiencia: el servidor se reinicia a las {time} y eso la borra"
+
 msgid "no farming map fits level {level}"
 msgstr ""
 
 msgid "no free rebirth left today"
 msgstr "hoy no queda ningún renacimiento gratuito"
+
+msgid "no gang named {gang} in the turret's list - {entry} skipped"
+msgstr ""
 
 msgid ""
 "no guard found here, at the spots where guards were seen, or in the nearest town"
@@ -6940,14 +8673,26 @@ msgstr "ninguna muerte en {n} minutos - probando otra parte del mapa"
 msgid "no known entrance for the dungeon {name}"
 msgstr "no se conoce ninguna entrada para la mazmorra {name}"
 
+msgid "no longer in the bag, left out: {names}"
+msgstr ""
+
 msgid "no map without monsters near {map}"
 msgstr "no hay ningún mapa sin monstruos cerca de {map}"
 
 msgid "no market list yet - press Refresh the market list"
 msgstr ""
 
+msgid "no materials left for {piece}: {needs} each"
+msgstr ""
+
 msgid "no menu entry like \"{want}\""
 msgstr "no hay ninguna opción de menú como \"{want}\""
+
+msgid "no more lots on the list"
+msgstr "no hay más lotes en la lista"
+
+msgid "no more {shard} came - stocking stops here"
+msgstr ""
 
 msgid "no more {shard} came into the bag - the Gem Maker stops here"
 msgstr ""
@@ -6957,6 +8702,10 @@ msgid ""
 "no outside place to gather at for this character - stand on one and add it in Tools, Gathering"
 msgstr ""
 "no hay lugar fuera donde recolectar para este personaje: colócate en uno y añádelo en Herramientas, Recolección"
+
+msgid "no patrol point of this spot can be walked to: patrolling at random"
+msgstr ""
+"no se puede llegar a pie a ningún punto de patrulla de este lugar: patrulla al azar"
 
 msgid "no pet called {pet} (pets: {pets})"
 msgstr "no hay ninguna mascota llamada {pet} (mascotas: {pets})"
@@ -6973,6 +8722,10 @@ msgid ""
 msgstr ""
 "no hay mascota marcada en Personaje, Ajustes: cuidando a {pet}, la que está fuera ahora"
 
+msgid ""
+"no piece of equipment the payer can use is known - scan the payer (Character, Scan now) or choose a piece in Tools, Arnebia transfer"
+msgstr ""
+
 msgid "no potions"
 msgstr "sin pociones"
 
@@ -6987,6 +8740,9 @@ msgstr "ninguna sala tiene un hueco libre para este nivel"
 
 msgid "no runs yet"
 msgstr "aún no hay ejecuciones"
+
+msgid "no saved account"
+msgstr "no hay cuenta guardada"
 
 msgid "no search yet"
 msgstr ""
@@ -7021,6 +8777,9 @@ msgstr "no existe esa tarea: {names} (existen: {all})"
 
 msgid "no such dungeon: {name} (there are: {all})"
 msgstr "no existe esa mazmorra: {name} (existen: {all})"
+
+msgid "no such recipe in the list: {piece}"
+msgstr ""
 
 msgid ""
 "no village with a guard to fight nearby - dying at the nearest guard instead"
@@ -7068,6 +8827,9 @@ msgstr ""
 msgid "nobody yet"
 msgstr "nadie todavía"
 
+msgid "nogo is x,y,radius;x,y,radius;..."
+msgstr ""
+
 msgid "none"
 msgstr "ninguno"
 
@@ -7077,6 +8839,10 @@ msgstr "ninguna de las entradas marcadas en {map} es el círculo de {name}"
 msgid "none of the shops that sell {item} answered"
 msgstr "ninguna de las tiendas que venden {item} respondió"
 
+msgid ""
+"none of the talents ticked for farming is learned by this character - they stay as they are"
+msgstr ""
+
 msgid "none of the ticked experience cards in the bag - farming on without one"
 msgstr ""
 "ninguna de las tarjetas de experiencia marcadas está en la bolsa: sigo farmeando sin ninguna"
@@ -7084,17 +8850,26 @@ msgstr ""
 msgid "none of the {n} places that could do it can be reached from {map}"
 msgstr "ninguno de los {n} lugares que podrían hacerlo es accesible desde {map}"
 
+msgid "none of these talents is in the Reset Talents menu - nothing changed"
+msgstr ""
+
+msgid "none of {what} is in the bag - the medals stay as they are"
+msgstr ""
+
 msgid "normal"
 msgstr "normal"
 
 msgid "not allowed in an expression: {expr}"
 msgstr "no se permite en una expresión: {expr}"
 
+msgid "not bought: its listing isn't on the page exactly once"
+msgstr ""
+
 msgid "not bought: the game said \"{words}\""
 msgstr ""
 
-msgid "not bought: the game's quantity box didn't take the number"
-msgstr ""
+msgid "not bought: {item} ({why})"
+msgstr "no comprado: {item} ({why})"
 
 msgid "not bought: {why}"
 msgstr ""
@@ -7127,6 +8902,9 @@ msgstr ""
 msgid "not enough contribution for a Contribution Chest: {have} of {cost}"
 msgstr ""
 
+msgid "not enough gold coins for {cost}"
+msgstr "no hay suficientes monedas de oro para {cost}"
+
 msgid "not enough protection runes for {item} - stopping, as asked"
 msgstr ""
 "no hay runas de protección suficientes para {item}: me detengo, como pediste"
@@ -7135,6 +8913,9 @@ msgid ""
 "not enough shards or spare arnebia for a Level {lv} {kind} Enhance Crystal ({need} shards, fee {fee})"
 msgstr ""
 "no hay fragmentos ni arnebia de sobra para un cristal de mejora de {kind} de nivel {lv} ({need} fragmentos, tarifa {fee})"
+
+msgid "not enough spare arnebia for {piece}: {fee} each, {keep} kept back"
+msgstr ""
 
 msgid "not enough spare arnebia to break {item} (fee {fee} each)"
 msgstr ""
@@ -7157,6 +8938,16 @@ msgstr "no hay arnebia de sobra para subir {gem} (tarifa {fee})"
 msgid "not enough supplies for the dungeon"
 msgstr "no hay suministros suficientes para la mazmorra"
 
+msgid ""
+"not farming {map} meanwhile: it is a town, or the map data says its monsters are too strong"
+msgstr ""
+"sin farmear {map} mientras tanto: es una ciudad, o los datos del mapa dicen que sus monstruos son demasiado fuertes"
+
+msgid ""
+"not farming {map} meanwhile: nothing fought on the farm yet to judge its monsters by"
+msgstr ""
+"sin farmear {map} mientras tanto: aún no hubo combates en el mapa de farmeo para juzgar sus monstruos"
+
 msgid "not farming {map}: the interrupted run had already done it"
 msgstr ""
 
@@ -7165,6 +8956,9 @@ msgstr "no se farmea {map}: {cond} ya se cumple"
 
 msgid "not fed: {why}"
 msgstr "no se alimentó: {why}"
+
+msgid "not in sight"
+msgstr ""
 
 msgid "not in the bag: {list}"
 msgstr "no está en la bolsa: {list}"
@@ -7178,6 +8972,9 @@ msgstr "todavía no estoy en {cave}: lo intento de nuevo ({n} de {all})"
 msgid ""
 "not known yet (the bot reads it from the character sheet when it starts)"
 msgstr "aún no se conoce (el bot lo lee de la hoja del personaje al iniciar)"
+
+msgid "not learned by this character, left out: {names}"
+msgstr ""
 
 msgid "not reached on foot"
 msgstr "no se pudo llegar a pie"
@@ -7202,6 +8999,15 @@ msgstr "no guardado (puede que el almacén esté lleno): {list}"
 
 msgid "not taking {item} to the storehouse: it is full and holds none yet"
 msgstr "no llevo {item} al almacén: está lleno y todavía no tiene ninguno"
+
+msgid "not telling {room} of {boss}: the character is in no gang"
+msgstr "sin aviso en {room} de {boss}: el personaje no está en ningún gang"
+
+msgid "not tried: the purchase of {lot} may have gone through"
+msgstr ""
+
+msgid "not worn in the end, a medal of the same kind took its place: {names}"
+msgstr ""
 
 msgid "nothing"
 msgstr "nada"
@@ -7242,6 +9048,9 @@ msgid "nothing left to make {gem} from, and getting more {shard} is off"
 msgstr ""
 "no queda nada con qué fabricar {gem}, y conseguir más {shard} está desactivado"
 
+msgid "nothing more to hand over"
+msgstr ""
+
 msgid "nothing of the collection was sold"
 msgstr "no se vendió nada de la colección"
 
@@ -7253,6 +9062,9 @@ msgstr "nada que cobrar hoy"
 
 msgid ""
 "nothing to manage: tick taking requests or removing offline members on the Team tab"
+msgstr ""
+
+msgid "nothing was crafted (check only)"
 msgstr ""
 
 msgid "now (waiting to start)"
@@ -7333,6 +9145,9 @@ msgstr "una vez, {date} a las {time}"
 msgid "one cave only: a character goes into one cave a day"
 msgstr "una sola cueva: un personaje entra en una cueva por día"
 
+msgid "only in Uncle Farmer"
+msgstr "solo en Uncle Farmer"
+
 msgid "only {names}"
 msgstr "solo {names}"
 
@@ -7375,8 +9190,14 @@ msgstr "nuestra mascota"
 msgid "out of Level {lv} {kind} Enhance Crystals - stopping"
 msgstr "sin cristales de mejora de {kind} de nivel {lv}: me detengo"
 
+msgid "out of {cave}"
+msgstr "fuera de {cave}"
+
 msgid "out of {kind} potions - stopping"
 msgstr "sin pociones de {kind}: me detengo"
+
+msgid "out of {map}"
+msgstr "fuera de {map}"
 
 msgid "outside the farming area"
 msgstr "fuera de la zona de farmeo"
@@ -7393,8 +9214,15 @@ msgstr "página {page} tecla {key} ({skill})"
 msgid "pant legs"
 msgstr ""
 
-msgid "patrol is random, full, quick or short"
-msgstr "patrol es random, full, quick o short"
+msgid "patrol is random, full, quick, short or points"
+msgstr ""
+
+msgid "patrol point {x},{y} can't be walked to on {map} - left out"
+msgstr ""
+"no se puede llegar a pie al punto de patrulla {x},{y} en {map}: se deja fuera"
+
+msgid "patrol=points needs points=x,y;x,y;..."
+msgstr ""
 
 msgid "pause"
 msgstr "pausar"
@@ -7406,6 +9234,12 @@ msgstr ""
 
 msgid "paused"
 msgstr "en pausa"
+
+msgid "payer"
+msgstr ""
+
+msgid "pays (buys, enhances, stores)"
+msgstr ""
 
 msgid "pet amiability {n} - {item}"
 msgstr "cariño de la mascota {n} - {item}"
@@ -7431,6 +9265,9 @@ msgstr "frase {line}"
 msgid "plan"
 msgstr "plan"
 
+msgid "plan {plan}"
+msgstr ""
+
 msgid ""
 "players: how many other players I can see and who they are, nearest first, with how many steps away."
 msgstr ""
@@ -7439,17 +9276,35 @@ msgstr ""
 msgid "points"
 msgstr "puntos"
 
+msgid "points is x,y;x,y;... (up to 10)"
+msgstr ""
+
 msgid "probably a dungeon - no way out on foot"
 msgstr "probablemente una mazmorra: no hay salida a pie"
 
 msgid "put {code} ({what}) on the empty phrase {key}"
 msgstr "poner {code} ({what}) en la frase vacía {key}"
 
+msgid "put {n} gathered items in the storehouse"
+msgstr ""
+
+msgid "put {n} pieces in the Soul Storehouse"
+msgstr ""
+
 msgid "put {n} {item} into the storehouse"
 msgstr "se guardaron {n} {item} en el almacén"
 
 msgid "put {pet} away"
 msgstr "guardar a {pet}"
+
+msgid "putting on the talents for farming: {names}"
+msgstr ""
+
+msgid "putting the usual talents back on: {names}"
+msgstr ""
+
+msgid "putting what is gathered in the nearest storehouse"
+msgstr ""
 
 msgid "quick"
 msgstr "rápido"
@@ -7481,6 +9336,9 @@ msgid "reading the whole market..."
 msgstr ""
 
 msgid "reading {cat}"
+msgstr ""
+
+msgid "reading {cat} for {names}"
 msgstr ""
 
 msgid "reading {npc}'s menus"
@@ -7549,6 +9407,9 @@ msgstr ""
 msgid "road"
 msgstr "camino"
 
+msgid "room {n}"
+msgstr "sala {n}"
+
 msgid ""
 "round {n}: {made} batches made, {fused} potions fused, {put} into the storehouse"
 msgstr ""
@@ -7613,6 +9474,9 @@ msgstr "sala secreta: arnebia compartida con {name}"
 msgid "secret room: {who}"
 msgstr "sala secreta: {who}"
 
+msgid "see the log"
+msgstr ""
+
 msgid "selecting"
 msgstr "seleccionando"
 
@@ -7631,8 +9495,14 @@ msgstr "vendiendo la colección"
 msgid "selling to the nearest {role}"
 msgstr "vendiendo al {role} más cercano"
 
+msgid "set after {k} deaths"
+msgstr ""
+
 msgid "set it up first: Tools, {tool}"
 msgstr "configúralo primero: Herramientas, {tool}"
+
+msgid "set the arnebia transfer up first: Tools, Arnebia transfer"
+msgstr ""
 
 msgid "set your target as the team's navigation target"
 msgstr "fija tu objetivo como objetivo de navegación del equipo"
@@ -7676,6 +9546,35 @@ msgstr "circuito corto"
 msgid "short of supplies for the dungeon: {what}"
 msgstr "faltan suministros para la mazmorra: {what}"
 
+msgid "short of {what}"
+msgstr ""
+
+msgid "shortcuts.txt couldn't be read ({err}): the default shortcuts are used."
+msgstr "No se pudo leer shortcuts.txt ({err}): se usan los atajos por defecto."
+
+msgid "shortcuts.txt line {n}: there is no action called {name}."
+msgstr "shortcuts.txt línea {n}: no hay ninguna acción llamada {name}."
+
+msgid ""
+"shortcuts.txt line {n}: write action = keys = where, for example run_start = F5 = inapp."
+msgstr ""
+"shortcuts.txt línea {n}: escribe acción = teclas = dónde, por ejemplo run_start = F5 = inapp."
+
+msgid ""
+"shortcuts.txt line {n}: {name} is on line {first} too; this line counts."
+msgstr ""
+"shortcuts.txt línea {n}: {name} también está en la línea {first}; vale esta línea."
+
+msgid "shortcuts.txt line {n}: {where} isn't global, games or inapp."
+msgstr ""
+
+msgid "shortcuts.txt line {n}: {why}"
+msgstr "shortcuts.txt línea {n}: {why}"
+
+msgid "skill page 2 left alone (only the skills of page 1 are used): {skills}"
+msgstr ""
+"página 2 de habilidades sin usar (solo se usan las de la página 1): {skills}"
+
 msgid "skills go by keys again: {why}"
 msgstr "las habilidades vuelven a ir por teclas: {why}"
 
@@ -7700,6 +9599,9 @@ msgstr "se vendieron {n} {item}"
 msgid "sold {n} {item} at the Shard Market"
 msgstr "se vendieron {n} {item} en el Mercado de fragmentos"
 
+msgid "some gathering items are still unsold"
+msgstr ""
+
 msgid ""
 "someone else disbanded the team or took it over: no more managing it this run"
 msgstr ""
@@ -7712,6 +9614,9 @@ msgstr "sound_wait necesita al menos un ID de sonido, o all."
 
 msgid "stand still"
 msgstr "quedarse quieto"
+
+msgid "start forging"
+msgstr ""
 
 msgid ""
 "start: I start the plan I ran last. start and a plan's name starts that plan, for example: start wolves"
@@ -7741,6 +9646,13 @@ msgstr "todavía me atacan: me defiendo antes de detenerme"
 msgid "still broken after the repair: {items}"
 msgstr "sigue roto tras la reparación: {items}"
 
+msgid "still dead - the after-farming list is left out"
+msgstr ""
+
+msgid ""
+"still in {map} after {h} hours - the game hasn't moved us out; leave it yourself"
+msgstr ""
+
 msgid "still on display - it can't be bought in its first hour"
 msgstr ""
 
@@ -7754,6 +9666,15 @@ msgid "still short after restocking: {what}"
 msgstr "aún falta tras reponer: {what}"
 
 msgid "still short of: {what}"
+msgstr ""
+
+msgid "still waiting for the game: {why}"
+msgstr "todavía esperando al juego: {why}"
+
+msgid "stocked {n} of the {want} {shard} in the storehouse"
+msgstr ""
+
+msgid "stocking stopped after {n} rounds"
 msgstr ""
 
 msgid "stop rule: {cond}"
@@ -7779,8 +9700,14 @@ msgstr "detenido antes del siguiente nivel"
 msgid "stopped by you"
 msgstr "detenido por ti"
 
+msgid "stopped by you during the wait: the character stays logged out"
+msgstr ""
+
 msgid "stopped with {n} Vitality left, as you set"
 msgstr "detenido con {n} de vitalidad restante, como indicaste"
+
+msgid "stopped: the market was looked at too many times in one run"
+msgstr "detenido: se miró el mercado demasiadas veces en una partida"
 
 msgid "stopped: {n} found so far"
 msgstr ""
@@ -7790,6 +9717,9 @@ msgstr ""
 
 msgid "stopped: {why}"
 msgstr "detenido: {why}"
+
+msgid "stopping as asked: {piece} came with a bonus"
+msgstr ""
 
 msgid "stops healing"
 msgstr "deja de curar"
@@ -7822,9 +9752,9 @@ msgid "supplies for the dungeon: {what}"
 msgstr "suministros para la mazmorra: {what}"
 
 msgid ""
-"survey cities, survey all, survey everything, survey here, or survey <map>"
+"survey cities, survey all, survey everything, survey here, or survey <map>, each with brief after it or not"
 msgstr ""
-"survey cities, survey all, survey everything, survey here o survey <mapa>"
+"survey cities, survey all, survey everything, survey here o survey <mapa>, cada uno con brief detrás o sin él"
 
 msgid "survey finished"
 msgstr "exploración terminada"
@@ -7835,8 +9765,17 @@ msgstr "exploración de {n} mapas"
 msgid "surveying {map}: {n} stops"
 msgstr "explorando {map}: {n} paradas"
 
+msgid "take out"
+msgstr ""
+
+msgid "takes out, breaks down and sells"
+msgstr ""
+
 msgid "taking {pet} into the dungeons (Tools, Dungeons)"
 msgstr "llevando a {pet} a las mazmorras (Herramientas, Mazmorras)"
+
+msgid "talents set: {names} ({cost} arnebia)"
+msgstr ""
 
 msgid "talk to whom? write: talk Cable Car manager"
 msgstr "¿hablar con quién? escribe: talk Cable Car manager"
@@ -7906,16 +9845,57 @@ msgstr ""
 msgid "the Animal Shed has nothing to feed now"
 msgstr "el Cobertizo para animales no tiene nada que alimentar ahora"
 
+msgid "the Blacksmith didn't ask to confirm"
+msgstr ""
+
+msgid "the Blacksmith didn't ask to confirm a second time"
+msgstr ""
+
+msgid "the Blacksmith didn't list the piece to break down"
+msgstr ""
+
+msgid "the Blacksmith didn't list the piece to break down - asking once more"
+msgstr ""
+
+msgid "the Blacksmith says there is nothing to break down - the piece is kept"
+msgstr ""
+
+msgid "the Blacksmith's menu didn't open"
+msgstr ""
+
+msgid "the Fire menu has no \"Aim at other highlands\""
+msgstr ""
+
+msgid ""
+"the Fire menu has no \"Aim at the {area}\": our gang may not have that area"
+msgstr ""
+
+msgid ""
+"the Forger asks for Level {lv} {kind} Enhance Crystals for {item}, not the ones the transfer makes - nothing was forged"
+msgstr ""
+
 msgid "the Forger didn't list {item} (is it equipped or in the bag?)"
 msgstr "el forjador no listó {item} (¿está equipado o en la bolsa?)"
 
 msgid "the Forger didn't say which crystal {item} needs - skipping it"
 msgstr "el forjador no dijo qué cristal necesita {item}: se omite"
 
+msgid "the Forger doesn't list a piece the transfer bought ({item})"
+msgstr ""
+
 msgid "the Forger has no enhance equipment"
 msgstr "el forjador no tiene equipo de mejora"
 
+msgid "the Forger's menu didn't open"
+msgstr ""
+
+msgid "the Forger's page for {item} didn't come up"
+msgstr ""
+
 msgid "the Gang Entrance didn't let us in"
+msgstr ""
+
+msgid "the Gang Entrance didn't let us in - asking once more"
 msgstr ""
 
 msgid ""
@@ -7939,6 +9919,9 @@ msgid "the Gem Craftsman didn't ask how many {gem} to make"
 msgstr "el sintetizador de gemas no preguntó cuántas {gem} hacer"
 
 msgid "the Gem Craftsman didn't ask how many {item} to break"
+msgstr ""
+
+msgid "the Gem Craftsman didn't break the {crystal}"
 msgstr ""
 
 msgid "the Gem Craftsman didn't list {gem}"
@@ -7983,6 +9966,9 @@ msgstr "el jefe del pasillo interior no ofrece ninguna donación"
 msgid "the Highland Entrance offers no Occupied Highlands"
 msgstr "la Entrada de las Tierras Altas no ofrece tierras altas ocupadas"
 
+msgid "the PC's clock is wrong: set it, then start again"
+msgstr "el reloj del PC está mal: ajústalo y empieza de nuevo"
+
 msgid "the PK mode can't be changed on {map} - looking for guards elsewhere"
 msgstr "el modo PK no se puede cambiar en {map}: busco guardias en otra parte"
 
@@ -8025,8 +10011,18 @@ msgid ""
 "the Potion Maker is done: {made} batches made, {fused} potions fused, {put} into the storehouse"
 msgstr ""
 
+msgid "the Reset Talents menu didn't open"
+msgstr ""
+
+msgid ""
+"the Reset Talents menu has no row for {names}, which the character has learned - nothing changed"
+msgstr ""
+
 msgid "the Secret room Manager summoned no assistant"
 msgstr "el gestor de la sala secreta no invocó ningún asistente"
+
+msgid "the Shard Broker took {k} of the {n} {shard}"
+msgstr ""
 
 msgid "the Shard Market"
 msgstr "el Mercado de fragmentos"
@@ -8059,12 +10055,45 @@ msgid "the Shard Market's list didn't open again - bought {n} {shard}"
 msgstr ""
 "la lista del Mercado de fragmentos no se abrió de nuevo: se compraron {n} {shard}"
 
+msgid "the Soul Storehouse didn't list a piece to put in - kept in the bag"
+msgstr ""
+
+msgid "the Soul Storehouse didn't take a piece - kept in the bag"
+msgstr ""
+
+msgid "the Soul Storehouse is full"
+msgstr ""
+
+msgid ""
+"the Soul Storehouse is full ({n} places, the account's own pieces too): {k} pieces wait in the payer's bag for the next lap - free some places there to move more at once"
+msgstr ""
+
+msgid "the Soul Storehouse is full: free some places in it, then start again"
+msgstr ""
+
+msgid ""
+"the Soul Storehouse took a piece the bag still shows - settled at the next start"
+msgstr ""
+
+msgid "the Soul Storehouse's list didn't open - nothing was taken"
+msgstr ""
+
+msgid "the Soul Storehouse's menu didn't open"
+msgstr ""
+
+msgid "the account is banned or may not log in"
+msgstr "la cuenta está bloqueada o no puede iniciar sesión"
+
 msgid "the agent can't read menus by layout (agent {n} or newer needed)"
 msgstr ""
 "el agente no puede leer menús por disposición (se necesita el agente {n} o uno más nuevo)"
 
 msgid "the app wasn't running then"
 msgstr "la aplicación no estaba en marcha entonces"
+
+msgid ""
+"the arnebia transfer needs the newer agent: close Mist World and open it again"
+msgstr ""
 
 msgid "the bag"
 msgstr "la bolsa"
@@ -8087,6 +10116,9 @@ msgstr "la bolsa está llena: saliendo de la zona de la pandilla"
 msgid "the bag is full - off to sell, then back to {place}"
 msgstr "la bolsa está llena: voy a vender y luego vuelvo a {place}"
 
+msgid "the bag is full - off to the storehouse, then back to {place}"
+msgstr ""
+
 msgid "the bag is full: load {load} of {max}"
 msgstr "la bolsa está llena: carga {load} de {max}"
 
@@ -8104,8 +10136,20 @@ msgstr ""
 msgid "the bag is too full for more {shard}"
 msgstr "la bolsa está demasiado llena para más {shard}"
 
+msgid "the bag is too heavy for more"
+msgstr "la bolsa pesa demasiado para más"
+
 msgid "the bag is too heavy to break any more: make room and start again"
 msgstr ""
+
+msgid "the bag is too heavy to craft more"
+msgstr ""
+
+msgid "the bag is too heavy, and the buyers took nothing"
+msgstr "la bolsa pesa demasiado, y los compradores no aceptaron nada"
+
+msgid "the bag is too heavy: selling the collection to make room"
+msgstr "la bolsa pesa demasiado: vendiendo la colección para hacer sitio"
 
 msgid "the bag is {pct}% full (load {load} of {max})"
 msgstr "la bolsa está llena al {pct} % (carga {load} de {max})"
@@ -8142,6 +10186,15 @@ msgstr "las gemas de la bolsa están tan altas como pueden llegar"
 msgid "the best map for level {level}: {map}"
 msgstr ""
 
+msgid "the cable car has arrived - out through its door"
+msgstr "el teleférico ha llegado - saliendo por su puerta"
+
+msgid "the character"
+msgstr "el personaje"
+
+msgid "the character didn't leave the game"
+msgstr ""
+
 msgid ""
 "the character sheet didn't show the experience card {what} - looking again in a minute"
 msgstr ""
@@ -8159,11 +10212,20 @@ msgid ""
 "the character sheet shows no experience card inside the dungeon - keeping the one we have, not using another"
 msgstr ""
 
+msgid "the chest gave nothing that reached the bag"
+msgstr ""
+
+msgid "the chest gave: {loot}"
+msgstr ""
+
 msgid "the chest is gone: someone else opened it"
 msgstr "el cofre ya no está: lo abrió otro"
 
 msgid "the chest was opened by someone else - back to farming"
 msgstr "otra persona abrió el cofre - de vuelta a farmear"
+
+msgid "the choice of turret or wall didn't open for {entry}"
+msgstr ""
 
 msgid ""
 "the construction report was typed, but the game didn't confirm it - check before sending it again"
@@ -8190,6 +10252,10 @@ msgid "the drop time is nearly used up ({m} min left) - not starting to farm"
 msgstr ""
 "el tiempo de caída de recompensas casi se ha agotado (quedan {m} min): no empiezo a farmear"
 
+msgid ""
+"the fee or the materials went but no new piece showed - stopping; look in the bag"
+msgstr ""
+
 msgid "the fees come to {total} arnebia; {spare} is spare"
 msgstr ""
 
@@ -8206,6 +10272,9 @@ msgstr ""
 msgid "the game asked another price ({words})"
 msgstr ""
 
+msgid "the game asks other materials for {piece} than the bot's list: {needs}"
+msgstr ""
+
 msgid ""
 "the game brought us back on {map} at {x},{y}, not at {village} - dying at the nearest guard instead"
 msgstr ""
@@ -8219,6 +10288,12 @@ msgstr "el juego no aceptó la petición directa de descartar: {why}"
 
 msgid "the game didn't ask to confirm"
 msgstr "el juego no pidió confirmación"
+
+msgid "the game didn't ask to confirm the shot"
+msgstr ""
+
+msgid "the game didn't ask to confirm the talent reset - nothing changed"
+msgstr ""
 
 msgid "the game didn't offer to agree"
 msgstr "el juego no ofreció aceptar"
@@ -8238,6 +10313,12 @@ msgstr ""
 msgid "the game didn't say this character left {team}"
 msgstr ""
 
+msgid "the game didn't say what equipment the bag holds - nothing was changed"
+msgstr ""
+
+msgid "the game didn't say what the bag holds - nothing was changed"
+msgstr ""
+
 msgid "the game didn't say {name} leads the team now"
 msgstr ""
 
@@ -8254,10 +10335,16 @@ msgstr "el juego no inició {skill} en la zona de la pandilla"
 msgid "the game didn't take the construction report"
 msgstr ""
 
+msgid "the game didn't take the equipment to throw away: {why}"
+msgstr ""
+
 msgid "the game didn't take the number"
 msgstr "el juego no aceptó el número"
 
 msgid "the game didn't take the team name {name}"
+msgstr ""
+
+msgid "the game didn't take {name} to throw away: {why}"
 msgstr ""
 
 msgid "the game didn't throw {item} away - see logs\\dialogs.log"
@@ -8271,13 +10358,22 @@ msgid ""
 msgstr ""
 "al juego solo le quedan {left} MB de memoria: puede congelarse pronto; reinícialo en cuanto puedas"
 
+msgid "the game is connecting again by itself"
+msgstr "el juego se está reconectando solo"
+
 msgid ""
 "the game is running an older Uncle Farmer agent - restart Mist World so it loads the new one"
 msgstr ""
 "el juego usa un agente de Uncle Farmer más antiguo: reinicia Mist World para que cargue el nuevo"
 
+msgid "the game is too old: update Mist World"
+msgstr "el juego es demasiado antiguo: actualiza Mist World"
+
 msgid "the game isn't running with the agent"
 msgstr "el juego no está en marcha con el agente"
+
+msgid "the game left the menu open after \"{entry}\" ({answer})"
+msgstr "el juego dejó el menú abierto después de \"{entry}\" ({answer})"
 
 msgid "the game lost our target on {name} and won't take it back - next one"
 msgstr ""
@@ -8288,24 +10384,62 @@ msgid ""
 msgstr ""
 "el juego se quedó sin memoria y dejó de funcionar ({where}): reinicia Mist World"
 
+msgid ""
+"the game refused the attack on {name}: out of range - going to the nearest monster"
+msgstr ""
+
 msgid "the game refused the login request"
 msgstr "el juego rechazó la petición de inicio de sesión"
 
-msgid "the game said nothing - look in the bag"
+msgid "the game said nothing"
+msgstr "el juego no dijo nada"
+
+msgid "the game said: not enough talent points - nothing changed"
 msgstr ""
 
 msgid "the game said: {lines}"
 msgstr "el juego dijo: {lines}"
 
 msgid ""
+"the game says the materials are short though the bag has them: that line stops"
+msgstr ""
+
+msgid "the game says the payer's level is too low for {item}"
+msgstr ""
+
+msgid ""
 "the game says this character has already been in an experience dungeon today"
 msgstr ""
 "el juego dice que este personaje ya ha estado en una mazmorra de experiencia hoy"
 
+msgid "the game says today's collection items are all bought"
+msgstr ""
+"el juego dice que los objetos de colección de hoy ya están todos comprados"
+
+msgid ""
+"the game says {boss} is dead: back to the farm without waiting any longer"
+msgstr ""
+
+msgid "the game says {item} isn't for the payer's class"
+msgstr ""
+
+msgid "the game says: {line}"
+msgstr "el juego dice: {line}"
+
 msgid "the game seems frozen: nothing in it has moved - it is opened again"
 msgstr ""
 
+msgid "the game shows: {shown}"
+msgstr ""
+
 msgid "the game still won't change its mode - farming on in the mode it has"
+msgstr ""
+
+msgid "the game wasn't asked to change a medal ({why})"
+msgstr ""
+
+msgid ""
+"the game went while the run was paused: it isn't opened again or carried on"
 msgstr ""
 
 msgid "the game won't let us hit {name} from here - next one"
@@ -8317,6 +10451,9 @@ msgstr ""
 
 msgid "the game wouldn't select it ({why})"
 msgstr "el juego no lo seleccionó ({why})"
+
+msgid "the game wouldn't take orders"
+msgstr ""
 
 msgid "the game wouldn't take {beast} now; trying again later"
 msgstr "el juego no aceptó {beast} ahora; se reintentará más tarde"
@@ -8332,11 +10469,24 @@ msgstr "no se pueden usar las teclas del juego: {why}"
 msgid "the game's own speech is off while the bot runs"
 msgstr "la voz propia del juego está desactivada mientras el bot funciona"
 
+msgid "the game's quantity box didn't take the number"
+msgstr "la casilla de cantidad del juego no aceptó el número"
+
 msgid "the game's report: {n} of {total} kills, {dmg} damage"
 msgstr ""
 
 msgid "the game's report: {total} kills"
 msgstr ""
+
+msgid ""
+"the game's server wasn't recognised (the agent said: {said}); the settings are kept by the character's id"
+msgstr ""
+"no se reconoció el servidor del juego (el agente dijo: {said}); los ajustes se guardan por el id del personaje"
+
+msgid ""
+"the game's server wasn't recognised (the agent said: {said}); using the settings saved for {server}"
+msgstr ""
+"no se reconoció el servidor del juego (el agente dijo: {said}); se usan los ajustes guardados para {server}"
 
 msgid "the gang has no {npc}"
 msgstr "la pandilla no tiene {npc}"
@@ -8348,6 +10498,9 @@ msgid "the gang's area didn't let us in: {why}"
 msgstr "la zona de la pandilla no nos dejó entrar: {why}"
 
 msgid "the gang's area is under your {least}% saturation ({about})"
+msgstr ""
+
+msgid "the gang's area we were in"
 msgstr ""
 
 msgid "the gang's area: {about}"
@@ -8390,9 +10543,16 @@ msgstr "los últimos 30 días"
 msgid "the last 7 days"
 msgstr "los últimos 7 días"
 
+msgid ""
+"the last purchase went through before the stop: the piece is the transfer's"
+msgstr ""
+
 msgid "the last trip for {item} got none, and nothing has changed since"
 msgstr ""
 "el último viaje por {item} no consiguió ninguno, y nada ha cambiado desde entonces"
+
+msgid "the level {level} list didn't come up"
+msgstr ""
 
 msgid "the limit of {most} deaths will stop the run before that"
 msgstr ""
@@ -8401,8 +10561,21 @@ msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
 msgstr ""
 
+msgid "the list of players at the {area} didn't show"
+msgstr "la lista de jugadores en {area} no apareció"
+
+msgid "the login took too long"
+msgstr ""
+
+msgid "the main character has {n} arnebia from the transfer so far"
+msgstr ""
+
 msgid ""
 "the market can't be used with this agent: restart the game so agent {n} loads"
+msgstr ""
+
+msgid ""
+"the market didn't say whether {item} was bought: nothing more is bought this run - look in the bag"
 msgstr ""
 
 msgid "the market didn't take the page number"
@@ -8429,8 +10602,45 @@ msgstr ""
 msgid "the marketplace didn't open its menu"
 msgstr ""
 
+msgid "the marketplace didn't open its menu - asking once more"
+msgstr ""
+
+msgid "the medals can't be read - they stay as they are"
+msgstr ""
+
+msgid "the medals for farming"
+msgstr ""
+
+msgid "the medals for farming weren't put on: {err}"
+msgstr ""
+
+msgid ""
+"the menu doesn't show {what} - nothing was chosen (see logs\\dialogs.log)"
+msgstr ""
+
 msgid "the menu has no entry like \"{want}\""
 msgstr "el menú no tiene ninguna opción como \"{want}\""
+
+msgid "the merchant didn't ask to confirm the purchase"
+msgstr ""
+
+msgid "the merchant doesn't sell {item} here"
+msgstr ""
+
+msgid "the merchant sells no more for now - start again later"
+msgstr ""
+
+msgid "the merchant sells no more for now - the payer goes on in {n} minutes"
+msgstr ""
+
+msgid "the merchant's list didn't open"
+msgstr ""
+
+msgid "the merchant's list didn't open - asking once more"
+msgstr ""
+
+msgid "the merchant's menu didn't open"
+msgstr ""
 
 msgid ""
 "the next level already needs {xp} experience (goal {goal}) - nothing to lose"
@@ -8461,11 +10671,34 @@ msgid "the next level needs {n} experience; farming stops under {goal}"
 msgstr ""
 "el siguiente nivel necesita {n} de experiencia; el farmeo se detiene por debajo de {goal}"
 
+msgid ""
+"the next lot costs {price} gold coins a unit, more than the most you set ({most})"
+msgstr ""
+"el siguiente lote cuesta {price} monedas de oro por unidad, más que tu máximo ({most})"
+
+msgid "the next page of {gang}'s highlands didn't show"
+msgstr "la página siguiente de los highlands de {gang} no apareció"
+
 msgid "the open menu is {what}"
 msgstr "el menú abierto es {what}"
 
 msgid "the open menu isn't the Shard Market's list"
 msgstr "el menú abierto no es la lista del Mercado de fragmentos"
+
+msgid "the page to confirm {piece} didn't come up"
+msgstr ""
+
+msgid "the payer can't pay for another piece"
+msgstr ""
+
+msgid "the payer can't pay for more"
+msgstr ""
+
+msgid "the payer is level {n}, {item} needs level {m}"
+msgstr ""
+
+msgid "the payer's bag is too heavy to buy a piece"
+msgstr ""
 
 msgid "the pet"
 msgstr "la mascota"
@@ -8473,12 +10706,21 @@ msgstr "la mascota"
 msgid "the pet's amiability is {n} but there's no {item} in the bag"
 msgstr "el cariño de la mascota es {n} pero no hay {item} en la bolsa"
 
+msgid "the piece is still in the bag after the Breakdown"
+msgstr ""
+
 msgid ""
 "the plan's character has no saved account or server. Log in to it once first."
 msgstr ""
 "el personaje del plan no tiene una cuenta ni un servidor guardados. Inicia sesión con él una vez primero."
 
 msgid "the potions asked for are already there"
+msgstr ""
+
+msgid "the purchase of {item} didn't show in the bag ({said})"
+msgstr ""
+
+msgid "the quick phrase"
 msgstr ""
 
 msgid "the ride from {map} never arrived"
@@ -8500,8 +10742,78 @@ msgstr ""
 msgid "the run's place is kept: it can carry on from there"
 msgstr ""
 
+msgid "the saved account was refused: log in to it by hand once"
+msgstr "la cuenta guardada fue rechazada: entra en ella a mano una vez"
+
 msgid "the script is too long (over {max} characters)"
 msgstr "el script es demasiado largo (más de {max} caracteres)"
+
+msgid "the server answers again: going on"
+msgstr "el servidor vuelve a responder: se continúa"
+
+msgid "the server answers nothing, and the game couldn't be logged out: {why}"
+msgstr ""
+"el servidor no responde a nada y no se pudo cerrar la sesión del juego: {why}"
+
+msgid "the server didn't come back in {n} hours"
+msgstr "el servidor no volvió en {n} horas"
+
+msgid "the server didn't come back, and the day's farming is over"
+msgstr "el servidor no volvió, y el farmeo del día ha terminado"
+
+msgid "the server doesn't answer"
+msgstr "el servidor no responde"
+
+msgid "the server doesn't answer: waiting for it to come back"
+msgstr "el servidor no responde: esperando a que vuelva"
+
+msgid "the server ended the connection: {why}"
+msgstr "el servidor cerró la conexión: {why}"
+
+msgid ""
+"the server has answered nothing for {n} seconds: logging out of the dead game"
+msgstr ""
+"el servidor no responde a nada desde hace {n} segundos: saliendo del juego muerto"
+
+msgid "the server has sent nothing for {n} seconds"
+msgstr "el servidor no ha enviado nada desde hace {n} segundos"
+
+msgid "the server is back after {n} minutes: going on"
+msgstr "el servidor volvió después de {n} minutos: se continúa"
+
+msgid "the server is back, but logging in to it fails"
+msgstr "el servidor volvió, pero la conexión falla"
+
+msgid "the server is restarting, as announced: waiting for it to come back"
+msgstr ""
+"el servidor se está reiniciando, como se anunció: esperando a que vuelva"
+
+msgid "the server refuses this PC"
+msgstr "el servidor rechaza este PC"
+
+msgid "the server restarts at {time} (in {left}): farming until then"
+msgstr ""
+"el servidor se reinicia a las {time} (en {left}): se sigue farmeando hasta entonces"
+
+msgid "the server restarts at {time} - not going into {cave} now"
+msgstr "el servidor se reinicia a las {time}: no se entra en {cave} ahora"
+
+msgid "the server sent nothing"
+msgstr "el servidor no envió nada"
+
+msgid ""
+"the server was there after all: the bot won't log out for missing answers again in this run"
+msgstr ""
+"el servidor sí estaba ahí: el bot no volverá a salir por falta de respuestas en esta partida"
+
+msgid "the server's restart is cancelled, its announcement says"
+msgstr "el reinicio del servidor se cancela, según su anuncio"
+
+msgid "the setting menu didn't open"
+msgstr ""
+
+msgid "the setting menu has no Switch account"
+msgstr ""
 
 msgid "the shard price list (data\\shards.json) can't be read"
 msgstr "no se puede leer la lista de precios de fragmentos (data\\shards.json)"
@@ -8510,6 +10822,9 @@ msgid ""
 "the shard prices were read {hours} ago - not going to the Shard Broker for them again before {most} hours"
 msgstr ""
 "los precios de los fragmentos se leyeron hace {hours}: no vuelvo al Mercado de fragmentos por ellos antes de {most} horas"
+
+msgid "the shop's \"{entry}\" did nothing - once more with the keys"
+msgstr ""
 
 msgid "the skill page turns with {key} (the game's key for it)"
 msgstr ""
@@ -8525,6 +10840,12 @@ msgstr ""
 
 msgid "the storehouse"
 msgstr "el almacén"
+
+msgid "the storehouse didn't list the piece to put in - kept in the bag"
+msgstr ""
+
+msgid "the storehouse didn't offer to take equipment"
+msgstr ""
 
 msgid "the storehouse has no {item}"
 msgstr "el almacén no tiene {item}"
@@ -8552,8 +10873,30 @@ msgstr "el menú del almacén no tiene depósito"
 msgid "the storehouse menu has no item storage"
 msgstr "el menú del almacén no tiene almacenamiento de objetos"
 
+msgid "the storehouse took {put} of the {got} {shard}: stocking stops here"
+msgstr ""
+
+msgid ""
+"the storehouse took {put} of the {n} {gem}: storing gems is off for the rest of this job"
+msgstr ""
+
+msgid "the storehouse's equipment storage is full: the pieces stay in the bag"
+msgstr ""
+
 msgid "the storehouse, then the Shard Market"
 msgstr "el almacén y luego el Mercado de fragmentos"
+
+msgid "the talent master's menu has no Reset Talents"
+msgstr ""
+
+msgid "the talents can't be read - they stay as they are"
+msgstr ""
+
+msgid "the talents didn't change after the reset"
+msgstr ""
+
+msgid "the talents for farming are already on"
+msgstr ""
 
 msgid "the target key was on {mode} - back to {want}"
 msgstr "la tecla de objetivo estaba en {mode}: vuelvo a {want}"
@@ -8577,13 +10920,48 @@ msgstr ""
 msgid "the top level - nothing to lose"
 msgstr "el nivel máximo: nada que perder"
 
+msgid "the turret's list of gangs didn't show"
+msgstr "la lista de gangs de la torreta no apareció"
+
+msgid ""
+"the turret's menu didn't show what was expected and the game said nothing"
+msgstr ""
+
+msgid "the usual medals"
+msgstr ""
+
+msgid "the usual medals weren't put back: {err}"
+msgstr ""
+
+msgid ""
+"the usual talents aren't back on: the run didn't end in a town with a talent master (the next run that ends in one puts them back)"
+msgstr ""
+
+msgid "the usual talents weren't put back: died on the way"
+msgstr ""
+
+msgid "the usual talents weren't put back: {err}"
+msgstr ""
+
 msgid "the village at {x},{y} on {map}"
 msgstr "la aldea en {x},{y} de {map}"
+
+msgid "the wait is over: logging back in"
+msgstr ""
+
+msgid "the wait was cut short from Uncle Farmer"
+msgstr ""
 
 msgid "the way on at {cell} is still shut - its stage isn't cleared yet"
 msgstr "el camino de {cell} sigue cerrado: su etapa aún no está despejada"
 
 msgid "the whole market"
+msgstr ""
+
+msgid "the {cls} list didn't come up"
+msgstr ""
+
+msgid "the {cls} recipes didn't come up"
 msgstr ""
 
 msgid "the {item} on key {key} are used up"
@@ -8595,10 +10973,16 @@ msgstr "el {kind} {name} ya no existe"
 msgid "the {npc} didn't take me anywhere"
 msgstr "el {npc} no me llevó a ninguna parte"
 
+msgid "the {npc} didn't take me for free"
+msgstr "{npc} no me llevó gratis"
+
 msgid ""
 "the {npc} didn't take me for free - check that your VIP is still active. Paying the fares for the rest of this run"
 msgstr ""
 "el {npc} no me llevó gratis: comprueba que tu VIP siga activo. Se pagan los pasajes el resto de esta ejecución"
+
+msgid "the {npc} has no Fire entry"
+msgstr ""
 
 msgid "the {npc} offers no way in ({about})"
 msgstr "el {npc} no ofrece ninguna entrada ({about})"
@@ -8641,11 +11025,21 @@ msgid ""
 msgstr ""
 "{tool} solo repara equipo hasta el nivel {limit}, y este personaje es de nivel {level}"
 
+msgid "the {who} didn't offer to craft equipment"
+msgstr ""
+
+msgid "the {who} doesn't list {piece} ({quality}) for {cls} at level {level}"
+msgstr ""
+
 msgid "there are no team applications waiting"
 msgstr "no hay solicitudes de equipo en espera"
 
 msgid "there's no {item} in the bag"
 msgstr "no hay {item} en la bolsa"
+
+msgid ""
+"these talents take {need} talent points, the character has {have} - nothing changed"
+msgstr ""
 
 msgid "this character can't publish that: it takes a gang elder's rights"
 msgstr ""
@@ -8669,6 +11063,11 @@ msgstr ""
 
 msgid "this expression is too long (over {max} characters)"
 msgstr "esta expresión es demasiado larga (más de {max} caracteres)"
+
+msgid ""
+"this game's agent can't read the experience card inside a dungeon, and none was read before coming in - not using one here (restart the game so the new agent loads)"
+msgstr ""
+"el agente de este juego no lee la tarjeta de experiencia dentro de una mazmorra, y no se leyó ninguna antes de entrar - no se usa ninguna aquí (reinicia el juego para cargar el nuevo agente)"
 
 msgid ""
 "this game's agent can't warn before gear breaks - restart Mist World so the new agent loads; until then gear is repaired only once something breaks"
@@ -8696,11 +11095,20 @@ msgstr "este texto es demasiado largo: {expr}"
 msgid "threw away {list}"
 msgstr "tirado {list}"
 
+msgid "threw away {name} ({rarity}), picked up while farming"
+msgstr ""
+
 msgid "through the teleport at {cell}"
 msgstr "por el teletransporte de {cell}"
 
 msgid "throwing away {n} {item} (the bag manager says so)"
 msgstr "tirando {n} {item} (lo dice el gestor de la bolsa)"
+
+msgid "tidying up after crafting failed: {why}"
+msgstr ""
+
+msgid "timed out waiting for character picker"
+msgstr "la lista de personajes no llegó"
 
 msgid "to {name}"
 msgstr "para {name}"
@@ -8708,10 +11116,21 @@ msgstr "para {name}"
 msgid "today"
 msgstr "hoy"
 
+msgid "today's {n} are bought"
+msgstr "los {n} de hoy están comprados"
+
+msgid ""
+"today's {n} collection items are bought already - nothing to buy until the game's day turns"
+msgstr ""
+"los {n} objetos de colección de hoy ya están comprados - nada que comprar hasta que cambie el día del juego"
+
 msgid ""
 "today: everything all of today's runs got, added up, with how many runs and minutes."
 msgstr ""
 "today: todo lo que consiguieron las ejecuciones de hoy, sumado, con cuántas ejecuciones y minutos."
+
+msgid "told {rooms}: {line}"
+msgstr "avisado en {rooms}: {line}"
 
 msgid "too close to a boss"
 msgstr "demasiado cerca de un jefe"
@@ -8729,6 +11148,9 @@ msgstr "ciudad"
 msgid "town and travel"
 msgstr "ciudad y viaje"
 
+msgid "transfer what? give or take"
+msgstr ""
+
 msgid "travel to {map} didn't arrive"
 msgstr "el viaje a {map} no llegó"
 
@@ -8737,6 +11159,40 @@ msgstr "probando el {npc} una vez más"
 
 msgid "trying the {tool} instead"
 msgstr "probando {tool} en su lugar"
+
+msgid "turret firing"
+msgstr ""
+
+msgid "turret {n}: already fired today"
+msgstr ""
+
+msgid "turret {n}: fired at {what}"
+msgstr ""
+
+msgid "turret {n}: highland {n} isn't in our gang's list"
+msgstr ""
+
+msgid "turret {n}: no highland in the lists can be hit today"
+msgstr ""
+
+msgid "turret {n}: nobody at the {area} can be shot now"
+msgstr ""
+
+msgid ""
+"turret {n}: shot at {what}, but the game didn't confirm it - tried again next time"
+msgstr ""
+
+msgid "turret {n}: this character isn't its keeper"
+msgstr ""
+
+msgid "turret {n}: would hit {what}"
+msgstr ""
+
+msgid "turret {n}: would shoot {what}"
+msgstr ""
+
+msgid "turret {n}: {why}"
+msgstr ""
 
 msgid "unavailable"
 msgstr "no disponible"
@@ -8783,6 +11239,9 @@ msgstr "actualizando los precios de los fragmentos"
 msgid "usable items"
 msgstr ""
 
+msgid "use what? write: use <item name>"
+msgstr "¿usar qué? escribe: use <nombre del objeto>"
+
 msgid ""
 "used a {card}, but the character sheet doesn't show it - no other experience card for {m} minutes"
 msgstr ""
@@ -8808,8 +11267,18 @@ msgstr "mensaje de voz"
 msgid "voice message from {name} - play it in Chat (Ctrl+T)"
 msgstr "mensaje de voz de {name}: reprodúcelo en Chat (Ctrl+T)"
 
+msgid ""
+"wait 45: I log out for 45 minutes (wait alone: the minutes set in Uncle Farmer), then log back in and go on farming. Turned on in Uncle Farmer's private messages settings."
+msgstr ""
+
+msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
+msgstr "wait_until: timeout= va de 1 a {most} segundos, no {value}"
+
 msgid "waiting for the game opened for {name} to start"
 msgstr ""
+
+msgid "waiting in the server's queue"
+msgstr "en la cola del servidor"
 
 msgid "walk to the enemy"
 msgstr "caminar hacia el enemigo"
@@ -8837,6 +11306,9 @@ msgstr "debilita al enemigo"
 msgid "weapons"
 msgstr ""
 
+msgid "wearing {what}: {names}"
+msgstr ""
+
 msgid "wedding map"
 msgstr "mapa de boda"
 
@@ -8862,6 +11334,11 @@ msgid ""
 msgstr ""
 "no se leyó dónde empezó la ejecución: terminando en el mapa más cercano sin monstruos"
 
+msgid ""
+"where: global works everywhere, even inside the game (the key no longer reaches the game or any other program while Uncle Farmer runs); inapp only in Uncle Farmer's windows."
+msgstr ""
+"dónde: global funciona en cualquier lugar, incluso dentro del juego (la tecla ya no llega al juego ni a ningún otro programa mientras Uncle Farmer está abierto); inapp solo en las ventanas de Uncle Farmer."
+
 msgid "where: the map I'm on and my x, y on it."
 msgstr "where: el mapa en el que estoy y mi x, y en él."
 
@@ -8882,6 +11359,9 @@ msgstr ""
 
 msgid "would buy {n} for {cost} gold coins"
 msgstr ""
+
+msgid "would buy {n} {item} for {cost} gold coins"
+msgstr "compraría {n} {item} por {cost} monedas de oro"
 
 msgid ""
 "would combine {n} x 3 {gem} into {nxt}: fee {fee} each, 50% chance{boost}{protect}"
@@ -8904,7 +11384,7 @@ msgid "write it as: chores [check] [only=bank,donation]"
 msgstr "escríbelo así: chores [check] [only=bank,donation]"
 
 msgid ""
-"write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system)"
+"write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line; add taken=yes or taken=no to a scan to choose whether the highlands taken from other gangs are read too"
 msgstr ""
 
 msgid "write it as: hold key seconds"
@@ -8914,7 +11394,7 @@ msgid "write it as: login  or  login <character>"
 msgstr "escríbelo así: login  o  login <personaje>"
 
 msgid ""
-"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
 msgstr ""
 
 msgid ""
@@ -8924,6 +11404,10 @@ msgstr ""
 
 msgid "write it as: set name = value"
 msgstr "escríbelo así: set nombre = valor"
+
+msgid ""
+"write it as: transfer give  or  transfer take (Tools, Arnebia transfer runs them)"
+msgstr ""
 
 msgid "write it as: triggers off"
 msgstr ""
@@ -8947,6 +11431,9 @@ msgid ""
 "written by Run, Autopilot: the best map for the level, with the Triggers lists around it"
 msgstr ""
 
+msgid "yes (in logs\\dialogs.log)"
+msgstr ""
+
 msgid "yesterday"
 msgstr "ayer"
 
@@ -8959,8 +11446,17 @@ msgstr "te uniste a la pandilla hoy: el juego no permite construir hasta mañana
 msgid "you joined the gang today: the game allows no donation until tomorrow"
 msgstr "te uniste a la pandilla hoy: el juego no permite donar hasta mañana"
 
+msgid "{action} can't be used now."
+msgstr "{action} no se puede usar ahora."
+
+msgid "{action} has no key now: {keys} is {other}'s."
+msgstr "{action} se quedó sin tecla: {keys} es de {other}."
+
 msgid "{action}: '{value}' isn't a key the bot can press."
 msgstr "{action}: '{value}' no es una tecla que el bot pueda pulsar."
+
+msgid "{action}: {why}"
+msgstr "{action}: {why}"
 
 msgid "{at}: {outcome} (due {due})"
 msgstr "{at}: {outcome} (previsto {due})"
@@ -9019,6 +11515,9 @@ msgstr "{cave}: {n} monstruos eliminados en {m} minutos"
 msgid "{cell} can't be reached on {map}"
 msgstr "no se puede llegar a {cell} en {map}"
 
+msgid "{channel}: {room}"
+msgstr "{channel}: {room}"
+
 msgid "{chore}: {note}"
 msgstr "{chore}: {note}"
 
@@ -9047,10 +11546,28 @@ msgstr ""
 msgid "{dmg} damage ({share} of all)"
 msgstr "{dmg} de daño ({share} del total)"
 
+msgid "{done} of {minutes} minutes waited"
+msgstr ""
+
 msgid ""
 "{elite} (a demonized elite) is {n} steps away - keeping {keep} steps from it"
 msgstr ""
 "{elite} (un élite demonizado) está a {n} pasos - manteniéndose a {keep} pasos"
+
+msgid "{entry} ({part})"
+msgstr ""
+
+msgid "{entry} - fires even if occupied"
+msgstr ""
+
+msgid "{entry} - paired with our turret in highland {turret}"
+msgstr ""
+
+msgid "{entry} is at or below {limit}% - not fired at"
+msgstr ""
+
+msgid "{entry} is in the list already."
+msgstr ""
 
 msgid "{field}: enter a number from {lo} to {hi}"
 msgstr "{field}: escribe un número de {lo} a {hi}"
@@ -9070,8 +11587,17 @@ msgstr "{file}: el precio de {shard} no está donde debería"
 msgid "{games} games, {bots} bots running"
 msgstr "{games} juegos, {bots} bots en marcha"
 
+msgid "{gang} highland {n}"
+msgstr ""
+
 msgid "{gang} is in the list already."
 msgstr "{gang} ya está en la lista."
+
+msgid "{gang}'s list of highlands didn't show"
+msgstr "la lista de highlands de {gang} no apareció"
+
+msgid "{gang}, highland {n}"
+msgstr ""
 
 msgid "{gang}: already today ({note})"
 msgstr "{gang}: ya hoy ({note})"
@@ -9114,11 +11640,11 @@ msgstr "{item} está a punto de romperse"
 msgid "{item} is broken"
 msgstr "{item} está roto"
 
-msgid "{item} is missing from the bag."
-msgstr "Falta {item} en la bolsa."
-
 msgid "{item} is no longer on key {key} - the game put something else there"
 msgstr "{item} ya no está en la tecla {key}: el juego puso otra cosa allí"
+
+msgid "{item} isn't for the payer's class"
+msgstr ""
 
 msgid "{item} isn't on the buyer's list"
 msgstr "{item} no está en la lista del comprador"
@@ -9140,6 +11666,9 @@ msgstr "{item}, conservando {n}"
 msgid "{item}:"
 msgstr ""
 
+msgid "{item}: +{a} to +{b}"
+msgstr ""
+
 msgid ""
 "{item}: +{a} to +{b} needs {n} Level {lv} {kind} Enhance Crystal (you have {have}), {cost} arnebia, {chance}% chance; protection takes {runes} runes (you have {hr})"
 msgstr ""
@@ -9159,11 +11688,38 @@ msgid ""
 msgstr ""
 "{item}: el juego aún no ha mostrado qué cura. Hasta que escribas tus propios números abajo, el bot la bebe cuando {what} esté por debajo del {pct} %, como máximo cada {secs} segundos."
 
-msgid "{item}: {n} used x {price} = {cost} arnebia"
-msgstr "{item}: {n} usados x {price} = {cost} arnebia"
+msgid "{item}: {n} gold coins"
+msgstr ""
+
+msgid "{item}: {why}"
+msgstr ""
+
+msgid "{item}: {why}, and the bag didn't show it - look in the bag"
+msgstr ""
 
 msgid "{job} didn't finish: {why}"
 msgstr "{job} no terminó: {why}"
+
+msgid "{keys} is also {action}: one of them has to change."
+msgstr "{keys} también es {action}: uno de los dos tiene que cambiar."
+
+msgid "{keys} is given to both {one} and {other}: {other} keeps its own key."
+msgstr "{keys} se dio a {one} y a {other}: {other} mantiene su propia tecla."
+
+msgid ""
+"{keys} is kept for every window (copy, paste, menus, tabs): choose another."
+msgstr ""
+"{keys} está reservada para todas las ventanas (copiar, pegar, menús, pestañas): elige otra."
+
+msgid ""
+"{keys}: Ctrl+Alt with a letter is AltGr on many keyboards, which types characters. Use Ctrl or Ctrl+Shift."
+msgstr ""
+"{keys}: Ctrl+Alt con una letra es AltGr en muchos teclados, que escribe caracteres. Usa Ctrl o Ctrl+Shift."
+
+msgid ""
+"{keys}: a letter, a digit, Space, an arrow or Insert, Delete, Home, End, PageUp or PageDown needs Ctrl, or it would be typed into the bot's own boxes."
+msgstr ""
+"{keys}: una letra, un número, Espacio, una flecha o Insert, Delete, Home, End, PageUp o PageDown necesita Ctrl, o se escribiría en los campos del propio bot."
 
 msgid "{key} (page {page})"
 msgstr "{key} (página {page})"
@@ -9179,6 +11735,9 @@ msgstr "{label}: {hp} de salud en {n} curaciones"
 
 msgid "{left} left"
 msgstr "quedan {left}"
+
+msgid "{list}: {added} put in, {same} already there"
+msgstr "{list}: {added} añadidos, {same} ya estaban"
 
 msgid "{map} at {x}, {y}"
 msgstr "{map} en {x}, {y}"
@@ -9225,6 +11784,12 @@ msgstr "{map}: salir caminando por su salida no me sacó"
 msgid "{map}: {n} NPCs"
 msgstr "{map}: {n} NPC"
 
+msgid "{medal} (not in the bag)"
+msgstr ""
+
+msgid "{medal} (worn now)"
+msgstr ""
+
 msgid ""
 "{menu}: not choosing by index ({why}) - choosing by the menu's text instead"
 msgstr "{menu}: no se elige por índice ({why}); se elige por el texto del menú"
@@ -9238,11 +11803,26 @@ msgstr "{mode}: {pattern} ({state})"
 msgid "{m} min"
 msgstr "{m} min"
 
+msgid "{name} (fusion beast)"
+msgstr ""
+
 msgid "{name} (level {level})"
 msgstr "{name} (nivel {level})"
 
+msgid "{name} (never farmed)"
+msgstr ""
+
+msgid "{name} (pet)"
+msgstr ""
+
 msgid "{name} (script)"
 msgstr "{name} (script)"
+
+msgid "{name} (shared with every character)"
+msgstr ""
+
+msgid "{name} (shared with every {cls})"
+msgstr ""
 
 msgid "{name} (speed +{speed}, level {level})"
 msgstr "{name} (velocidad +{speed}, nivel {level})"
@@ -9295,6 +11875,11 @@ msgid ""
 msgstr ""
 "{name} en una línea se convierte en el nombre del jugador; una línea sin él empieza con su nombre mientras esto esté marcado."
 
+msgid ""
+"{name} is a {theirs}, this character a {mine}: each skill's use isn't copied (the skills differ), only the other fighting settings. Go on?"
+msgstr ""
+"{name} es {theirs}, este personaje {mine}: el uso de cada habilidad no se copia (las habilidades son otras), solo los demás ajustes de combate. ¿Seguir?"
+
 msgid "{name} is about to be killed by someone else - next one"
 msgstr "{name} está a punto de ser eliminado por otro: pasando al siguiente"
 
@@ -9307,6 +11892,13 @@ msgstr "{name} ya no está, y ninguno de nuestros golpes le dio"
 msgid "{name} is in the way - fighting it"
 msgstr "{name} está en el camino: peleo contra él"
 
+msgid ""
+"{name} is logged in, not {who}: the transfer's {side} is that character's"
+msgstr ""
+
+msgid "{name} is logged out for a while and logs back in by itself"
+msgstr "{name} ha cerrado sesión un rato y volverá a entrar solo"
+
 msgid "{name} is on this map at {x}, {y} - going there"
 msgstr "{name} está en este mapa en {x}, {y}: voy hacia allí"
 
@@ -9315,6 +11907,9 @@ msgstr "{name} se lee del juego y no se puede fijar"
 
 msgid "{name} isn't in my team"
 msgstr "{name} no está en mi equipo"
+
+msgid "{name} isn't logged in on that game any more - nothing was started."
+msgstr "{name} ya no ha iniciado sesión en ese juego: no se ha iniciado nada."
 
 msgid "{name} isn't logged in to a game that has the agent."
 msgstr "{name} no ha iniciado sesión en un juego que tenga el agente."
@@ -9355,11 +11950,28 @@ msgstr "{name} ya estaba hablando."
 msgid "{name} was last seen on {map} at {x}, {y} - looking there"
 msgstr "{name} se vio por última vez en {map} en {x}, {y}: buscando allí"
 
+msgid ""
+"{name} was logged in from somewhere else again: trying to take it back in {n} minutes"
+msgstr ""
+"{name} volvió a conectarse desde otro lugar: se intentará recuperarlo en {n} minutos"
+
+msgid "{name} was logged in from somewhere else, and the day's farming is over"
+msgstr "{name} se conectó desde otro lugar, y el farmeo del día ha terminado"
+
+msgid "{name} was logged in from somewhere else: taking it back"
+msgstr "{name} se conectó desde otro lugar: recuperándolo"
+
 msgid "{name} was taken by someone else - next one"
 msgstr "{name} fue tomado por otro: pasando al siguiente"
 
 msgid "{name} went to {map} - going too"
 msgstr "{name} fue a {map}: voy también"
+
+msgid "{name}'s account is played in another game on this PC"
+msgstr "la cuenta de {name} se está usando en otro juego de este PC"
+
+msgid "{name}'s game is back on line by itself: carrying on in it"
+msgstr ""
 
 msgid ""
 "{name}'s game was lost again. It was opened again {n} times today already, so the run ends here."
@@ -9370,14 +11982,24 @@ msgid ""
 msgstr ""
 
 msgid ""
-"{name}'s game was lost: opening it again and carrying on where the run was ({n} of {most} today)."
+"{name}'s game was lost: opening it again and carrying on where the run was ({n} of {most} today). Stop every bot (Ctrl+Shift+S) keeps it closed."
 msgstr ""
+"Se perdió el juego de {name}: se vuelve a abrir y la partida sigue donde estaba ({n} de {most} hoy). Stop every bot (Ctrl+Shift+S) lo deja cerrado."
+
+msgid "{name}'s game won't be opened again."
+msgstr "El juego de {name} no se volverá a abrir."
+
+msgid "{name}'s settings couldn't be copied: {err}"
+msgstr "No se pudieron copiar los ajustes de {name}: {err}"
 
 msgid "{name}, last run ({what}, started {when})"
 msgstr "{name}, última ejecución ({what}, iniciada {when})"
 
 msgid "{name}, last run: {results}"
 msgstr "{name}, última ejecución: {results}"
+
+msgid "{name}, level {level}, {price} arnebia ({kind} crystals of level {lv})"
+msgstr ""
 
 msgid "{name}, this run ({what}, running)"
 msgstr "{name}, esta ejecución ({what}, en marcha)"
@@ -9395,12 +12017,23 @@ msgid "{name}: no runs yet"
 msgstr "{name}: aún sin ejecuciones"
 
 msgid ""
+"{name}: the payer spends about {spent}, about {got} reaches the main character ({share}%)."
+msgstr ""
+
+msgid ""
 "{name}: {dmg} damage ({hits} hits, {crits} critical, {breaks} defence breaks)"
 msgstr ""
 "{name}: {dmg} de daño ({hits} golpes, {crits} críticos, {breaks} rupturas de defensa)"
 
 msgid "{name}: {results}"
 msgstr "{name}: {results}"
+
+msgid "{name}: {what}"
+msgstr ""
+
+msgid "{note} - tried {n} times today, left until the next game day"
+msgstr ""
+"{note} - intentado {n} veces hoy, se deja hasta el próximo día del juego"
 
 msgid "{now} of {top} ({pct}%)"
 msgstr "{now} de {top} ({pct} %)"
@@ -9428,6 +12061,13 @@ msgstr ""
 
 msgid "{npc} offers no hunting bounty"
 msgstr ""
+
+msgid "{npc} was {far}; menu open: {menu}"
+msgstr ""
+
+msgid "{npc}'s menu didn't open its list - trying the next nearest shop"
+msgstr ""
+"el menú de {npc} no abrió su lista: probando la siguiente tienda más cercana"
 
 msgid ""
 "{npc}'s menu didn't show {item} - see logs\\dialogs.log; trying the next nearest shop"
@@ -9479,6 +12119,9 @@ msgstr "{n} muertes"
 msgid "{n} experience"
 msgstr "{n} de experiencia"
 
+msgid "{n} experience lost"
+msgstr ""
+
 msgid "{n} failures in a row - stopping {item}"
 msgstr "{n} fallos seguidos: me detengo con {item}"
 
@@ -9497,8 +12140,14 @@ msgstr "{n} subidas de nivel"
 msgid "{n} lots found"
 msgstr ""
 
+msgid "{n} lots in a row couldn't be bought"
+msgstr "{n} lotes seguidos no se pudieron comprar"
+
 msgid "{n} made or received"
 msgstr "{n} fabricados o recibidos"
+
+msgid "{n} min"
+msgstr "{n} min"
 
 msgid "{n} minutes"
 msgstr "{n} minutos"
@@ -9518,7 +12167,19 @@ msgstr "{n} más"
 msgid "{n} more {gem} would take about {k} more {shard}"
 msgstr "{n} {gem} más requerirían unos {k} {shard} más"
 
+msgid "{n} no-go circles"
+msgstr ""
+
 msgid "{n} of them are still on display and will be skipped."
+msgstr ""
+
+msgid "{n} own points"
+msgstr ""
+
+msgid "{n} pieces are in the Soul Storehouse for the main character"
+msgstr ""
+
+msgid "{n} pieces the transfer bought aren't in the bag any more - left out"
 msgstr ""
 
 msgid "{n} sellers looked up"
@@ -9545,6 +12206,21 @@ msgstr "{n} veces, de {first} a {last}: {why}"
 msgid "{n} used up"
 msgstr "{n} consumidos"
 
+msgid "{n} yards off"
+msgstr ""
+
+msgid "{n} {gem} went into the storehouse"
+msgstr ""
+
+msgid "{n} {item} (you had {have})"
+msgstr ""
+
+msgid "{n} {item} for {cost} arnebia"
+msgstr ""
+
+msgid "{n} {item} stay in the bag"
+msgstr ""
+
 msgid "{n} {item} still missing"
 msgstr ""
 
@@ -9559,6 +12235,13 @@ msgstr "{n}. {action} — {state}; espera {seconds} s; determinista: {strict}"
 
 msgid "{opt} isn't a valid name pattern"
 msgstr "{opt} no es un patrón de nombre válido"
+
+msgid ""
+"{other} is logged in now, not {name}: the run stops rather than farming as the wrong character"
+msgstr ""
+
+msgid "{path} already exists. Replace it?"
+msgstr "{path} ya existe. ¿Reemplazarlo?"
 
 msgid "{pct}% full ({load} of {max})"
 msgstr "{pct} % lleno ({load} de {max})"
@@ -9596,6 +12279,21 @@ msgstr "{pet}: hoy no queda ningún renacimiento gratuito"
 msgid "{pet}: {n} free rebirths, assets {before} -> {after}"
 msgstr "{pet}: {n} renacimientos gratuitos, bienes {before} -> {after}"
 
+msgid "{piece} ({quality}): {fee} arnebia; needs {needs}; the bag makes {n}"
+msgstr ""
+
+msgid "{piece} came {grade}: that line is done"
+msgstr ""
+
+msgid "{piece} didn't come and nothing was taken"
+msgstr ""
+
+msgid "{piece} has a bonus: {bonus}"
+msgstr ""
+
+msgid "{player} at the {area}"
+msgstr ""
+
 msgid "{potion} (you have {n}):"
 msgstr ""
 
@@ -9608,8 +12306,17 @@ msgstr ""
 msgid "{query}: {pages} pages, {lots} lots read"
 msgstr ""
 
+msgid "{role} while following"
+msgstr "{role} al seguir"
+
 msgid "{room}: shared arnebia {n} of {all} times today"
 msgstr "{room}: arnebia compartida {n} de {all} veces hoy"
+
+msgid "{room}: {line}"
+msgstr "{room}: {line}"
+
+msgid "{row} (done today)"
+msgstr ""
 
 msgid "{row}: listed twice with different prices"
 msgstr "{row}: aparece dos veces con precios distintos"
@@ -9660,6 +12367,11 @@ msgstr "{skill} no lista {place} para este personaje"
 msgid "{skill} for a long walk"
 msgstr ""
 
+msgid ""
+"{skill} is only on skill page 2, which is left alone, and no key of page 1 is empty - put it on page 1 to use it"
+msgstr ""
+"{skill} solo está en la página 2 de habilidades, que se deja sin usar, y ninguna tecla de la página 1 está libre - ponla en la página 1 para usarla"
+
 msgid "{skill} isn't on a skill key (putting skills on empty keys is off)"
 msgstr ""
 "{skill} no está en una tecla de habilidad (poner habilidades en teclas vacías está desactivado)"
@@ -9675,6 +12387,11 @@ msgstr "{skill} no está lista para preparar."
 msgid "{skill} not cast at {name}: {why}"
 msgstr "{skill} no se lanzó contra {name}: {why}"
 
+msgid ""
+"{skill} on every fresh corpse in sight, ours first and up to {most} others after each kill, while Vitality lasts ({n} now)"
+msgstr ""
+"{skill} en todos los cadáveres frescos a la vista, los nuestros primero y hasta {most} ajenos tras cada muerte, mientras dure la Vitality ({n} ahora)"
+
 msgid "{skill} on our kills while Vitality lasts ({n} now)"
 msgstr "{skill} sobre nuestras muertes mientras dure la vitalidad ({n} ahora)"
 
@@ -9687,6 +12404,9 @@ msgstr "{skill} puesta en la tecla de habilidad vacía {key} (página {page})"
 msgid "{skill} stopped - starting it again"
 msgstr "{skill} se detuvo: la inicio de nuevo"
 
+msgid "{skill} stopped by what the bot just did - starting it again"
+msgstr ""
+
 msgid "{skill} to jump ahead"
 msgstr ""
 
@@ -9698,6 +12418,9 @@ msgid ""
 msgstr ""
 "{skill} se interrumpió antes de terminar (algo nos golpeó): primero peleo"
 
+msgid "{skill} was still going and the key stopped it - pressing it again"
+msgstr ""
+
 msgid ""
 "{skill} went out at {n} corpses in a row and the game never answered - trying again in 5 minutes"
 msgstr ""
@@ -9705,6 +12428,9 @@ msgstr ""
 
 msgid "{skill}, {rank}; character level {level}"
 msgstr "{skill}, {rank}; nivel de personaje {level}"
+
+msgid "{skill}: critical hits doubled for {seconds} s"
+msgstr "{skill}: golpes críticos duplicados durante {seconds} s"
 
 msgid "{skill}: {name}"
 msgstr "{skill}: {name}"
@@ -9730,6 +12456,12 @@ msgid ""
 msgstr ""
 "{state}. IDs silenciados activos: {mute}. Observados: {observed}; bloqueados: {dropped}; silenciados en vivo: {live}; no admitidos: {unsupported}."
 
+msgid "{talent} (not learned)"
+msgstr ""
+
+msgid "{talent} (on now)"
+msgstr ""
+
 msgid "{tool} - {name}"
 msgstr "{tool} - {name}"
 
@@ -9742,12 +12474,24 @@ msgstr "{used}, {kills} muertes"
 msgid "{village} on {map}"
 msgstr "{village} en {map}"
 
+msgid "{what} ({n} min left)"
+msgstr ""
+
+msgid "{what} are already worn"
+msgstr ""
+
+msgid "{what} are worn"
+msgstr ""
+
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
 msgstr ""
 
 msgid "{what} for {name}"
 msgstr ""
+
+msgid "{what} for {name} won't carry on."
+msgstr "{what} de {name} no continuará."
 
 msgid "{what} for {who} is waiting: {why}"
 msgstr "{what} para {who} está en espera: {why}"
@@ -9798,14 +12542,134 @@ msgid ""
 "{why} - waiting here, and teleporting to the team leader (Shift+P) as soon as the game allows"
 msgstr ""
 
+msgid "{why}, and nothing came into the bag - look in the bag"
+msgstr ""
+
+msgid "{why}, and the bag couldn't be read before buying - look in the bag"
+msgstr ""
+
+msgid "{why}, but {n} came into the bag: bought for {cost} gold coins"
+msgstr ""
+
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} por {h} casillas, {n} salidas."
+
+#~ msgid " (estimated: it includes shards)"
+#~ msgstr " (estimado: incluye fragmentos)"
+
+#~ msgid " - estimated: it includes shards"
+#~ msgstr " - estimado: incluye fragmentos"
+
+#~ msgid " - {n} used up with no stored price, not counted"
+#~ msgstr " - {n} consumidos sin precio guardado, no se cuentan"
+
+#~ msgid ""
+#~ "&Construction builds a day (the game allows 2; free, each pays contribution and arnebia):"
+#~ msgstr ""
+#~ "&Construcciones al día (el juego permite 2; gratis, cada una paga contribución y arnebia):"
+
+#~ msgid "&Names or ids (separated by commas):"
+#~ msgstr "&Nombres o identificadores (separados por comas):"
+
+#~ msgid "(and {n} more with no price then)"
+#~ msgstr "(y {n} más sin precio entonces)"
 
 #~ msgid "(no notes)"
 #~ msgstr "(sin notas)"
 
+#~ msgid ""
+#~ "A key that works from anywhere acts on the game in front when it is one of yours (the Games list selects it), and from any other program on the game selected in the list."
+#~ msgstr ""
+#~ "Una tecla que funciona en cualquier lugar actúa sobre el juego en primer plano cuando es uno de los tuyos (la lista de juegos lo selecciona), y desde cualquier otro programa sobre el juego seleccionado en la lista."
+
+#~ msgid "Another program is using the Pause key; the Pause shortcut won't work."
+#~ msgstr ""
+#~ "Otro programa está usando la tecla Pausa; el atajo de Pausa no funcionará."
+
+#~ msgid ""
+#~ "Another program is using {keys}, so {action} won't work from everywhere."
+#~ msgstr ""
+#~ "Otro programa usa {keys}, así que {action} no funcionará en cualquier lugar."
+
+#~ msgid ""
+#~ "Arnebia paid out at shops and for fares: {n} (a bought item is an expense once it is used up)"
+#~ msgstr ""
+#~ "Arnebia pagada en tiendas y pasajes: {n} (un objeto comprado cuenta como gasto cuando se consume)"
+
+#~ msgid ""
+#~ "Arnebia spent on items used up (from the stored prices; bought items are not counted here):"
+#~ msgstr ""
+#~ "Arnebia gastada en objetos consumidos (según los precios guardados; los objetos comprados no se cuentan aquí):"
+
+#~ msgid "At the shops' fixed prices:"
+#~ msgstr "A los precios fijos de las tiendas:"
+
+#~ msgid "Couldn't assign {binding} to {key}."
+#~ msgstr "No se pudo asignar {binding} a {key}."
+
+#~ msgid "Couldn't set the quick phrase on {key}."
+#~ msgstr "No se pudo poner la frase rápida en {key}."
+
+#~ msgid "Gem Maker, Equipment Enhancer and chores"
+#~ msgstr "Creador de gemas, Mejorador de equipo y tareas"
+
 #~ msgid "Healing teammates while following"
 #~ msgstr "Curando a compañeros mientras sigo"
+
+#~ msgid "Items"
+#~ msgstr "Objetos"
+
+#~ msgid "Keep away from bosses"
+#~ msgstr "Mantenerse lejos de los jefes"
+
+#~ msgid "No Gem Maker, Equipment Enhancer or chores runs."
+#~ msgstr ""
+#~ "No hay ejecuciones del Creador de gemas, el Mejorador de equipo ni de tareas."
+
+#~ msgid "No price stored, not counted: {list}"
+#~ msgstr "Sin precio guardado, no se cuentan: {list}"
+
+#~ msgid ""
+#~ "Pause the card while a&way from the monsters: town trips, the walk back after a death, the end of farming (each pause costs a minute of the card; never in a dungeon)"
+#~ msgstr ""
+#~ "Pausar la tarjeta mientras estamos lejos de los monstruos: viajes a la ciudad, el camino de vuelta tras una muerte, el final del farmeo (cada pausa cuesta un minuto de la tarjeta; nunca en una mazmorra) (&w)"
+
+#~ msgid ""
+#~ "Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings."
+#~ msgstr ""
+#~ "Las asignaciones guardadas reemplazan sus casillas del juego. Las casillas marcadas Dejar sin cambios conservan sus asignaciones actuales."
+
+#~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
+#~ msgstr ""
+#~ "Los precios de los fragmentos cambian en el Mercado de fragmentos, así que estos precios son estimados:"
+
+#~ msgid "Tell the Gang chat of each boss seen (in English)"
+#~ msgstr "Avisar en el chat Gang de cada jefe visto (en inglés)"
+
+#~ msgid ""
+#~ "Tell the Global chat of each boss seen (in English; the whole server reads it)"
+#~ msgstr ""
+#~ "Avisar en el chat Global de cada jefe visto (en inglés; lo lee todo el servidor)"
+
+#~ msgid "Tell the International chat of each boss seen (in English)"
+#~ msgstr "Avisar en el chat International de cada jefe visto (en inglés)"
+
+#~ msgid "Tell the Team chat of each boss seen (in English: name, map, where)"
+#~ msgstr ""
+#~ "Avisar en el chat Team de cada jefe visto (en inglés: nombre, mapa, dónde)"
+
+#~ msgid "The character hasn't learned {skill}."
+#~ msgstr "El personaje no ha aprendido {skill}."
+
+#~ msgid "Time used: {used}, {kills} kills, {deaths} deaths"
+#~ msgstr "Tiempo usado: {used}, {kills} monstruos eliminados, {deaths} muertes"
+
+#~ msgid "Total arnebia spent on items used: {n}"
+#~ msgstr "Arnebia total gastada en objetos usados: {n}"
+
+#~ msgid "Total expenses: {n} arnebia (items used up, at their stored prices)"
+#~ msgstr ""
+#~ "Gastos totales: {n} arnebia (objetos consumidos, a sus precios guardados)"
 
 #~ msgid ""
 #~ "Uncle Farmer {v} is out (you have {cur}).\n"
@@ -9822,6 +12686,9 @@ msgstr "{w} por {h} casillas, {n} salidas."
 #~ "\n"
 #~ "¿Actualizar ahora? Uncle Farmer se cierra, se actualiza y vuelve a iniciarse; tus personajes, planes, scripts y ajustes se conservan."
 
+#~ msgid "about {price}"
+#~ msgstr "unas {price}"
+
 #~ msgid "demonized elites, left alone as the character settings say"
 #~ msgstr "élites demonizadas, no se atacan como dicen los ajustes del personaje"
 
@@ -9832,3 +12699,23 @@ msgstr "{w} por {h} casillas, {n} salidas."
 
 #~ msgid "no way to walk there"
 #~ msgstr "no hay camino a pie hasta allí"
+
+#~ msgid "patrol is random, full, quick or short"
+#~ msgstr "patrol es random, full, quick o short"
+
+#~ msgid "shortcuts.txt line {n}: {where} isn't global or inapp."
+#~ msgstr "shortcuts.txt línea {n}: {where} no es global ni inapp."
+
+#~ msgid ""
+#~ "survey cities, survey all, survey everything, survey here, or survey <map>"
+#~ msgstr ""
+#~ "survey cities, survey all, survey everything, survey here o survey <mapa>"
+
+#~ msgid "the game said nothing about {item} - look in the bag"
+#~ msgstr "el juego no dijo nada sobre {item} - mira en la bolsa"
+
+#~ msgid "{item} is missing from the bag."
+#~ msgstr "Falta {item} en la bolsa."
+
+#~ msgid "{item}: {n} used x {price} = {cost} arnebia"
+#~ msgstr "{item}: {n} usados x {price} = {cost} arnebia"

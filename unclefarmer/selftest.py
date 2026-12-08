@@ -21,12 +21,17 @@ from . import __version__, paths
 
 def _imports() -> str:
     # the GUI library, without wx.App: no window, no message loop
+    import certifi
     import numpy
     import orjson
     import pydantic
     import wx
+    ca = certifi.where()
+    if not os.path.isfile(ca) or os.path.getsize(ca) <= 0:
+        raise RuntimeError("certifi CA bundle missing at %s" % ca)
     gui: str = wx.VERSION_STRING
-    return "wx %s, numpy %s, orjson %s, pydantic %s" % (gui, numpy.__version__, orjson.__version__, pydantic.VERSION)
+    return "wx %s, numpy %s, orjson %s, pydantic %s, certifi" % (
+        gui, numpy.__version__, orjson.__version__, pydantic.VERSION)
 
 
 def _native() -> str:

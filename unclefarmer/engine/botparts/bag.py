@@ -10,7 +10,7 @@ from typing import Any
 
 from ... import jsonio
 from ...i18n import _
-from .. import bagrules
+from .. import bagrules, gearthrow
 from .base import (CONFIRM, Stopped, agent_strike)
 from .parts import as_bot, Parts
 
@@ -22,6 +22,7 @@ class BagMixin(Parts):
     agent_act: bool = False
     said_bag_full: bool = False
     bag_start: dict[str, int] | None = None
+    bag_unread: bool = False        # the last bag_rows was an error reply, not the bag
     load_seen: list[tuple[float, int, int]]
 
     def goto_panel(self, panel: int) -> dict[str, Any] | None:
@@ -245,7 +246,10 @@ class BagMixin(Parts):
         return rows[cur]["name"]
 
     def bag_rows(self) -> list[dict[str, Any]]:
+        """The bag's rows; an error reply (the game busy or its connection gone) reads as none, and
+        bag_unread says it was one - not an empty bag (town.start_counts)."""
         b = self.a.json("mem bag")
+        self.bag_unread = not jsonio.is_array(b)
         return b if jsonio.is_array(b) else []
 
     def bag_check(self) -> bool:
@@ -268,7 +272,8 @@ class BagMixin(Parts):
         self.load_share = share
         if share < full and not self.bag_stalled(sheet, full):
             return False
-        if self.throw_by_rules():
+        gear = gearthrow.sweep(as_bot(self)) > 0       # the equipment of the rarities thrown away first
+        if self.throw_by_rules() or gear:
             # Item removal can arrive before the sheet's new load. Give it time to settle
             # before deciding that the remaining items require a town trip: up to 12 readings
             # within BAG_SETTLE seconds (a reading by the sheet key alone takes up to 3 s).
@@ -336,8 +341,8 @@ class BagMixin(Parts):
         for r in self.bag_rows():
             if r.get("name") and r.get("count"):
                 bag[r["name"]] = bag.get(r["name"], 0) + int(r["count"])
-        start: dict[str, Any] = self.bag_start or {}
-        gained = {k.lower(): v - start.get(k.lower(), 0) for k, v in bag.items()}
+        from .. import town
+        gained = town.run_gains(as_bot(self), bag)
         todo = [(name, n) for name, action, n in bagrules.plan(self.p, bag, hot, gained) if action == "throw"]
         moved = self.throw_items(todo)
         if moved is not None:

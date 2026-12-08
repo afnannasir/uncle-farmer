@@ -16,8 +16,9 @@ from __future__ import annotations
 import os
 import re
 import threading
+import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Any
+from typing import Any, cast
 
 from .. import atlas, gamelang, jsonio as json, knowledge, paths, stats, travel
 from ..clock import clock_for
@@ -29,6 +30,7 @@ from .transactions import InventoryTransaction
 
 
 NUMBER_AGENT = 56
+PASTE_AGENT = 80          # `typepaste`: text with line breaks into the open input box, as Ctrl+V does
 INPUT_POLL = 0.025
 
 
@@ -39,6 +41,46 @@ def counts(b: Bot) -> dict[str, int]:
         n = (r.get("name") or "").strip().lower()
         out[n] = out.get(n, 0) + int(r.get("count") or 0)
     return out
+
+
+START_TRIES = 5        # readings of the bag when farming starts, a second apart
+START_WAIT = 1.0
+
+
+def start_counts(b: Bot) -> dict[str, int] | None:
+    """The bag when farming starts (bag_start: what was ours before the run, never sold, stored or
+    thrown by a rule the player didn't choose), or None when the game sent no bag for START_TRIES
+    readings. An error reply used to read as an empty bag, and then everything in it counted as
+    picked up this run: a short drop or a login still loading at the start, and the rules sold,
+    stored or threw away what the player already had."""
+    for i in range(START_TRIES):
+        got = counts(b)
+        if not getattr(b, "bag_unread", False):
+            return got
+        if i + 1 < START_TRIES:
+            b.sleep(START_WAIT)
+    return None
+
+
+def note_bag_start(b: Bot) -> None:
+    """bag_start, once a run: the bag as it is, or - the game sent none - empty with
+    bag_start_unknown set, so that nothing in the bag counts as picked up (run_gains)."""
+    start = start_counts(b)
+    if start is None:
+        b.__dict__["bag_start_unknown"] = True
+        b.log(_("couldn't read the bag before farming: only the items you chose a rule for are sold, "
+                "stored or thrown away this run"), speak=True)
+    b.bag_start = start or {}
+
+
+def run_gains(b: Bot, bag: dict[str, int]) -> dict[str, int]:
+    """{item (lower): how many this run picked up} for bagrules.plan's only_this_run. Outside a run
+    (no bag_start: a tool such as Store items now) the whole bag counts, as before. A run whose
+    start couldn't be read (bag_start_unknown): nothing - only the rules the player chose apply."""
+    if getattr(b, "bag_start_unknown", False):
+        return {k.lower(): 0 for k in bag}
+    start: dict[str, Any] = getattr(b, "bag_start", None) or {}
+    return {k.lower(): v - start.get(k.lower(), 0) for k, v in bag.items()}
 
 
 # The marks the client writes after an item's name in a list it builds itself, any of them
@@ -58,47 +100,104 @@ def item_pattern(item: str) -> str:
 Npc = tuple[int, str, float, float]      # (map, name, x, y)
 
 
-Place = tuple[int, tuple[float, float]]     # (map, cell)
+Place = tuple[int, tuple[float, float] | None]     # (map, optional cell)
 
 
-def nearest(b: Bot, role: str | None, candidates: Sequence[Npc] | None = None,
-            back_to: Place | None = None) -> Npc | None:
-    """The NPC (of that role, or from candidates) cheapest to reach from here: (map, name, x, y).
+Planner = Callable[[int, tuple[float, float], int, tuple[float, float] | None], tuple[list[dict[str, Any]] | None, float | None]]
 
-    back_to: where the trip goes on to afterwards (a farming run's share trip goes back to its
-    farm). The way there AND back is counted then: on the way there alone, the hearthstone's square
-    looked cheapest from almost anywhere (one teleport), so a farm next to Tulip City sent the trip
-    back to the city the run started in - and then walked the whole way out to the farm again.
 
-    From inside a map we can't plan our way out of (a gang base, a dungeon) every other map costs
-    the same unknown "leave", so the first NPC in the data's order used to win: a Gem Maker in the
-    gang base entered from central plains went on to Mario Basin's craftsman. There, an NPC on
-    another map is judged from where the way out puts us, when that is known (ways_out)."""
-    here = b.map_id()
+def _planner(b: Bot) -> Planner:
+    """Plans as this character's trips are planned (rides, VIP, travel items, teleport spells):
+    (legs, cost), or (None, None) when there is no way."""
     me = b.me()
-    out = ways_out(b).get(here) if travel.is_instance(here) else None
-    best: tuple[float, Npc] | None = None
     rows = b.bag_rows()
     purse = travel.arnebia_in(rows)
-    rides, off = travel.ride_rules(b.p, int(me.get("level") or 0))
+    rides, off = travel.ride_rules(b.p, travel.own_level(me))
     spells = teleskill.options(b)        # a Mage or an Elf teleports: a far city may be near
 
-    def cost_of(from_map: int, from_cell: tuple[float, float], to_map: int, to_cell: tuple[float, float]) -> float | None:
+    def plan(from_map: int, from_cell: tuple[float, float], to_map: int,
+             to_cell: tuple[float, float] | None) -> tuple[list[dict[str, Any]] | None, float | None]:
         legs, cost = travel.plan(from_map, from_cell, to_map, to_cell, with_cost=True,
                                  transport=rides, vip=rides_free(b), avoid=off,
                                  bag=rows if b.p.get("use_travel_items", False) else [],
                                  hearth_home=b.p.get("hearth_home") or None, arnebia=purse, spells=spells)
-        return None if legs is None else cost
+        return (None, None) if legs is None else (legs, cost)
+    return plan
 
-    for mid, name, x, y in (candidates if candidates is not None else knowledge.service_npcs(role or "")):
+
+def _leaves_blind(legs: Sequence[object]) -> bool:
+    """A plan that starts by leaving a map whose way out isn't known: the Action menu's "leave",
+    or a gang base's own exit (no destination in the map data)."""
+    first = legs[0] if legs else None
+    if not isinstance(first, Mapping):
+        return False
+    leg = cast("Mapping[str, Any]", first)
+    return leg.get("do") == "leave" or (leg.get("do") == "exit" and leg.get("dest") is None)
+
+
+def _blind_choice(b: Bot, rows: Sequence[Npc], plan: Planner) -> bool:
+    """Choosing among these from here would be a guess: we stand in a map we can't plan our way out
+    of (a gang base, a secret room, a dungeon, an event map) and haven't seen where its way out puts
+    us, none of them is on this map, and every way to two or more of them starts with that unknown
+    way out - so they all cost the same, and the data's first used to win. A travel item or a
+    teleport spell that goes straight somewhere known makes it a real choice, made from here."""
+    here = b.map_id()
+    if not travel.is_instance(here) or here in ways_out(b) or any(r[0] == here for r in rows):
+        return False
+    me = b.me()
+    reached = 0
+    for mid, _name, x, y in rows:
+        legs, _cost = plan(here, (me["x"], me["y"]), mid, (x, y + 1))
+        if legs is None:
+            continue
+        if not _leaves_blind(legs):
+            return False
+        reached += 1
+    return reached >= 2
+
+
+def _step_out(b: Bot) -> bool:
+    """Out of the map we stand in, so a choice is made from where we come out. True when we left."""
+    here = b.map_id()
+    leave = getattr(b, "leave_here", None)
+    if leave is None:
+        return False
+    b.log(_("leaving {map} first, to find the nearest from outside", map=atlas.label(here)))
+    return bool(leave()) and b.map_id() != here
+
+
+def nearest(b: Bot, role: str | None, candidates: Sequence[Npc] | None = None,
+            back_to: Place | None = None, *, step_out: bool = True) -> Npc | None:
+    """The NPC (of that role, or from candidates) cheapest to reach from here: (map, name, x, y).
+
+    back_to: where the trip goes on to afterwards (a farming errand goes back to its farm).
+    With no cell, count to the point of entry on that map. Counting the return matters when the
+    hearthstone makes a distant city easy to reach but leaves a long walk back to the farm.
+
+    From inside a map we can't plan our way out of (a gang base, a dungeon) every other map costs
+    the same unknown "leave", so the first NPC in the data's order used to win: a Gem Maker in the
+    gang base entered from central plains went on to Mario Basin's craftsman, an XP loser started
+    in a gang base went to Mario Basin's village with Aria Village beside the base's way out. When
+    where the way out puts us is known (ways_out: we came in, or left, this run), an NPC on another
+    map is judged from there. When it isn't and the choice would be blind (_blind_choice), we get
+    out first and choose from where we come out (step_out=False: choose without moving)."""
+    rows = list(candidates if candidates is not None else knowledge.service_npcs(role or ""))
+    plan = _planner(b)
+    if step_out and _blind_choice(b, rows, plan) and _step_out(b):
+        return nearest(b, role, rows, back_to, step_out=False)
+    here = b.map_id()
+    me = b.me()
+    out = ways_out(b).get(here) if travel.is_instance(here) else None
+    best: tuple[float, Npc] | None = None
+    for mid, name, x, y in rows:
         start_map, start_cell, extra = here, (me["x"], me["y"]), 0.0
         if out is not None and mid != here:
             start_map, start_cell, extra = out[0], out[1], travel.LEAVE_COST
-        cost = cost_of(start_map, start_cell, mid, (x, y + 1))
+        _legs, cost = plan(start_map, start_cell, mid, (x, y + 1))
         if cost is None:
             continue
         if back_to is not None:
-            back = cost_of(mid, (x, y + 1), back_to[0], back_to[1])
+            _back, back = plan(mid, (x, y + 1), back_to[0], back_to[1])
             if back is None:
                 continue          # no way on from there: a dead end for this trip
             cost += back
@@ -106,25 +205,6 @@ def nearest(b: Bot, role: str | None, candidates: Sequence[Npc] | None = None,
         if best is None or cost < best[0]:
             best = (cost, (mid, name, x, y))
     return best[1] if best else None
-
-
-def _step_out_first(b: Bot, target: Npc | None) -> bool:
-    """In a gang base or a secret room whose way out we haven't seen yet (the run started inside
-    it), with the chosen NPC on another map: get out first, so the nearest one is chosen from where
-    we come out rather than by the data's order. Both send us back to where we came in from, which
-    the map data can't say: from a secret room entered from Tulip City, every Shard Broker cost the
-    same "leave", and the one on central plains won - a cable car ride away from Tulip City's.
-    (Dungeons are left as travel plans it: a travel item may beat the Action menu there.) True
-    when we left (choose again)."""
-    here = b.map_id()
-    closed = travel.gang_exit(here) is not None or atlas.kind(here) == "secret_room"
-    if target is None or target[0] == here or not closed or here in ways_out(b):
-        return False
-    leave = getattr(b, "leave_here", None)
-    if leave is None:
-        return False
-    b.log(_("leaving {map} first, to find the nearest from outside", map=atlas.label(here)))
-    return bool(leave()) and b.map_id() != here
 
 
 def visit(b: Bot, role: str | None, name: str | None = None, candidates: Sequence[Npc] | None = None,
@@ -141,8 +221,6 @@ def visit(b: Bot, role: str | None, name: str | None = None, candidates: Sequenc
         target = (known["map"], known["name"], known["x"], known["y"]) if known else None
     else:
         target = find(None)
-    if not name and _step_out_first(b, target):
-        target = find(candidates or None)
     if target is None and candidates:
         raise Stopped(_("none of the {n} places that could do it can be reached from {map}",
                         n=len(candidates), map=atlas.label(b.map_id())))
@@ -200,6 +278,33 @@ def type_text(b: Bot, text: str) -> bool:
     return wait_input(b, False)
 
 
+def can_paste(b: Bot) -> bool:
+    """Whether the game's agent can put a text with line breaks into an input box."""
+    return int(getattr(b, "agent_version", 0) or 0) >= PASTE_AGENT
+
+
+def _paste_form(lines: list[str]) -> str:
+    """The lines as one request word: a backslash and n between them, a backslash doubled, and no control
+    character (a real line end would split the request in two)."""
+    clean = (re.sub(r"[\x00-\x1f\x7f]", " ", line).replace("\\", "\\\\") for line in lines)
+    return "\\n".join(clean)
+
+
+def type_lines(b: Bot, lines: list[str]) -> bool:
+    """Answer a box that asks for text with one line per entry of `lines` (the game takes a pasted line
+    break, not a typed one). True once the game has taken it. Needs can_paste()."""
+    if not wait_input(b, True):
+        return False
+    b.a.send("typeclear")
+    r = b.a.send("typepaste %s" % _paste_form(lines))
+    if not r.startswith("pasted"):
+        b.log(_("couldn't type into the game: {why}", why=r), speak=True)
+        return False
+    b.sleep(0.2)
+    b.a.send("typeenter")
+    return wait_input(b, False)
+
+
 def type_number(b: Bot, n: int) -> bool:
     """Answer the game's "how many?" box. True once it has taken the number."""
     if not wait_input(b, True):
@@ -242,13 +347,14 @@ def pick(b: Bot, pattern: str, quantity: int | None = None) -> bool:
     return type_number(b, quantity)
 
 
-def open_section(b: Bot, pattern: str) -> bool:
-    """Choose a section and wait for its menu, rather than accepting the still-open parent."""
+def open_section(b: Bot, pattern: str, keys: bool = False) -> bool:
+    """Choose a section and wait for its menu, rather than accepting the still-open parent.
+    keys: choose it with the keys (bot.choose keys), for a second try."""
     d = b.dialog()
     if d["open"] and d.get("top") and b.find_entry(d["top"], pattern) is not None:
         before: dict[str, Any] = d["top"]
         depth = max(1, int(d["open"]))
-        if b.choose(pattern) is None:
+        if (b.choose(pattern, keys=True) if keys else b.choose(pattern)) is None:
             return False
         after = b.wait_menu_change(before, seconds=3.0, depth=depth)
         top: dict[str, Any] = after.get("top") or {}
@@ -292,12 +398,11 @@ def withdraw(b: Bot, item: str, n: int, *, stock: int | None = None):
         pick(b, item_pattern(item), n)
     finally:
         b.close_dialogs()
-    if stock is not None:
-        transaction = InventoryTransaction({item.lower(): before})
-        transaction.expect(item, n)
-        after = transaction.settle(b)
-    else:
-        after = counts(b)
+    # the bag is given its moment, as for a deposit: counted at once, a withdrawal read "took 0"
+    # and the farm loop's restock bought again what the storehouse had just handed over
+    transaction = InventoryTransaction({item.lower(): before})
+    transaction.expect(item, n)
+    after = transaction.settle(b)
     got = max(0, after.get(item.lower(), 0) - before)
     if stock is not None and got > 0:
         getattr(b, "storehouse_lacks", set[str]()).discard(item.lower())
@@ -355,7 +460,12 @@ def deposit(b: Bot, item: str, n: int | None=None):
             return 0
     finally:
         b.close_dialogs()
-    put = have - counts(b).get(item.lower(), 0)
+    # The game takes the item out of the bag a moment after the menu closes: counted at once, a
+    # deposit that worked read "put 0" and "the storehouse may be full" with room to spare, or a
+    # stack of it already there. The bag is given that moment (as a withdrawal is).
+    transaction = InventoryTransaction({item.lower(): have})
+    transaction.expect(item, -n)
+    put = have - transaction.settle(b).get(item.lower(), 0)
     if put <= 0 and _heard_full(b, since):
         refused(b).add(item.strip().lower())
         b.log(_("the storehouse is full: {item} has no place in it", item=item))
@@ -378,7 +488,7 @@ def _shop_key(npc: Npc) -> str:
     return "%d|%s" % (npc[0], npc[1].strip().lower())
 
 
-def _shops_seen() -> dict[str, dict[str, list[str]]]:
+def _shops_seen() -> dict[str, dict[str, Any]]:
     try:
         with open(os.path.join(paths.PROFILES, SHOPS_SEEN), encoding="utf-8") as f:
             got = json.load(f)
@@ -387,7 +497,7 @@ def _shops_seen() -> dict[str, dict[str, list[str]]]:
         return {}
 
 
-def _save_shops_seen(seen: dict[str, dict[str, list[str]]]) -> None:
+def _save_shops_seen(seen: dict[str, dict[str, Any]]) -> None:
     try:
         with open(os.path.join(paths.PROFILES, SHOPS_SEEN), "w", encoding="utf-8") as f:
             json.dump(seen, f, ensure_ascii=False, indent=1)
@@ -407,6 +517,8 @@ def note_shop(npc: Npc, item: str, sells: bool) -> None:
         for key in drop:
             if key in row:
                 row[key] = [x for x in row[key] if x != name]
+        if sells and json.is_object(row.get("missed_at")):
+            row["missed_at"].pop(name, None)
         if name not in row.setdefault(want, []):
             row[want].append(name)
         _save_shops_seen(seen)
@@ -417,21 +529,42 @@ def note_shop(npc: Npc, item: str, sells: bool) -> None:
 # town's shop of the kind is assumed alike: one misread menu mustn't hide a shop that sells it, but
 # a shop that really doesn't stock it mustn't be walked to on every restock either.
 MISSES_TO_LACK = 2
+# ...and for this long only (seconds): the shop is tried again after it, as a shop restocks. A
+# write-off used to be for good, and a menu whose "Purchase" did nothing on one player's computer
+# wrote off every town's potion seller in two trips; a write-off saved without its time (by an
+# older bot) has run out already.
+MISS_FORGET = 7 * 24 * 3600.0
+
+
+def _note_missed_at(row: dict[str, Any], name: str) -> None:
+    if not json.is_object(row.get("missed_at")):
+        row["missed_at"] = {}
+    row["missed_at"][name] = time.time()
+
+
+def _written_off(row: dict[str, Any], name: str) -> bool:
+    """The listed shop's menu didn't show it MISSES_TO_LACK times, within MISS_FORGET."""
+    at: object = row["missed_at"].get(name) if json.is_object(row.get("missed_at")) else None
+    return (name in row.get("missed_twice", []) and isinstance(at, (int, float))
+            and time.time() - at < MISS_FORGET)
 
 
 def note_miss(npc: Npc, item: str) -> int:
     """A listed shop's menu didn't show the item: count it. Returns the misses in a row so far
-    (MISSES_TO_LACK or more: the shop is left out for it, shops_for)."""
+    (MISSES_TO_LACK or more: the shop is left out for it for MISS_FORGET, shops_for)."""
     with _shops_lock:
         seen = _shops_seen()
         row = seen.setdefault(_shop_key(npc), {"sells": [], "lacks": []})
         name = item.strip().lower()
         once, twice = row.setdefault("missed", []), row.setdefault("missed_twice", [])
         if name in twice:
+            _note_missed_at(row, name)      # written off again, from now (it had run out)
+            _save_shops_seen(seen)
             return MISSES_TO_LACK
         if name in once:
             row["missed"] = [x for x in once if x != name]
             twice.append(name)
+            _note_missed_at(row, name)
             _save_shops_seen(seen)
             return MISSES_TO_LACK
         once.append(name)
@@ -444,7 +577,8 @@ def listed_shop(npc: Npc, item: str) -> bool:
     menu read without it doesn't make this shop one that lacks it (note_miss). The gang camps'
     sellers aren't town shops - their menus were never read."""
     role = knowledge.listed_role(item)
-    return bool(role) and atlas.kind(npc[0]) != "gang" and npc in knowledge.service_npcs(role or "")
+    return (bool(role) and atlas.kind(npc[0]) != "gang" and npc in knowledge.service_npcs(role or "")
+            and not knowledge.listed_lacks(npc[0], npc[1], item))
 
 
 def shops_for(item: str) -> list[Npc]:
@@ -453,33 +587,65 @@ def shops_for(item: str) -> list[Npc]:
     list has it stays one until its menu didn't show it MISSES_TO_LACK times in a row (a "lacks"
     note an older bot wrote from one reading doesn't count - a Tulip City Elf that once misread
     Pharmacist Evan's menu went to Violet City for its potions for good); any other is left out
-    once its menu turned out not to stock it. The nearest one is visited first (buy)."""
+    once its menu turned out not to stock it, and one the shop lists say lacks it (Sunset City's
+    Pharmacist Dani: no Large potions) never is. The nearest one is visited first (buy)."""
     name = item.strip().lower()
     seen = _shops_seen()
     out: list[Npc] = [t[:4] for t in knowledge.traders(item, "sell") if t[5] == "arnebia"]
     role = knowledge.shop_role(item)
     for npc in knowledge.service_npcs(role) if role else []:
         row = seen.get(_shop_key(npc), {})
-        gone = (name in row.get("missed_twice", []) if listed_shop(npc, item)
-                else name in row.get("lacks", []))
+        gone = (knowledge.listed_lacks(npc[0], npc[1], item)
+                or (_written_off(row, name) if listed_shop(npc, item) else name in row.get("lacks", [])))
         if npc not in out and not gone:
             out.append(npc)
     return out
 
 
-def _buy_menu(b: Bot, item: str) -> bool:
-    """With a shop's menu open: get to the list that names the item. True when it is there."""
+LISTED, MISSING, STUCK = "listed", "missing", "stuck"
+
+
+def _buy_menu(b: Bot, item: str) -> str:
+    """With a shop's menu open: get to the list that names the item. LISTED when it is there;
+    MISSING when the menu has no such list or the list doesn't name it; STUCK when the menu has a
+    buying section that didn't open (its choice did nothing): that says nothing about the shop's
+    stock, and isn't counted against it (it was, and the shop was written off)."""
     d = b.dialog()
+    opened = True
     if not d.get("open") or not d.get("top") or b.find_entry(d["top"], item_pattern(item)) is None:
         # a top menu first ("buy goods", "buy", "shop")
-        for section in (r"^\s*buy\b", r"\bbuy goods", r"\bshop\b", r"\bpurchase"):
-            if open_section(b, section):
-                break
+        opened = _buy_section(b)
         d = b.dialog()
     if not d.get("open") or not d.get("top") or b.find_entry(d["top"], item_pattern(item)) is None:
         b.note_dialog(d, "looking for %s to buy" % item)
+        top: dict[str, Any] | None = d.get("top") if d.get("open") else None
+        if not opened and top and any(b.find_entry(top, s) is not None for s in BUY_SECTIONS):
+            return STUCK
+        return MISSING
+    return LISTED
+
+
+BUY_SECTIONS = (r"^\s*buy\b", r"\bbuy goods", r"\bshop\b", r"\bpurchase")
+
+
+def _buy_section(b: Bot) -> bool:
+    """Open the shop's buying list from its top menu. A choice the game left open is tried once
+    more with the keys when the character's menu_keys_retry is ticked: on one player's computer
+    "Purchase" left the menu as it was at every shop, though it works by hand."""
+    if any(open_section(b, section) for section in BUY_SECTIONS):
+        return True
+    if not b.p.get("menu_keys_retry", False):
         return False
-    return True
+    d = b.dialog()
+    top: dict[str, Any] | None = d.get("top") if d.get("open") else None
+    found = next(((s, w) for s in BUY_SECTIONS if top for w in [b.find_entry(top, s)] if w is not None), None)
+    if top is None or found is None:
+        return False                   # the menu has no buying section at all
+    section, (r, c) = found
+    entry: dict[str, Any] = top["rows"][r][c] or {}
+    name = (entry.get("options") or [None])[0] or entry.get("text") or entry.get("raw") or section
+    b.log(_("the shop's \"{entry}\" did nothing - once more with the keys", entry=name))
+    return open_section(b, section, keys=True)
 
 
 def _not_on_menu(b: Bot, shop: Npc, item: str) -> None:
@@ -494,6 +660,26 @@ def _not_on_menu(b: Bot, shop: Npc, item: str) -> None:
     else:
         note_shop(shop, item, False)
     b.log(_("{npc} doesn't sell {item} - trying the next nearest shop", npc=shop[1], item=item))
+
+
+def _order(b: Bot, shop: Npc, item: str, n: int) -> str:
+    """With the shop's menu open: order n of item. LISTED when ordered; STUCK (its menu didn't
+    open its list) or MISSING (noted, _not_on_menu) when the next shop is to be tried."""
+    # a potion seller's verified list: the item by its index, no walk down the list
+    if menus.pick(b, menus.POTION_SHOP, name=item) is not None:
+        note_shop(shop, item, True)
+        type_number(b, n)
+        return LISTED
+    found = _buy_menu(b, item)
+    if found == STUCK:
+        b.log(_("{npc}'s menu didn't open its list - trying the next nearest shop", npc=shop[1]))
+        return STUCK
+    if found != LISTED:
+        _not_on_menu(b, shop, item)
+        return MISSING
+    note_shop(shop, item, True)
+    pick(b, item_pattern(item), n)
+    return LISTED
 
 
 def buy(b: Bot, item: str, n: int, *, stock: int | None = None) -> int:
@@ -538,24 +724,16 @@ def buy(b: Bot, item: str, n: int, *, stock: int | None = None) -> int:
                 if n <= 0:
                     return 0
                 before = counts(b).get(item.lower(), 0)
-            # a potion seller's verified list: the item by its index, no walk down the list
-            if menus.pick(b, menus.POTION_SHOP, name=item) is not None:
-                note_shop(target, item, True)
-                type_number(b, n)
-            elif not _buy_menu(b, item):
-                _not_on_menu(b, target, item)
+            found = _order(b, target, item, n)
+            if found == STUCK:
+                silent.append(target)       # like a shop that didn't answer: not noted, the next one
+            if found != LISTED:
                 continue
-            else:
-                note_shop(target, item, True)
-                pick(b, item_pattern(item), n)
         finally:
             b.close_dialogs()
-        if stock is not None:
-            transaction = InventoryTransaction({item.lower(): before})
-            transaction.expect(item, n)
-            after = transaction.settle(b)
-        else:
-            after = counts(b)
+        transaction = InventoryTransaction({item.lower(): before})     # the bag catches up a moment later
+        transaction.expect(item, n)
+        after = transaction.settle(b)
         got = after.get(item.lower(), 0) - before
         b.log(_("bought {n} {item}", n=got, item=item))
         stats.moved(b, "bought", item, got)
@@ -609,10 +787,14 @@ def sell(b: Bot, item: str, n: int | None=None):
         pick(b, item_pattern(item), n)
     finally:
         b.close_dialogs()
-    after = counts(b)
+    # the items leave the bag a moment after the menu closes: counted at once, a sale read "sold 0",
+    # its money went to the next job, and the bag trip stored what had been sold
+    transaction = InventoryTransaction(before)
+    transaction.expect(item, -n)
+    after = transaction.settle(b)
     sold = have - after.get(item.lower(), 0)
     if sold > 0:
-        InventoryTransaction(before).paid(b, after)     # the money comes in after the items go
+        transaction.paid(b, after)     # the money comes in after the items go
     b.log(_("sold {n} {item}", n=sold, item=item))
     stats.moved(b, "sold", item, sold)
     return sold
@@ -654,6 +836,22 @@ def collection_left(p: dict[str, Any], rows: list[tuple[int, str, int]]) -> list
     return out
 
 
+def _collection_items(bag: dict[str, int]) -> dict[str, set[str]]:
+    """Known gathering items in the bag, grouped by buyer role."""
+    known_buyers: dict[str, str] = {npc["name"]: npc["role"] for npc in knowledge.data().get("npcs", [])
+                                     if npc.get("role") in COLLECTION_BUYERS.values()}
+    groups: dict[str, set[str]] = {}
+    for item, count in bag.items():
+        if count <= 0 or not item:
+            continue
+        role = knowledge.buyer_role(item)
+        roles = {role} if role and role in COLLECTION_BUYERS.values() else {
+            known_buyers[name] for _, name, *_ in knowledge.traders(item, "buy") if name in known_buyers}
+        for buyer in roles:
+            groups.setdefault(buyer, set()).add(item)
+    return groups
+
+
 def _collection_kinds(b: Bot) -> tuple[str, ...]:
     """Route an automatic sale by profession, or by known goods when no profession is learned."""
     from . import gathering
@@ -661,25 +859,18 @@ def _collection_kinds(b: Bot) -> tuple[str, ...]:
     skill, _rank = gathering.read_skill(b)
     if skill:
         return (gathering.kind_of(skill),)
-    known_buyers = {npc["name"]: npc["role"] for npc in knowledge.data().get("npcs", [])
-                    if npc.get("role") in COLLECTION_BUYERS.values()}
-    roles: set[str] = set()
-    for item, count in counts(b).items():
-        if count <= 0 or not item:
-            continue
-        role = knowledge.buyer_role(item)
-        if role and role in COLLECTION_BUYERS.values():
-            roles.add(role)
-        else:
-            roles.update(known_buyers[name] for _, name, *_ in knowledge.traders(item, "buy") if name in known_buyers)
+    roles = _collection_items(counts(b))
     return tuple(kind for kind, role in COLLECTION_BUYERS.items() if role in roles)
 
 
-def _sell_to_collection_buyer(b: Bot, role: str, candidates: Sequence[Npc]) -> InventoryTransaction:
+def _sell_to_collection_buyer(b: Bot, role: str, candidates: Sequence[Npc],
+                              required: set[str] | None = None) -> InventoryTransaction:
     transaction = InventoryTransaction.begin(b)
     attempted: set[str] = set()
     npc = visit(b, role, candidates=candidates)
     if not b.wait_dialog(3.0):
+        if required is not None:
+            raise Stopped(_("couldn't open the collection buyer's list"))
         return transaction
     for _round in range(60):
         rows = buyer_rows(b)
@@ -689,7 +880,10 @@ def _sell_to_collection_buyer(b: Bot, role: str, candidates: Sequence[Npc]) -> I
             if not b.talk(npc) or not b.wait_dialog(3.0):
                 break
             rows = buyer_rows(b)
-        todo = [(item, n) for item, n in collection_left(b.p, rows) if item.lower() not in attempted]
+        saleable = collection_left(b.p, rows)
+        if required is not None:
+            required.update(item.lower() for item, _n in saleable)
+        todo = [(item, n) for item, n in saleable if item.lower() not in attempted]
         if not todo:
             break
         item, n = todo[0]
@@ -701,35 +895,92 @@ def _sell_to_collection_buyer(b: Bot, role: str, candidates: Sequence[Npc]) -> I
     return transaction
 
 
-def sell_collection(b: Bot, kinds: tuple[str, ...] | None = None) -> int:
+def _collection_remaining(b: Bot, bag: dict[str, int], items: set[str]) -> list[tuple[str, int]]:
+    return collection_left(b.p, [(bag.get(item, 0), item, 0) for item in sorted(items)])
+
+
+def _is_known_noncollection(item: str, known_goods: set[str]) -> bool:
+    """True when item is not a recognized collection good and catalog data confirms non-collection."""
+    key = item.strip().lower()
+    if key in known_goods:
+        return False
+    if knowledge.is_noncollection(key):
+        return True
+    return knowledge.item(key) is not None and bool(bagrules.SUPPLY.search(key))
+
+
+def _collection_sale(b: Bot, kind: str, candidates: Sequence[Npc],
+                     required: set[str] | None) -> tuple[int, list[tuple[str, int]]]:
+    try:
+        transaction = _sell_to_collection_buyer(b, COLLECTION_BUYERS[kind], candidates, required)
+    finally:
+        b.close_dialogs()
+    after = transaction.settle(b) if transaction.expected else transaction.before
+    moved = transaction.removed(after)
+    if moved:
+        after = transaction.paid(b, after)      # the money comes in after the items go
+    got = max(0, after.get("arnebia", 0) - transaction.before.get("arnebia", 0)) if moved else 0
+    for item, n in moved:
+        b.log(_("sold {n} {item}", n=n, item=item))
+        stats.moved(b, "sold", item, n)
+    if moved:
+        b.log(_("sold the {kind} for {n} arnebia", kind=_collection_word(kind), n=got), speak=True)
+    if required is None:
+        return got, []
+    remaining = _collection_remaining(b, counts(b), required)
+    if remaining and not moved:
+        raise Stopped(_("gathering items remain unsold: {items}", items=", ".join(f"{n} {item}" for item, n in remaining)))
+    return got, remaining
+
+
+def sell_collection(b: Bot, kinds: tuple[str, ...] | None = None, *, require_empty: bool = False) -> int:
     """Sell the specified collection, or choose its buyer from the character's activity.
 
     The buyer lists the qualifying bag rows. Apply the bag manager's keep rules and count the
-    arnebia received for verified sales.
+    arnebia received for verified sales. When a gathering trip requires a clear bag, skip confirmed
+    non-collection items and only expand to all collection buyers when unclassified items remain.
     """
+    selected = _collection_kinds(b) if kinds is None else kinds
+    groups: dict[str, set[str]] = {}
+    if require_empty:
+        bag = counts(b)
+        candidates_in_bag = _collection_remaining(b, bag, set(bag) - {"arnebia", "gold coin"})
+        if not candidates_in_bag:
+            return 0
+        groups = _collection_items(bag)
+        known_goods: set[str] = {name.strip().lower() for items in groups.values() for name in items}
+        remaining_items = [item for item, _count in candidates_in_bag]
+        if all(_is_known_noncollection(item, known_goods) for item in remaining_items):
+            return 0
+        has_unknown = any(
+            item.strip().lower() not in known_goods and not _is_known_noncollection(item, known_goods)
+            for item in remaining_items
+        )
+        ordered = dict.fromkeys((*selected, *COLLECTION_BUYERS))
+        if has_unknown:
+            selected = tuple(ordered)
+        else:
+            selected = tuple(kind for kind in ordered if COLLECTION_BUYERS[kind] in groups)
     earned = 0
-    for kind in _collection_kinds(b) if kinds is None else kinds:
+    for kind in selected:
         role = COLLECTION_BUYERS[kind]
         candidates = knowledge.service_npcs(role)
         if not candidates:
-            b.log(_("I don't know where a {role} is", role=role.replace("_", " ")))
+            message = _("I don't know where a {role} is", role=role.replace("_", " "))
+            if require_empty:
+                raise Stopped(message)
+            b.log(message)
             continue
-        try:
-            transaction = _sell_to_collection_buyer(b, role, candidates)
-        finally:
-            b.close_dialogs()
-        before = transaction.before.get("arnebia", 0)
-        after = transaction.settle(b) if transaction.expected else transaction.before
-        moved = transaction.removed(after)
-        if moved:
-            after = transaction.paid(b, after)      # the money comes in after the items go
-        got = after.get("arnebia", 0) - before
-        for item, n in moved:
-            b.log(_("sold {n} {item}", n=n, item=item))
-            stats.moved(b, "sold", item, n)
-        if moved:
-            earned += max(0, got)
-            b.log(_("sold the {kind} for {n} arnebia", kind=_collection_word(kind), n=max(0, got)), speak=True)
+        required = groups.get(role, set()) if require_empty else None
+        for _attempt in range(60):
+            if require_empty:
+                b.check()
+            got, remaining = _collection_sale(b, kind, candidates, required)
+            earned += got
+            if not remaining:
+                break
+        else:
+            raise Stopped(_("some gathering items are still unsold"))
     return earned
 
 
@@ -807,11 +1058,11 @@ def possible(b: Bot, r: dict[str, Any], why: list[str], *, retry: bool = False) 
     return False
 
 
-def restock_town(b: Bot, todo: Sequence[Need]) -> int | None:
+def restock_town(b: Bot, todo: Sequence[Need], *, back_to: Place | None = None) -> int | None:
     """The one town (a map) a restock trip goes to: the nearest that has what the trip needs - a
     storehouse for the rules that take from it, a shop of the right kind for those that buy -
-    preferring one with all of it. The town we are in first, whatever else is near. None when no
-    town has any of it."""
+    preferring one with all of it. Count the way back as well when a return map is given. The town
+    we are in first, whatever else is near. None when no town has any of it."""
     want_store = any(_sources(r)[0] for r, _h, _w in todo)
     shop_items = [r["item"] for r, _h, _w in todo if _sources(r)[1]]
     towns: dict[int, list[Npc]] = {}
@@ -834,7 +1085,7 @@ def restock_town(b: Bot, todo: Sequence[Need]) -> int | None:
     here = b.map_id()
     if here in full:
         return here
-    near = nearest(b, None, [npc for m in full for npc in towns[m]])
+    near = nearest(b, None, [npc for m in full for npc in towns[m]], back_to=back_to)
     return near[0] if near else None
 
 
@@ -876,7 +1127,9 @@ def restock(b: Bot, rules: list[dict[str, Any]], start: bool = False) -> bool:
         return False
     # once we're going anyway, top up everything that's short (and can be had)
     todo = [t for t in needs(b, rules, True) if bagrules.supply_rule(t[0]) != "tell" and possible(b, t[0], [], retry=start)]
-    where = restock_town(b, todo)
+    farm = getattr(b, "farming_on", None)
+    back_to = (farm, None) if not start and farm is not None else None
+    where = restock_town(b, todo, back_to=back_to)
     what = ", ".join("%s %d/%d" % (r["item"], h, w) for r, h, w in todo)
     if where is None:
         # no town found from here by the data: the errands look for their NPCs themselves
@@ -1304,8 +1557,7 @@ def unload(b: Bot) -> int:
     for r in b.bag_rows():
         if r.get("name") and r.get("count"):
             bag[r["name"]] = bag.get(r["name"], 0) + int(r["count"])
-    start: dict[str, Any] = getattr(b, "bag_start", None) or {}
-    gained = {k.lower(): v - start.get(k.lower(), 0) for k, v in bag.items()}
+    gained = run_gains(b, bag)
     todo = bagrules.plan(b.p, bag, hot, gained)
     if not todo:
         b.log(_("the bag is heavy, but no rule says to store, sell or throw anything in it - "
@@ -1722,8 +1974,6 @@ def update_shard_prices(b: Bot) -> int:
         b.log(_("couldn't save the shard prices: {err}", err=e), speak=True)
         return 0
     _note_shard_prices_read(b)
-    if changed:
-        stats.forget_prices()           # the results cost old records at the new prices from now on
     for name, old, new in changed:
         b.log(_("{shard}: {old} -> {new} arnebia", shard=name, old=old, new=new))
     b.log(_("shard prices: {changed} changed, {same} unchanged, {missing} not read",

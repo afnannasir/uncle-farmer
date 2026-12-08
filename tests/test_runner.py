@@ -116,7 +116,8 @@ class FakeBot:
 
 
 class FakeTally:
-    def __init__(self, character: str, title: str, clock: Clock | None=None, tool: None=None) -> None:
+    def __init__(self, character: str, title: str, clock: Clock | None=None, tool: None=None,
+                 profile: str | None=None) -> None:
         self.character, self.title, self.tool = character, title, tool
         self.updates: list[bool] = []
         self.finished_with = None
@@ -248,6 +249,20 @@ def test_start_keeps_the_games_list_server_when_the_agent_lookup_fails(monkeypat
     run.run()
     assert done == ["finished"]
     assert run.profile == settings.character_profile("Hero", 7, "S1")
+
+
+def test_an_unread_server_takes_the_one_saved_server_profile_and_says_why(monkeypatch: pytest.MonkeyPatch,
+                                                                         tmp_path: Path) -> None:
+    monkeypatch.setattr(R, "AGENT_SERVER", 42)
+    run, _, lines, done = make(monkeypatch, tmp_path, agent=42, reply={"server": '{"ok":true,"port":9001}'})
+    monkeypatch.setattr(R, "server_name", stand_in(R.server_name, returning("")))
+    saved = settings.character_profile("Hero", 7, "S1")
+    monkeypatch.setattr(settings, "live_profile", stand_in(settings.live_profile, returning(saved)))
+    run.run()
+    assert done == ["finished"]
+    assert run.profile == saved
+    said = [line for line, _speak in lines if "wasn't recognised" in line]
+    assert said and "9001" in said[0] and "S1" in said[0]
 
 
 def test_farmed_only_for_a_farming_run() -> None:
@@ -400,10 +415,26 @@ def test_run_asks_you_to_log_in(monkeypatch: pytest.MonkeyPatch, tmp_path: Path)
 
 
 def test_run_blocked_by_the_daily_stop(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    run, links, _, done = make(monkeypatch, tmp_path, plan=(None, "05:00"))
+    run, links, _, done = make(monkeypatch, tmp_path, text="farm map=5121", plan=(None, "05:00"))
     run.run()
     assert "farming is over" in done[0]
     assert links == []
+
+
+def test_a_run_with_no_farm_line_isn_t_held_to_the_daily_stop(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Only killing monsters on public maps spends the drop time: a tool, gathering or a dungeon may
+    run past the daily stop and right before the reset."""
+    for text in ("wait 1", "gem_maker", "gather"):
+        run, links, _, done = make(monkeypatch, tmp_path, text=text, plan=(None, "05:00"))
+        run.run()
+        assert "farming is over" not in done[0] and links, text
+
+
+def test_the_dungeons_tool_isn_t_held_to_the_daily_stop(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    run, links, _, done = make(monkeypatch, tmp_path, text="dungeon", plan=(None, "05:00"))
+    run.kind = "tool"
+    run.run()
+    assert "farming is over" not in done[0] and links
 
 
 def test_run_refuses_when_the_keys_are_unusable(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -584,3 +615,54 @@ def test_guard_swallows_a_second_defend_failure(allow_ignored_failures: None) ->
     bot.defend, bot.finish = defend, finish
     run.guard(as_bot(bot))                     # must not raise
     assert bot.events == ["defend", "finish", "defend"]
+
+
+# ---------------------------------------------------------------- why logging back in failed
+class ReconnectLink:
+    """The agent's reconnect: started (or refused with `refusal`), then its status."""
+
+    def __init__(self, status: str = "ready", refusal: str | None = None) -> None:
+        self.status = status
+        self.refusal = refusal
+
+    def send(self, line: str) -> str:
+        return "armed" if line == "arm" else "ok"
+
+    def json(self, line: str) -> dict[str, Any]:
+        if line.startswith("reconnect "):
+            return {"ok": False, "error": self.refusal} if self.refusal else {"ok": True}
+        if line == "autologinstatus":
+            return {"running": False, "status": self.status}
+        return {}
+
+
+def reconnecting(monkeypatch: pytest.MonkeyPatch, link: ReconnectLink) -> tuple[Run, list[str]]:
+    def write_log(_line: str) -> None:
+        pass
+    monkeypatch.setattr(R, "_write_log", write_log)
+    lines: list[str] = []
+
+    def on_log(line: str, _speak: bool, _run: Run) -> None:
+        lines.append(line)
+
+    def on_done(_reason: str, _run: Run) -> None:
+        pass
+    run = Run("wait 1\n", "Night", 7, on_log, on_done)
+    run.profile = settings.character_profile("Hero", 4242, "S1")
+    run.link = link  # pyright: ignore[reportAttributeAccessIssue]
+    return run, lines
+
+
+def test_a_failed_login_try_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
+    run, lines = reconnecting(monkeypatch, ReconnectLink(status="timed out loading character"))
+    assert run._reconnect_saved_character(as_bot(types.SimpleNamespace()), R.AGENT_RECONNECT) is False  # pyright: ignore[reportPrivateUsage]
+    assert any("didn't work: timed out loading character" in line for line in lines)
+
+
+def test_a_refused_start_says_why_unless_the_game_is_still_connected(monkeypatch: pytest.MonkeyPatch) -> None:
+    run, lines = reconnecting(monkeypatch, ReconnectLink(refusal="no saved account selected"))
+    assert run._reconnect_saved_character(as_bot(types.SimpleNamespace()), R.AGENT_RECONNECT) is False  # pyright: ignore[reportPrivateUsage]
+    assert any("didn't start: no saved account selected" in line for line in lines)
+    run, lines = reconnecting(monkeypatch, ReconnectLink(refusal="the game is still connected"))
+    assert run._reconnect_saved_character(as_bot(types.SimpleNamespace()), R.AGENT_RECONNECT) is False  # pyright: ignore[reportPrivateUsage]
+    assert lines == []                    # the server only took the character away: tried again later

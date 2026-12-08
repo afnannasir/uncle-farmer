@@ -2,8 +2,9 @@
 
 The bot reads, repairing and building nothing, the Magic Cannon and Supply Camp under construction
 in the inner hall ("Level 5 Magic Cannon Construction; Completed 62.0%") and every Crystal Turret and
-Wall barricade of every highland under Occupied Highlands ("the completeness is 97.5%"). The result
-is kept in profiles/_construction_scan.json, so it can be read, copied or published afterwards.
+Wall barricade of the gang's own highlands under Occupied Highlands ("the completeness is 97.5%"), and
+of those it took from other gangs too when asked (setting construction_taken, or `taken=yes`). The
+result is kept in profiles/_construction_scan.json, so it can be read, copied or published afterwards.
 
 Publishing takes an elder's rights. The Action menu's gang line has "send system message", "send
 broadcast" (the same with a sound) and "send an announcement", next to "transfer the gang" and
@@ -14,6 +15,16 @@ broadcast" (the same with a sound) and "send an announcement", next to "transfer
 The notices key (W_NOTICE) -> "gang announcement" lists the announcements: a title row, then a row
 "<author> issued at <date>" with "delete" beside it, then "Are you sure ...?" -> Confirm. An elder
 is offered "delete" on everyone's, so a new report replaces only this character's own old ones.
+
+An announcement can go a line to each camp and highland (setting construction_lines, or `lines=yes`):
+the announcement box keeps a pasted line break (agent 80's `typepaste`; typing one does nothing, and
+Shift+Enter is no line break there), while a broadcast and a system message turn it into a space (seen
+live 2026-11-25), so only an announcement is laid out that way.
+
+A report stops at MOST_TEXT characters with "and N more", or at the game's own limit (LONG_TEXT) when the
+player asks for the whole report (setting construction_long). All three boxes take typed text past 300
+characters (they are the game's mode 3 box, which its typing limit leaves out), and the server sent a
+644-character broadcast and system message and a 629-character announcement in full (live 2026-11-30).
 
 A schedule (or `construction_scan auto=<kind>`) scans and publishes at once. It stays quiet when
 everything is at 100% and when the line is the one this character last sent that way.
@@ -35,7 +46,8 @@ TITLE = "Gang constructions, least complete first"
 OLD_TITLES = (TITLE, "Highland components most damaged to least")     # our earlier reports too
 ALL_FINE = "All scanned constructions are at 100%."
 FILE = "_construction_scan.json"
-MOST_TEXT = 180               # characters sent: no limit is known, and the least complete come first
+MOST_TEXT = 180               # characters sent by default: the least complete come first, then "and N more"
+LONG_TEXT = 1000              # with construction_long: the game's own limit for the three (sent in full, live 2026-11-30)
 OLD_REPORTS_MOST = 5          # old reports of ours removed in one go
 SHORT = {"Crystal Turret": "turret", "Wall barricade": "wall"}
 ENTRIES = {"announcement": r"^\s*send an announcement\s*$", "broadcast": r"^\s*send broadcast\s*$",
@@ -66,18 +78,54 @@ def _least_first(report: dict[str, Any]) -> list[tuple[str, float]]:
     return sorted(rows, key=lambda r: (r[1], r[0]))
 
 
-def message(report: dict[str, Any]) -> str:
-    """The one line to publish: what isn't finished, the least complete first, within MOST_TEXT."""
+def most_text(long: bool | None = None) -> int:
+    """How many characters a report may take. `long` None: the app setting decides (construction_long)."""
+    if long is None:
+        long = bool(settings.load_app().get("construction_long", False))
+    return LONG_TEXT if long else MOST_TEXT
+
+
+def message(report: dict[str, Any], long: bool | None = None) -> str:
+    """The one line to publish: what isn't finished, the least complete first, within most_text(long)."""
     open_rows = [r for r in _least_first(report) if r[1] < 100]
     if not open_rows:
         return ALL_FINE
+    most = most_text(long)
     text = TITLE + ":"
     for i, (what, percent) in enumerate(open_rows):
         part = "%s %s %.1f%%" % ("" if i == 0 else ";", what, percent)
-        if len(text) + len(part) + len(" and %d more" % len(open_rows)) > MOST_TEXT:
+        if len(text) + len(part) + len(" and %d more" % len(open_rows)) > most:
             return text + " and %d more" % (len(open_rows) - i)
         text += part
     return text
+
+
+def message_lines(report: dict[str, Any], long: bool | None = None) -> list[str]:
+    """The same report a line to a place, for an announcement (the game keeps a pasted line break there):
+    the title, then each camp, and each highland with its open turret and wall together, the least
+    complete first, within most_text(long) counting the line breaks. No line ends in a space."""
+    open_rows = [r for r in _least_first(report) if r[1] < 100]
+    if not open_rows:
+        return [ALL_FINE]
+    most = most_text(long)
+    places: dict[str, list[tuple[str, float]]] = {}      # in order of the least complete part of each
+    for what, percent in open_rows:
+        m = re.match(r"^(highland \d+) (\w+)$", what)
+        places.setdefault(m.group(1) if m else what, []).append((m.group(2) if m else "", percent))
+    lines = [TITLE + ":"]
+    used = len(lines[0])
+    for i, (place, parts) in enumerate(places.items()):
+        if parts[0][0]:
+            ordered = sorted(parts, key=lambda p: list(SHORT.values()).index(p[0]) if p[0] in SHORT.values() else 99)
+            line = "%s: %s" % (place, ", ".join("%s %.1f%%" % (name, percent) for name, percent in ordered))
+        else:
+            line = "%s %.1f%%" % (place, parts[0][1])
+        if used + 1 + len(line) + len(" and %d more" % (len(places) - i)) > most:
+            lines.append("and %d more" % (len(places) - i))
+            break
+        lines.append(line)
+        used += 1 + len(line)
+    return lines
 
 
 def details(report: dict[str, Any]) -> str:
@@ -104,21 +152,43 @@ def _camp_label(name: str) -> str:
     return re.sub(r"(?i)\s+construction\s*$", "", name)
 
 
-def scan(b: Bot) -> dict[str, Any]:
-    """Read what the gang is building and every defence of its highlands, and keep the report."""
+def _taken(taken: bool | None) -> bool:
+    """Whether highlands taken from other gangs are scanned: `taken` None, the app setting decides."""
+    return bool(settings.load_app().get("construction_taken", False)) if taken is None else taken
+
+
+def _read_camps(b: Bot) -> list[Row]:
+    """The Magic Cannon and Supply Camp under construction, read in the inner hall."""
     chores.inner_hall(b)
-    rows: list[Row] = [(_camp_label(name), _read_place(b, name)) for name in chores.gang_camps(b)]
+    return [(_camp_label(name), _read_place(b, name)) for name in chores.gang_camps(b)]
+
+
+def _read_highlands(b: Bot, held: bool) -> list[Row]:
+    """The turret and wall of each highland, one after the other, back to the inner hall after each.
+    Once every highland on the list has been read, no last trip to the Highland Entrance to find
+    nothing left (only when the whole list was seen: with more pages, that trip still checks)."""
+    rows: list[Row] = []
     seen: set[int] = set()
+    whole: set[int] = set()
     while True:
-        number = chores.next_highland(b, seen)
+        number = chores.next_highland(b, seen, held, whole)
         if number is None:
-            break
+            return rows
         seen.add(number)
         try:
             rows += [("highland %d %s" % (number, SHORT[name]), _read_place(b, name, stand))
                      for name, stand in chores.HIGHLAND_SITES]
         finally:
             chores.leave_highland(b)
+        if whole and whole <= seen:
+            return rows
+
+
+def scan(b: Bot, taken: bool | None = None) -> dict[str, Any]:
+    """Read what the gang is building and every defence of its highlands, and keep the report.
+    taken: highlands taken from other gangs too (None: the app setting decides)."""
+    rows = _read_camps(b)
+    rows += _read_highlands(b, _taken(taken))
     if not rows:
         raise Stopped(_("no construction of the gang was found to read"), final=True)
     before = load() or {}
@@ -212,12 +282,48 @@ def _note_sent(b: Bot, report: dict[str, Any], kind: str, text: str | None) -> N
     jsonio.save(_path(), report, indent=1)
 
 
-def scan_and_publish(b: Bot, kind: str) -> None:
-    """A schedule's run: scan, then publish, unless there is nothing new to tell the gang."""
-    _open_action_menu(b, kind)          # no tour of the highlands for a character who can't send it
+def _per_line(b: Bot, kind: str, lines: bool | None) -> bool:
+    """Whether this report goes out a line to a place. Only an announcement keeps a line break (a broadcast
+    and a system message turn it into a space), so `lines=yes` for those is left unheeded. `lines` None:
+    the app setting decides (Tools, Construction scanner)."""
+    wanted = settings.load_app().get("construction_lines", False) if lines is None else lines
+    if not wanted:
+        return False
+    if kind != "announcement":
+        b.log(_("construction scanner: only a gang announcement keeps line breaks, so this goes out as one line"))
+        return False
+    if not town.can_paste(b):
+        b.log(_("construction scanner: the game's agent is too old for line breaks, so this goes out as one line; "
+                "restart Mist World so it loads the new one"), speak=True)
+        return False
+    return True
+
+
+def _outgoing(b: Bot, report: dict[str, Any], kind: str, lines: bool | None) -> list[str]:
+    """What goes out, a line to each entry: one entry unless the report is to go a line to a place."""
+    if message(report) != ALL_FINE and _per_line(b, kind, lines):
+        return message_lines(report)
+    return [message(report)]
+
+
+def scan_and_publish(b: Bot, kind: str, lines: bool | None = None, taken: bool | None = None,
+                     need_rights: bool = True) -> None:
+    """A schedule's run: scan, then publish, unless there is nothing new to tell the gang. A schedule
+    (need_rights) stops at once for a character who can't send it: no tour of the highlands for
+    nothing. The scanner's own "publish when the scan finishes" (need_rights False, a setting of the
+    whole PC) still scans with such a character, and only the publishing is left out."""
+    try:
+        _open_action_menu(b, kind)
+    except Stopped:
+        if need_rights:
+            raise
+        scan(b, taken)
+        b.log(_("construction scanner: scanned; this character can't publish (it takes a gang elder's rights), "
+                "so nothing was sent"), speak=True)
+        return
     b.close_dialogs()
-    report = scan(b)
-    text = message(report)
+    report = scan(b, taken)
+    text = "\n".join(_outgoing(b, report, kind, lines))
     sent: dict[str, str] = report.get("sent") or {}
     if text == ALL_FINE:
         _note_sent(b, report, kind, None)
@@ -225,20 +331,21 @@ def scan_and_publish(b: Bot, kind: str) -> None:
     elif sent.get(_sent_key(b, kind)) == text:
         b.log(_("construction scanner: nothing changed since the last report, nothing published"), speak=True)
     else:
-        publish(b, kind)
+        publish(b, kind, lines)
 
 
-def publish(b: Bot, kind: str) -> None:
+def publish(b: Bot, kind: str, lines: bool | None = None) -> None:
     """Send the kept report as an announcement, a broadcast or a system message."""
     report = load()
     if report is None:
         raise Stopped(_("no construction report yet: scan first"), final=True)
-    text = message(report)
+    parts = _outgoing(b, report, kind, lines)
+    text = "\n".join(parts)
     _open_action_menu(b, kind)
     said_from = chores.said_mark(b)
     chat_from = _chat_mark(b)
     b.choose(ENTRIES[kind])
-    if not town.type_text(b, text):
+    if not (town.type_lines(b, parts) if len(parts) > 1 else town.type_text(b, text)):
         b.a.send("typeesc")
         b.close_dialogs()
         raise Stopped(_("the game didn't take the construction report"), final=True)

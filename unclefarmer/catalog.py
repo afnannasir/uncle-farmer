@@ -18,6 +18,7 @@ import struct
 from collections.abc import Iterable
 
 DOMAIN = "unclefarmer"
+WX_DOMAIN = "wxstd"          # the standard buttons (Cancel, Yes, No), lang/<code>/LC_MESSAGES/wxstd.po
 TEMPLATE = DOMAIN + ".pot"
 
 # Header fields, in the order written. Lower-case keys are used in memory.
@@ -240,7 +241,10 @@ def _hash_table(keys: list[bytes]) -> bytes:
 
 
 def mo_bytes(header: dict[str, str], entries: Iterable[tuple[str, str]]) -> bytes:
-    """The GNU .mo format (little endian), untranslated entries left out."""
+    """The GNU .mo format (little endian), untranslated entries left out. Every string ends with a
+    zero byte, outside its length, as msgfmt writes it: Python's gettext doesn't need it, but wx
+    skips each string without one, and so took nothing from the standard buttons' catalogs (wxstd)
+    of the built app: Cancel, Yes and No stayed English (2026-12-07)."""
     pairs = [("", header_text(header))]
     pairs += sorted((msgid, msgstr) for msgid, msgstr in entries if msgstr)
     keys = bytearray()
@@ -249,8 +253,8 @@ def mo_bytes(header: dict[str, str], entries: Iterable[tuple[str, str]]) -> byte
     for msgid, msgstr in pairs:
         key, value = msgid.encode("utf-8"), msgstr.encode("utf-8")
         rows.append((len(key), len(keys), len(value), len(values)))
-        keys += key
-        values += value
+        keys += key + b"\0"
+        values += value + b"\0"
     count = len(pairs)
     orig_table = 28
     trans_table = orig_table + count * 8
@@ -267,7 +271,6 @@ def mo_bytes(header: dict[str, str], entries: Iterable[tuple[str, str]]) -> byte
     out += table
     out += keys
     out += values
-    out += b"\0"                           # a terminator keeps the last string inside the file
     return bytes(out)
 
 
@@ -290,9 +293,9 @@ def _language_header(existing: dict[str, str], code: str) -> dict[str, str]:
 
 
 def compile_catalog(lang_dir: str, code: str, header: dict[str, str],
-                    entries: Iterable[tuple[str, str]]) -> str:
-    """Write lang/<code>/LC_MESSAGES/unclefarmer.mo and return its path."""
-    path = os.path.join(lang_dir, code, "LC_MESSAGES", DOMAIN + ".mo")
+                    entries: Iterable[tuple[str, str]], domain: str = DOMAIN) -> str:
+    """Write lang/<code>/LC_MESSAGES/<domain>.mo (unclefarmer.mo) and return its path."""
+    path = os.path.join(lang_dir, code, "LC_MESSAGES", domain + ".mo")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as f:
         f.write(mo_bytes(header, entries))
@@ -333,4 +336,9 @@ def write_template(lang_dir: str) -> tuple[str, int]:
                              if msgid not in current and msgstr})
             write(path, render_po(header, entries, sorted(obsolete.items())))
             compile_catalog(lang_dir, code, header, entries)
+            # the standard buttons' own catalog, for wx (the built app has none of wx's)
+            standard = os.path.join(lang_dir, code, "LC_MESSAGES", WX_DOMAIN + ".po")
+            if os.path.isfile(standard):
+                wx_header, wx_entries, _gone = _parse(read(standard))
+                compile_catalog(lang_dir, code, wx_header, wx_entries, WX_DOMAIN)
     return template, len(strings)

@@ -16,7 +16,7 @@ import wx
 from .. import atlas, settings, travel
 from ..engine import dungeon
 from ..i18n import N_, _
-from .common import Dialog, Reader, buttons, standing, with_code, enable_label, error, group, info, modal, opens, page, save_file, tabs
+from .common import CONTROL_GAP, Dialog, Reader, buttons, standing, with_code, enable_label, error, group, info, modal, opens, page, save_file, tabs
 from .crafting import CHECK, START
 from .plan import END_CHOICES, NOT_SEEN
 
@@ -45,7 +45,7 @@ class DungeonDialog(Dialog):
         f = group(panel, box, _("The cave (a character goes into one cave a game day)"))
         self.cave = f.choice(_("&Cave:"), [self.cave_line(x) for x in self.cave_keys],
                              self.cave_keys.index(c["cave"]) if c["cave"] in self.cave_keys else 0)
-        f.box.Add(wx.StaticText(f.parent, label=self.today_line()), 0, wx.TOP, 6)
+        f.box.Add(wx.StaticText(f.parent, label=self.today_line()), 0, wx.TOP, CONTROL_GAP)
         f = group(panel, box, _("Inside"))
         self.patrol = f.choice(_("&Going round:"), [_(t) for _k, t in PATROL_LABELS],
                                [k for k, _t in PATROL_LABELS].index(c["patrol"]) if c["patrol"] in dungeon.PATROLS else 0)

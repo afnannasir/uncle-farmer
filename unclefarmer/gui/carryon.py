@@ -9,24 +9,27 @@ from __future__ import annotations
 import wx
 
 from ..i18n import _
-from .common import buttons
+from .common import Dialog, MARGIN, buttons
 
 
-class CarryOnDialog(wx.Dialog):
+class CarryOnDialog(Dialog):
     def __init__(self, parent: wx.Window | None, lines: list[str], seconds: int) -> None:
         super().__init__(parent, title=_("Carry on the interrupted runs"))
+        root = wx.BoxSizer(wx.VERTICAL)
         box = wx.BoxSizer(wx.VERTICAL)
         text = "\n".join([_("These runs didn't finish:"), *lines, "",
                           _("They carry on where they were in {n} seconds.", n=seconds)])
-        box.Add(wx.StaticText(self, label=text), 0, wx.ALL, 10)
+        box.Add(wx.StaticText(self, label=text), 0)
         go, no = buttons(self, box, (_("&Carry on now"), lambda e: self.EndModal(wx.ID_OK)),
                          (_("&Don't carry on"), lambda e: self.EndModal(wx.ID_CANCEL)))
         no.SetId(wx.ID_CANCEL)          # Escape says no
         go.SetDefault()
         self.SetEscapeId(wx.ID_CANCEL)
-        self.SetSizerAndFit(box)
+        root.Add(box, 1, wx.EXPAND | wx.ALL, MARGIN)
+        self.SetSizerAndFit(root)
         self.timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, lambda e: self._time_up(), self.timer)
+        self.Bind(wx.EVT_WINDOW_DESTROY, lambda e: self.timer.Stop())
         self.timer.StartOnce(seconds * 1000)
         go.SetFocus()
 

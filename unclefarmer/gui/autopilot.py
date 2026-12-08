@@ -22,7 +22,7 @@ import wx
 from .. import schedule, settings
 from ..engine import autopilot, plan as plans, triggers
 from ..i18n import N_, _
-from .common import Dialog, Form, error, page, save_file, tabs, with_code
+from .common import CONTROL_GAP, Dialog, Form, MARGIN, error, page, save_file, tabs, with_code
 from .mainparts.base import Item, saved_item
 from .triggers import SequenceEditor
 
@@ -116,13 +116,14 @@ class AutopilotDialog(Dialog):
         row = wx.BoxSizer(wx.HORIZONTAL)
         write = wx.Button(self, label=_("&Write the script of the day now"))
         write.Bind(wx.EVT_BUTTON, lambda e: self.write_script())
-        row.Add(write, 0, wx.RIGHT, 24)
+        row.Add(write, 0, wx.RIGHT, CONTROL_GAP)
+        row.AddStretchSpacer()
         for label, code in ((_("Save"), wx.ID_OK), (_("Sta&rt the day"), wx.ID_YES)):
             btn = wx.Button(self, label=label)
             btn.Bind(wx.EVT_BUTTON, with_code(self.done, code))
-            row.Add(btn, 0, wx.RIGHT, 8)
+            row.Add(btn, 0, wx.RIGHT, CONTROL_GAP)
         row.Add(wx.Button(self, wx.ID_CANCEL, _("Cancel")), 0)
-        root.Add(row, 0, wx.ALL | wx.ALIGN_RIGHT, 12)
+        root.Add(row, 0, wx.EXPAND | wx.ALL, MARGIN)
         for ctrl in (self.farm, self.start):
             ctrl.Bind(wx.EVT_CHOICE, lambda e: self.sync())
         self.SetSizerAndFit(root)

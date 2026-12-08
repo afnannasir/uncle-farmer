@@ -17,15 +17,17 @@ same-kind buffs replace each other; repeated control of one type makes the targe
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, TYPE_CHECKING
+import functools
 import math
 import os
 import re
 
-from .. import gamekeys, jsonio as json, paths
+from .. import applog, gamekeys, jsonio as json, paths
 from ..clock import clock_for
 from ..i18n import _
+from . import assassin
 from . import combos as combo_rules
 from . import elf_combos
 
@@ -59,6 +61,7 @@ AHEAD_DEGREES = 90.0     # "yards ahead": the arc a melee sweep covers
 CONE_SLACK = 5.0         # degrees past the arc's edge still counted: positions are a step behind
 LEAD = 0.1               # press this much before the cooldown ends: the press still travels to the server
 RETRY = 0.3              # a press the game didn't cast (sent too early, lost) is pressed again this soon
+PENDING_CAST_WINDOW = 1.5 # seconds a skill waits for confirmation, plus its cast time
 BURST_EARLY = 0.15       # with press_burst, start pressing this long before the cooldown should end
 BURST_GAP = 0.05         # ... and press again this often until the game casts it
 SLOT_GAP = 0.08          # the same through agent 45's `slot`: a key's 30 ms hold plus BURST_GAP, so the
@@ -73,6 +76,7 @@ JUMP_BACK = 12.0         # tiles a jump backward (the Hunter's Escape) carries u
 FREE_GUARD_BELOW = 90    # a free guard (Summon Spirit) goes up under attack once HP is below this %
 POINTS_FRESH = 6.0       # a T-key reading (rage, marks, combos) older than this isn't trusted
 MARK_SHOTS = ("Marked Shot", "Burst Shot")   # hit every marked target; the marks go
+HUNTER_BASE_RANGE = 20.0                   # Arcane Shot in the skill data
 REFUSED_WAIT = 3.0       # a skill the game wouldn't cast for a whole burst is left this long...
 REFUSED_WAIT_RAGE = 8.0  # ... or this long when it spends rage or combos (they take several hits to build)
 LONG_FIGHT_HP = 3.0      # a target with this many times our max HP is a long fight
@@ -105,6 +109,11 @@ KITE_ON_TOP = 3.0        # tiles: a monster this close is on top of us
 AWAY: dict[int, tuple[int, int]] = {1: (1, 0), 4: (-1, 0), 2: (0, 1), 8: (0, -1)}   # facing -> a jump backward
 CHANNEL_START = 0.15     # a press now starts the channel about this much later (the press's trip)
 MELEE = {"Warrior", "Orc", "Assassin"}
+# Melee classes whose "auto" attack style is the game's follow attack (the base attack walks us in).
+# The Assassin walks up itself: its first hit is then Kidney Strike or Leap Gouge's teleport, not the
+# base attack pressed all the way in (a player: "he keeps pressing the combat buttons until he
+# reaches the monster").
+FOLLOWERS = MELEE - {assassin.ASSASSIN}
 # How far inside its base attack's range a class fights: at the very edge a monster stepping back
 # makes the cast "out of range". It was 2 tiles (a Hunter shot from 18 of its 20) and the player
 # wants the class's own distance: half a tile is that, without the edge.
@@ -115,6 +124,18 @@ def base_reach(skill_range: float) -> float:
     """The distance a class fights from, given its base attack's range: just inside it, and never
     under 4 (a melee class's 5 would otherwise put it on the monster's own tile)."""
     return max(4.0, float(skill_range) - REACH_MARGIN)
+@functools.lru_cache(maxsize=512)
+def _shares_with(text: str) -> str | None:
+    """The skill a text says it shares its cooldown with, or None."""
+    m = re.search(r"share[sd]? CD with ([A-Z][\w' ]+?)(?:[,.;]|$)", text, re.I)
+    return m.group(1).strip() if m else None
+
+
+def _skill_named(name: str) -> Skill | None:
+    """A skill of any class by its name (skills.json)."""
+    return next((x for row in knowledge().values() for x in row if x["name"] == name), None)
+
+
 def damage_rate(s: Skill, weight: float, gcd: float, unpenalized: bool = False) -> float:
     """Attack per global cooldown a press takes: a channel is that much longer, so a 4.5 s
     Pyroblast is no filler beside an instant Fireball of the same attack."""
@@ -163,6 +184,13 @@ def knowledge() -> dict[str, list[Skill]]:
             know = {}
         _know = know
     return _know
+
+
+def class_of_skills(learned: set[str]) -> str | None:
+    """The class whose skills these learned skill names are (most in common), None when none match."""
+    know = knowledge()
+    best = max(know, key=lambda c: len(learned & {s["name"] for s in know[c]}), default=None) if learned else None
+    return best if best and learned & {s["name"] for s in know[best]} else None
 
 
 def talent_texts() -> dict[str, str]:
@@ -277,8 +305,13 @@ class SkillBook:
     pts: int | None = None   # see __init__: the last T-key reading of rage / marks / combos
     pts_at = 0.0
     pts_delta = 0
+    born = 0.0                                   # see __init__: casts before it aren't logged
     combos: combo_rules.Combos | None = None     # see __init__
+    play: assassin.Play | None = None            # the Assassin's own order (load)
     last_gcd_cast: tuple[str, float] | None = None
+    last_gcd_target: int | None = None
+    paced_gaps: list[float] | None = None  # None until this book starts issuing attacks
+    burst_sent_at: float | None = None
     target_id: int | None = None
     on_the_move = False      # picking for a shot on the way: instant skills only (move_shot)
     cls: str | None = None                       # the character's class, from its learned skills
@@ -297,13 +330,14 @@ class SkillBook:
     _available_to_channel_without_penalty = False
     _saving_pyroblast_for_next = False
     _last_pack_size = 1
+    page_two: list[str]          # skill_page_one: the page-2 skills left alone (_read_slots)
 
-    def __init__(self, bot: Parts, *, game_folder: str | None = None) -> None:
+    def __init__(self, bot: Parts, *, game_folder: str | None = None, both_pages: bool = False) -> None:
         self.b = bot
         self.game_folder = game_folder
+        self.both_pages = both_pages   # skill_page_one doesn't apply: the Keyboard Manager's own book
         self.ok = False
         self.used: dict[str, float] = {}          # skill name -> last press time
-        self.marked_at = 0.0    # last time we pressed a skill that can mark (Hunter)
         self.can_flip = True    # the page key reaches the game (agent v8 knows Caps Lock)
         self.page_key = gamekeys.PAGE_TURN_DEFAULT   # the game's page key (load() reads input.ini)
         # Casts the game confirmed (agent v9 `casts`: IN op=41 "caster,seq,Level N Skill"). Live
@@ -333,6 +367,9 @@ class SkillBook:
         self.pts = None          # the last reading
         self.pts_at = 0.0        # when the game answered it (clock_for(self.b).time())
         self.pts_delta = 0       # what our casts since then added (rage) or took away
+        # The agent keeps our last 256 casts and a new book reads them all once: the field log
+        # takes only the casts from its making on, so no cast goes there twice.
+        self.born = clock_for(self.b).time()
         self._pending_channelling = False
         self._available_to_channel_without_penalty = False
         self.load()
@@ -390,6 +427,33 @@ class SkillBook:
             return not self.available_to_channel_without_penalty
         return self.combos is not None and self.combos.channeling_restricted(s)
 
+    def _read_slots(self, attack_keys: dict[str, int], names: dict[int, str], info: dict[str, Skill],
+                    keys: list[str]) -> None:
+        """self.slots, page -> [skill dict with "key"], from the game's skill keys 1-20.
+        skill_page_one: the player's page 2 is left alone - its skills are on no key for the bot, so
+        nothing ever turns the page there (a player saw it turn for skills they never use). They are
+        kept by name in page_two, so they aren't called "on no skill key" (tell_missing)."""
+        page_one = bool(self.b.p.get("skill_page_one")) and not getattr(self, "both_pages", False)
+        self.slots = {}
+        self.page_two = []
+        for idx, sid in attack_keys.items():
+            i = int(idx)
+            name = names.get(sid)
+            if not name or not 1 <= i <= 20:
+                continue
+            page, n = divmod(i - 1, 10)
+            if page and page_one:
+                if name not in self.page_two:
+                    self.page_two.append(name)
+                continue
+            s = dict(info.get(name, {"name": name, "role": "single_target"}))
+            s["key"] = keys[n]
+            s["slot"] = i
+            s["use"] = self.use_of(name)
+            have = [x for x in self.slots.setdefault(page, []) if x["name"] == name]
+            if not have:
+                self.slots[page].append(s)
+
     def load(self) -> None:
         try:
             self.agent_version = int(self.b.a.send("version").split()[1])
@@ -397,6 +461,7 @@ class SkillBook:
             self.agent_version = 0
         self.confirm = self.agent_version >= 9
         self.combos = None
+        self.play = None
         self.me_id = None
         sk = self.b.a.json("mem skills")
         if not json.is_object(sk) or "combat" not in sk:
@@ -414,21 +479,7 @@ class SkillBook:
             binds = gamekeys.read(self.game_folder)
             keys = gamekeys.attack_keys_with_defaults(binds)
             self.page_key = binds.get("W_ATTACK_PAGETURN") or gamekeys.PAGE_TURN_DEFAULT
-        self.slots = {}          # page -> [skill dict with "key"]
-        attack_keys: dict[str, int] = sk["attack_keys"]
-        for idx, sid in attack_keys.items():
-            i = int(idx)
-            name = names.get(sid)
-            if not name or not 1 <= i <= 20:
-                continue
-            page, n = divmod(i - 1, 10)
-            s = dict(info.get(name, {"name": name, "role": "single_target"}))
-            s["key"] = keys[n]
-            s["slot"] = i
-            s["use"] = self.use_of(name)
-            have = [x for x in self.slots.setdefault(page, []) if x["name"] == name]
-            if not have:
-                self.slots[page].append(s)
+        self._read_slots(sk["attack_keys"], names, info, keys)
         self.ok = bool(self.slots)
         # Follow attack (walks to the target) or stationary attack: the plain attack key does one,
         # Alt + key the other, and the F1 option "swap hot keys for follow enemy attack and
@@ -436,7 +487,7 @@ class SkillBook:
         # Ranged players tick it so plain keys shoot standing still; melee players untick it so
         # plain keys walk them in. We read it and press whatever gives the wanted behaviour.
         style = self.b.p.get("attack_style", "auto")
-        want_follow = (self.cls in MELEE) if style == "auto" else (style == "follow")
+        want_follow = (self.cls in FOLLOWERS) if style == "auto" else (style == "follow")
         self.want_follow = want_follow    # the attack keys walk us to the target (fighting.follows)
         modes = self.b.a.json("mem modes")
         swap = modes.get("swap_attack") if json.is_object(modes) else None
@@ -448,6 +499,10 @@ class SkillBook:
                 if self.alt:
                     x["key"] = "alt+" + x["key"]
         self.tell_missing(learned)
+        if self.page_two:
+            # (said with nothing on page 1 too: that player's bot has no skill to press)
+            self.b.log(_("skill page 2 left alone (only the skills of page 1 are used): {skills}",
+                         skills=", ".join(sorted(self.page_two))), speak=not self.ok)
         if self.ok:
             on = ", ".join("%s=%s" % (s["key"], s["name"]) for s in self.slots.get(0, []))
             self.b.log(_("{cls} skills on keys: {keys}", cls=self.cls or "?", keys=on))
@@ -461,6 +516,8 @@ class SkillBook:
                                        crits=self.agent_version >= combo_rules.CRIT_AGENT)
                 c.tell(self.b.log)
                 self.combos = c if c.rules or c.bonus or self.cls == "Elf" else None
+                if self.cls == assassin.ASSASSIN:
+                    self.play = assassin.Play(self, combo_rules.active_talents(sk))
 
     def reaches(self, s: Skill, dist: float) -> bool:
         """Whether this skill's own range reaches a target that far away. A cast from past it is
@@ -530,9 +587,16 @@ class SkillBook:
 
     @staticmethod
     def cd_group(s: Skill) -> str:
-        """Skills whose text says "share CD with X" cool down together with X."""
-        m = re.search(r"share[sd]? CD with ([A-Z][\w' ]+?)(?:[,.;]|$)", s.get("text", ""), re.I)
-        return m.group(1).strip() if m else s["name"]
+        """Skills whose text says "share CD with X" cool down together with X. When X's own text
+        names this one back (Kidney Strike and Leap Gouge), the pair is one group under the first
+        name of the two: each naming the other, they were two groups and never shared."""
+        other = _shares_with(s.get("text", ""))
+        if other is None:
+            return s["name"]
+        back = _skill_named(other)
+        if back is not None and _shares_with(back.get("text", "")) == s["name"]:
+            return min(s["name"], other)
+        return other
 
     def _cooldown(self, s: Skill) -> float:
         combos = getattr(self, "combos", None)
@@ -544,7 +608,7 @@ class SkillBook:
         refused: dict[str, float] = getattr(self, "refused", {})     # a book a test made without __init__
         if refused.get(s["name"], 0) > now:
             return False
-        if now - self.pending.get(s["name"], 0) < 1.5 + (s.get("cast") or 0):
+        if now - self.pending.get(s["name"], 0) < PENDING_CAST_WINDOW + (s.get("cast") or 0):
             return False          # pressed a moment ago; its cast may still be on the way
         return now - self.used.get(self.cd_group(s), 0) >= self._cooldown(s) + 0.3
 
@@ -611,6 +675,7 @@ class SkillBook:
         # Execute just cast still looked affordable). Answers come at least points_every apart.
         if abs(at - self.pts_at) > 0.5 or int(p["n"]) != self.pts:
             self.pts, self.pts_at, self.pts_delta = int(p["n"]), at, 0
+            self.note_points_read(self.pts, at)
 
     def points(self, now: float | None = None) -> int | None:
         """Rage / marks / combos now: the last reading plus what our casts did since; None when
@@ -625,13 +690,29 @@ class SkillBook:
         (a fight's start: the T key isn't pressed between fights) it waits for one - the answer is
         a moment away, and a guess cost a whole refused burst each time (live: a Warrior's Battle
         Cry at every fight's start, Execute after every Cleave). Without the T key: yes."""
+        if x["name"] in MARK_SHOTS:
+            now = now if now is not None else clock_for(self.b).time()
+            return (self.points(now) or 0) > 0 and not any(
+                name in self.pending and now - self.pending[name] < PENDING_CAST_WINDOW for name in MARK_SHOTS
+            )
         need = self.cost(x)
         if not need:
             return True
+        if self.play is not None and self.play.holds(x, now or clock_for(self.b).time()):
+            return False
         have = self.points(now)
         if have is None:
             return not self.b.p.get("points_key")
         return have >= need
+
+    def extended_mark_shot(self, dist: float, now: float) -> bool:
+        """A Hunter can stay on a drifting target if a marked shot still reaches it."""
+        if self.cls != "Hunter" or dist <= HUNTER_BASE_RANGE or not self.points(now):
+            return False
+        up = self.page()
+        return any(s["name"] in MARK_SHOTS and self.affordable(s, now) and self.allowed(s)
+                   and self.ready(s, now) and self.reaches(s, dist)
+                   for pg, row in self.slots.items() if pg == up or self.can_flip for s in row)
 
     def refuse(self, name: str, now: float) -> None:
         """A whole burst of presses and the game cast nothing: most often a skill that spends rage
@@ -649,7 +730,8 @@ class SkillBook:
         """The game's global cooldown as we see it: the shortest gaps between our own consecutive
         casts (pauses and our own waiting only make gaps longer, never shorter, so the low end is
         the game's real limit; the 2nd shortest guards against one odd reading)."""
-        g = sorted(x for x in self.gaps if 0.3 < x < 5)
+        samples = self.gaps if self.paced_gaps is None else self.paced_gaps
+        g = sorted(x for x in samples if 0.3 < x < 5)
         return g[1] if len(g) >= 4 else 1.0
 
     def read_casts(self, me_id: int | None) -> None:
@@ -772,6 +854,8 @@ class SkillBook:
     def forget_target(self, mid: int) -> None:
         """The monster is dead: a press at it the game never cast is no longer on its way, so the
         skill is free for the next one at once (pending holds a pressed skill back 1.5 s)."""
+        if self.last_gcd_target == mid:
+            self.last_gcd_target = None
         for name in [n for n, t in self.pending_target.items() if t == mid]:
             self.pending.pop(name, None)
             self.pending_target.pop(name, None)
@@ -782,6 +866,8 @@ class SkillBook:
     def forget_the_map(self) -> None:
         """We are on another map: target ids mean other monsters here. What was noted against
         them goes - who is down, presses on their way to one, where our casts landed."""
+        self.last_gcd_target = None
+        self.burst_sent_at = None
         for note in self.MAP_NOTES:
             held: dict[Any, Any] | None = self.__dict__.get(note)
             if held:
@@ -802,7 +888,7 @@ class SkillBook:
         if raw and not direct:
             return
         info: Skill = next((x for pg in self.slots.values() for x in pg if x["name"] == name), {"name": name})
-        self._time_cast(name, t, info)
+        self._time_cast(name, t, info, direct)
         self.pending.pop(name, None)
         target = self.pending_target.pop(name, None)
         # hit results (agent v28): [target, result, amount]; result & 7 == 5 is a critical hit
@@ -817,7 +903,8 @@ class SkillBook:
                 for k in sorted(self.landed, key=lambda k: self.landed[k])[:100]:
                     del self.landed[k]
         self._note_frozen(info, [h for h in hits if h[1] & 7 != 2], t)
-        self._count_points(name, t, info, touched)
+        self._record_cast(name, t, hits, crit)
+        self._count_points(name, t, info, touched, crit)
         self.used[name] = t
         if info.get("role") not in CALM_ROLES:
             self.casts_done += 1      # attacks: the no-damage check counts these
@@ -825,20 +912,48 @@ class SkillBook:
         if self.combos:
             # after the cooldown starts: a critical hit may end it again (Wisdom: Divine Nova)
             self.combos.cast(name, t, target, crit, touched, info)
+        if self.play is not None:
+            self.play.cast(name, t, crit)
 
-    def _time_cast(self, name: str, t: float, info: Skill) -> None:
+    def _record_cast(self, name: str, t: float, hits: list[list[int]], crit: bool) -> None:
+        """One cast of ours to the field log (kind "cast"): when (the game's time, in ms), how many
+        hits and critical hits, the damage, the rage or combos before it (None: no fresh T-key
+        reading), and for an Assassin whether Kidney Strike or Leap Gouge's critical hits, Piercing
+        Shriek, and how many Relentless Slashes in a row were on. A player's log then tells what
+        the texts can't: how often a skill really crits, what a cast does to the combos. Casts from
+        before this book (the agent's backlog) are left out; the combos are None for a cast older
+        than the last reading too: that reading already counts it, so it isn't "before"."""
+        if t < self.born:
+            return
+        rec: dict[str, object] = {
+            "kind": "cast", "who": getattr(self.b, "character", None), "ms": int(t * 1000), "skill": name,
+            "crit": crit, "hits": len(hits), "crits": sum(1 for h in hits if h[1] & 7 == combo_rules.CRIT),
+            "dmg": sum(h[2] for h in hits if len(h) >= 3), "points": self.points(t) if t > self.pts_at else None,
+        }
+        if self.play is not None:
+            rec.update(boost=self.play.in_window(t), shriek=self.play.shriek_up(t), streak=self.play.streaking(t))
+        applog.field(rec)
+
+    def note_points_read(self, n: int, at: float) -> None:
+        """A new T-key reading (rage, marks, combos) to the field log (kind "points")."""
+        applog.field({"kind": "points", "who": getattr(self.b, "character", None), "ms": int(at * 1000), "n": n})
+
+    def _time_cast(self, name: str, t: float, info: Skill, direct: Sequence[Sequence[int]] = ()) -> None:
         """The global cooldown measured from the gaps between our casts, and the press confirmed."""
         if name == elf_combos.IGNITION or info.get("no_gcd"):
             # Ignition, Cold Winter, Summon Spirit...: outside the global cooldown, so their
             # report can neither confirm another attack's press nor time the cooldown.
             return
         prev = self.last_gcd_cast
-        if not info.get("no_gcd"):
-            # a skill outside the global cooldown (Ignition) neither starts nor measures it
-            if prev and not (self.combos and self.combos.odd_gap(*prev)):
-                self.gaps = (self.gaps + [t - prev[1]])[-30:]
-            self.last_gcd_cast = (name, t)
-            self.last_cast = t
+        aimed = self.pending_target.get(name)
+        hit = aimed if aimed is not None and any(row[0] == aimed for row in direct) else None
+        # a skill outside the global cooldown (Ignition) neither starts nor measures it
+        if prev and not (self.combos and self.combos.odd_gap(*prev)):
+            self.gaps = (self.gaps + [t - prev[1]])[-30:]
+            self._note_paced_gap(name, t, info, prev[1], hit)
+        self.last_gcd_target = hit
+        self.last_gcd_cast = (name, t)
+        self.last_cast = t
         if t >= self.last_press - 0.05:
             if not self.press_confirmed and t - self.last_press < 1.0:
                 # press to cast report: a trip there and back, so the next press can go early by it
@@ -846,14 +961,37 @@ class SkillBook:
                 self.trips = (trips + [t - self.last_press])[-15:]
             self.press_confirmed = True
 
-    def _count_points(self, name: str, t: float, info: Skill, touched: int | None) -> None:
-        """Rage, marks or fire elements the cast spent or made since the last reading."""
+    def _note_paced_gap(self, name: str, t: float, info: Skill, prior: float, target: int | None) -> None:
+        """Use a timely attempt on the same target to estimate an active rotation's cadence."""
+        if self.paced_gaps is None or target is None or target != self.last_gcd_target or info.get("cast"):
+            return
+        sent = self.pending.get(name)
+        if sent is None:
+            return
+        if sent == self.last_press and self.burst_sent_at is not None:
+            sent = max(sent, self.burst_sent_at)
+        if not prior <= sent <= t or t - sent > BURST_MAX:
+            return
+        factor = self.combos.gcd_factor(sent) if self.combos else 1.0
+        if sent > prior + self.gcd() * factor + SLOT_GAP:
+            return  # the bot itself waited before it started trying; this gap cannot train it
+        self.paced_gaps = (self.paced_gaps + [t - prior])[-30:]
+
+    def note_first_burst_send(self, now: float) -> None:
+        """Record an upper bound on the first key dispatch, after input readiness and slot switching."""
+        if not self.press_confirmed:
+            self.burst_sent_at = now
+
+    def _count_points(self, name: str, t: float, info: Skill, touched: int | None, crit: bool = False) -> None:
+        """Rage, marks, fire elements or combos the cast spent or made since the last reading."""
         releases: list[tuple[str, list[str]]] = [rule["release"] for rule in self.combos.of("release")] if self.combos else []
         if self.pts is not None and t > self.pts_at:
             if name in MARK_SHOTS or any(name == r[0] for r in releases):
                 self.pts_delta = -self.pts          # "the marks disappear after the attack"
             elif any(name in r[1] for r in releases):
                 self.pts_delta = min(elf_combos.FIRE_ELEMENT_CAP - self.pts, self.pts_delta + (touched or 1))   # fire elements
+            elif self.play is not None:
+                self.pts_delta += self.play.combos_after(name, crit, int(info.get("combo_cost") or 0))
             else:
                 self.pts_delta += int(info.get("rage_gain") or 0) - int(self.cost(info) or 0)
 
@@ -962,7 +1100,7 @@ class SkillBook:
         """Name, once, the class's own heal, dispel, long buffs and free buffs (Cold Winter) we have
         learned but put on no key: the bot can only press what is on a key (either page, any key the
         player chose)."""
-        on = {x["name"] for row in self.slots.values() for x in row}
+        on = {x["name"] for row in self.slots.values() for x in row} | set(getattr(self, "page_two", ()))
         info = {x["name"]: x for x in knowledge().get(self.cls or "", [])}
         want: list[str] = []
         for name in sorted(learned - on):
@@ -1127,6 +1265,16 @@ class SkillBook:
         return (x.get("role") == "engage" and not x.get("cast")
                 and "jump to the target" in x.get("text", "").lower())
 
+    @staticmethod
+    def gouge_skill(x: Skill) -> bool:
+        """A channelled teleport to the target (Leap Gouge): a leap too, but a hit breaks it."""
+        return (x.get("role") == "engage" and bool(x.get("cast"))
+                and "teleport to the target" in x.get("text", "").lower())
+
+    def calm(self, now: float) -> bool:
+        """Nothing is striking at us: a channel started now isn't broken (a hit breaks it)."""
+        return not self.swinging(now) and not self.b.attackers()
+
     def leap_for(self, dist: float, now: float) -> Skill | None:
         """The ready leap that reaches a monster `dist` yards off (straight line), else None (Phase
         1b item 5). The picker only ever used Leap Slash with the Powerful Leap Attack talent, and
@@ -1136,6 +1284,13 @@ class SkillBook:
             return None
         cands = [dict(x, page=pg) for pg, row in self.slots.items() for x in row
                  if self.leap_skill(x) and self.allowed(x) and float(x.get("range") or 0) - LEAP_MARGIN >= dist]
+        if dist >= assassin.LEAP_FROM and not self.on_the_move:
+            gouges = [dict(x, page=pg) for pg, row in self.slots.items() for x in row
+                      if self.gouge_skill(x) and self.allowed(x) and float(x.get("range") or 0) - LEAP_MARGIN >= dist
+                      and self.ready(x, now) and self.affordable(x, now)]
+            pays = self.play is None or self.play.window_pays(now)
+            if gouges and pays and self.calm(now):     # (who strikes at us: read only for a gouge that is up)
+                cands += gouges
         cands = [x for x in cands if self.ready(x, now) and self.affordable(x, now)]
         return max(cands, key=lambda x: float(x.get("range") or 0)) if cands else None
 
@@ -1233,7 +1388,10 @@ class SkillBook:
         if choice["name"] != elf_combos.IGNITION and not choice.get("no_gcd"):
             # (a press outside the global cooldown leaves the attack's press timing alone)
             self.last_press = now
+            self.burst_sent_at = None
             self.press_confirmed = False
+            if self.confirm and self.paced_gaps is None:
+                self.paced_gaps = []  # passive observations must not gate an active rotation
         if self.confirm:
             self.pending[choice["name"]] = now      # counted as used when the game says it cast
             self.pending_target[choice["name"]] = self.target_id
@@ -1268,7 +1426,8 @@ class SkillBook:
     def _adjust_pyroblast_target(self, choice: Skill | None, target: dict[str, Any], v: _PickView) -> Skill | None:
         return elf_combos.adjust_pyroblast_target(self, choice, v, lambda: self._pyroblast_wasted_on(target, v))
 
-    def pick(self, snap: dict[str, Any], target: dict[str, Any]) -> Press | str | None:
+    def pick(self, snap: dict[str, Any], target: dict[str, Any], *,
+             target_check: Callable[[Skill], bool] | None = None) -> Press | str | None:
         """(key, skill name) to press now, or None to fall back to the profile's attack keys."""
         if not self.ok:
             return None
@@ -1301,7 +1460,8 @@ class SkillBook:
             channel = self.combos.channel_pick(lambda name: next((s for s in skills
                                                if s["name"] == name and v.in_range(s)), None))
             if channel:
-                return self._press_pick(channel, skills, up, now, v.in_range, ignition=ignition)
+                return self._press_pick(channel, skills, up, now, v.in_range, ignition=ignition,
+                                        target_check=target_check)
         mine = self.support(me, now, fight=(tgt_big, near_target))
         if mine:
             return mine
@@ -1314,7 +1474,7 @@ class SkillBook:
             choice = self.combos.pick(skills, target, now, v.in_range, elements)
         # the player's own: skills set to "whenever ready" go before the bot's choices
         if not choice and wanted:
-            done, answer = self._wanted_choice(v, wanted)
+            done, answer = self._wanted_choice(v, wanted, target_check)
             if done:
                 return answer
         # combos: what our last casts set up (a frozen target for Ice Lance, a cooldown a critical hit
@@ -1330,7 +1490,7 @@ class SkillBook:
         choice = self._adjust_pyroblast_target(choice, target, v)
         if not choice:
             return None
-        return self._press_pick(choice, skills, up, now, v.in_range, ignition=ignition)
+        return self._press_pick(choice, skills, up, now, v.in_range, ignition=ignition, target_check=target_check)
 
     def _usable(self, up: int, urgent: bool, now: float) -> tuple[list[Skill], list[Skill]]:
         """(skills the bot may pick now, the player's "whenever ready" ones), from both pages; a
@@ -1411,7 +1571,8 @@ class SkillBook:
                  and not s.get("cast") and far <= float(s.get("range") or 0) - 0.5]
         return max(rooms, key=lambda s: (s["page"] == v.up, v.score(s)), default=None)
 
-    def _wanted_choice(self, v: _PickView, wanted: list[Skill]) -> tuple[bool, Press | None]:
+    def _wanted_choice(self, v: _PickView, wanted: list[Skill],
+                       target_check: Callable[[Skill], bool] | None = None) -> tuple[bool, Press | None]:
         """The hardest hitter of the player's "whenever ready" skills (a buff or heal among them on
         the stationary key, at us). (True, the answer) when pick is done, (False, None) to go on."""
         mine = [s for s in wanted if s.get("role") in SELF_ROLES or v.in_range(s)]
@@ -1419,7 +1580,7 @@ class SkillBook:
             return False, None
         pick = max(mine, key=lambda s: (v.score(s), s["page"] == v.up))
         if pick.get("role") not in SELF_ROLES:
-            return True, self._press_pick(pick, v.skills, v.up, v.now, v.in_range)
+            return True, self._press_pick(pick, v.skills, v.up, v.now, v.in_range, target_check=target_check)
         if pick["page"] == v.up or self.flip_to(pick["page"]):
             self.pressed(pick, v.now)
             return True, (pick.get("still") or pick["key"], pick["name"])
@@ -1429,22 +1590,21 @@ class SkillBook:
         """What to attack with when nothing above chose: a long fight's debuffs, a pack's area
         skill (a Hunter's marked shots), else the strongest single-target skill or the base attack.
         (Control skills are left out on purpose for farming: a stun costs a global cooldown that
-        damage would have used, and bosses ignore it.)"""
-        skills, now, up = v.skills, v.now, v.up
-        choice = None
+        damage would have used, and bosses ignore it.) An Assassin's own order goes first
+        (assassin.Play: Kidney Strike is a critical window there, not a stun)."""
+        skills, up = v.skills, v.up
+        choice = self.play.pick(v, v.now) if self.play is not None else None
+        if choice:
+            return choice
         # 3. a long fight: debuffs once per cooldown (Viper Sting, Sear, Armor Break ...)
         if v.big:
             worth = [x for x in skills if x.get("role") == "debuff" and v.in_range(x)
                      and self.debuff_worth(x, v.hp_share)]
             choice = (max(worth, key=lambda x: (self.debuff_worth(x, v.hp_share), x["page"] == up), default=None)
                       or v.first("dot", lambda s: not v.running(s)))
-        # 4. a Hunter spends its marks with Marked Shot on a pack
+        # 4. Spend confirmed marks on a pack, or when a distant target needs the longer shot.
         need = getattr(self.b, "pack_min", 3)
-        if not choice and v.pack >= need and self.cls == "Hunter" and (
-                marks >= 2 if marks is not None else now - self.marked_at < 8):
-            choice = v.first("aoe", lambda s: s["name"] in MARK_SHOTS)
-        # several targets marked (the T key counts them): one shot hits them all
-        if not choice and marks is not None and marks >= 3:
+        if not choice and marks and (marks >= 3 or (marks >= 2 and v.pack >= need) or v.dist > HUNTER_BASE_RANGE):
             choice = v.first("aoe", lambda s: s["name"] in MARK_SHOTS)
         if not choice:
             choice = self._damage_choice(v, need)
@@ -1486,7 +1646,8 @@ class SkillBook:
             return unknown[1]
         return best
 
-    def fallback(self, now: float, reaches: Callable[[Skill], bool] | None = None) -> Press | None:
+    def fallback(self, now: float, reaches: Callable[[Skill], bool] | None = None, *,
+                 target_check: Callable[[Skill], bool] | None = None) -> Press | None:
         """A press when pick() found nothing: the hardest-hitting attack the player allows whose own
         cooldown is over, even one refuse() set aside for a while. Pressing the profile's attack
         keys instead would cast whatever sits on them, a skill set to Never included; pressing
@@ -1503,6 +1664,7 @@ class SkillBook:
         cands = [dict(s, page=pg) for pg, row in self.slots.items() for s in row
                  if self.allowed(s) and s.get("role") not in NEVER and s.get("role") not in CALM_ROLES
                  and s["name"] != elf_combos.IGNITION
+                 and (s["name"] not in MARK_SHOTS or self.affordable(s, now))
                  and in_range(s)
                  and not self._channeling_restricted(s)
                  and not self._swing_breaks(s, now)
@@ -1513,10 +1675,11 @@ class SkillBook:
             s["page"] == up,
             damage_rate(s, weight(s), gcd, unpenalized=elf_combos.unpenalized(s, self.available_to_channel_without_penalty)),
         ))
-        return self._press_pick(best, cands, up, now, in_range)
+        return self._press_pick(best, cands, up, now, in_range, target_check=target_check)
 
     def _press_pick(self, choice: Skill, skills: list[Skill], up: int, now: float,
-                    in_range: Callable[[Skill], bool], *, ignition: Skill | None = None) -> Press | None:
+                    in_range: Callable[[Skill], bool], *, ignition: Skill | None = None,
+                    target_check: Callable[[Skill], bool] | None = None) -> Press | None:
         """Get the chosen skill's page up (else the best of its kind on this page) and record the
         press: (key, name), or None."""
         if choice["page"] != up and not self.flip_to(choice["page"]):
@@ -1533,21 +1696,20 @@ class SkillBook:
         if (choice["name"] in elf_combos.CHANNEL_SKILLS and self.combos
                 and choice["name"] != self.combos.channel_name()):
             return None
+        if target_check is not None and choice.get("role") not in CALM_ROLES and not target_check(choice):
+            return None
         # Resolve the attack's page first: a failed flip may have changed the planned skill.
         if (ignition is not None and self.combos and in_range(ignition)
                 and (not self.b.p.get("points_key") or self.points(now) is not None)
                 and self.combos.ignition_before(choice, self.points(now) if self.cls == "Elf" else None)
                 and (ignition["page"] == choice["page"] or self.flip_to(ignition["page"]))):
+            if ignition["page"] != choice["page"] and target_check is not None and not target_check(choice):
+                return None
             for channel in elf_combos.CHANNEL_SKILLS:
                 self.combos.primed.pop(channel, None)
             self.combos.primed[choice["name"]] = float("inf")
             choice = ignition
         if self._channeling_restricted(choice):
             return None
-        self.pressed(choice, now)
-        if self.cls == "Hunter":
-            if choice["name"] in ("Multi Shot", "Rapid Arrows"):
-                self.marked_at = now      # several targets carry marks now
-            elif choice["name"] in ("Marked Shot", "Burst Shot"):
-                self.marked_at = 0.0      # "the marks disappear after the attack"
+        self.pressed(choice, clock_for(self.b).time())
         return choice["key"], choice["name"]

@@ -299,3 +299,118 @@ def test_place() -> None:
     assert crafting.place({"where": "other_gang", "gang_name": " Iron Wolves "}) == "gang:Iron Wolves"
     assert crafting.place({"where": "other_gang", "gang_name": ""}) == "gang"
     assert crafting.place({}) == "gang" and crafting.place({"where": "city"}) == "city"
+
+
+# ---------------------------------------------------------------- an entrance menu that didn't come
+def slow_once(monkeypatch: pytest.MonkeyPatch, misses: int = 1) -> list[int]:
+    """The Gang Entrance's menu is empty the first `misses` visits (the game didn't show it in time)."""
+    visits: list[int] = []
+
+    def late(b: FB, role: str, candidates: None = None) -> None:
+        visits.append(1)
+        b.g.map = 1041
+        b.g.open(None if len(visits) <= misses else ENTRANCE, "entrance")   # no menu came, as seen live
+    monkeypatch.setattr(town, "visit", late)
+    return visits
+
+
+def test_an_entrance_menu_that_didn_t_come_once_is_asked_for_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    visits = slow_once(monkeypatch)
+    b = FB(FakeGame([]))
+    assert crafting.enter_gang(as_bot(b)) is True and len(visits) == 2
+    assert any("asking once more" in line for line in b.logs)
+
+
+def test_an_entrance_that_never_lets_us_in_gives_up_after_two_asks(monkeypatch: pytest.MonkeyPatch) -> None:
+    visits = slow_once(monkeypatch, misses=99)
+    b = FB(FakeGame([]))
+    assert crafting.enter_gang(as_bot(b)) is False and len(visits) == crafting.ENTRANCE_TRIES
+
+
+def test_the_inner_hall_entrance_is_asked_for_again_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    visits = slow_once(monkeypatch)
+    b = FB(FakeGame([]))
+    chores.inner_hall(as_bot(b))
+    assert len(visits) == 2 and b.g.map == 4004
+
+
+def test_the_inner_hall_still_stops_when_no_ask_gets_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    slow_once(monkeypatch, misses=99)
+    b = FB(FakeGame([]))
+    with pytest.raises(Stopped):
+        chores.inner_hall(as_bot(b))
+
+
+def test_let_in_just_after_the_wait_never_walks_out_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The map changed a moment after wait_map_change gave up: a second visit would walk out."""
+    visits: list[int] = []
+
+    def once(b: FB, role: str, candidates: None = None) -> None:
+        visits.append(1)
+        b.g.map = 1041
+        b.g.open(ENTRANCE, "entrance")
+    monkeypatch.setattr(town, "visit", once)
+    b = FB(FakeGame([]))
+    def gave_up(mid: int, secs: int) -> bool:
+        return False                                         # gave up just before...
+    monkeypatch.setattr(b, "wait_map_change", gave_up)
+    assert crafting.enter_gang(as_bot(b)) is True and len(visits) == 1   # ...the map changed: in
+
+
+# ---------------------------------------------------------------- how long a way in is waited for
+def waits_of(b: FB, monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """The waits for a map change the bot asks of the game, in seconds."""
+    asked: list[float] = []
+    real = b.wait_map_change
+
+    def wait(mid: int, secs: float) -> bool:
+        asked.append(secs)
+        return real(mid, int(secs))
+    monkeypatch.setattr(b, "wait_map_change", wait)
+    return asked
+
+
+def test_a_way_in_that_didn_t_move_us_is_told_once_no_menu_is_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Gang Entrance moved us 0.10 s after its menu closed (measured live): a miss no longer
+    waits the whole 15 s."""
+    b = FB(FakeGame([]))                                   # no menu up, the map never changes
+    asked = waits_of(b, monkeypatch)
+    assert crafting.left_map(as_bot(b), 1041) is False
+    assert asked == [crafting.MOVE_NO_MENU]
+
+
+def test_a_way_in_with_its_menu_still_up_is_waited_for_longer(monkeypatch: pytest.MonkeyPatch) -> None:
+    g = FakeGame([])
+    g.open([[entry("Are you sure?", 1)]], "confirm")       # a confirm the game keeps up
+    b = FB(g)
+    asked = waits_of(b, monkeypatch)
+    assert crafting.left_map(as_bot(b), 1041) is False
+    assert sum(asked) == crafting.MOVE_MOST
+
+
+def test_a_way_in_that_moved_us_is_taken() -> None:
+    g = FakeGame([])
+    g.map = 4004
+    assert crafting.left_map(as_bot(FB(g)), 1041) is True
+
+
+def test_an_open_entrance_menu_without_the_way_in_is_final_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The game's own answer (no gang of that name, no inner hall): never asked three times."""
+    visits: list[int] = []
+
+    def no_hall(b: FB, role: str, candidates: None = None) -> None:
+        visits.append(1)
+        b.g.map = 1041
+        b.g.open([[entry("Allied gangs", 3)], [entry("all gangs", 4)]], "entrance")
+    monkeypatch.setattr(town, "visit", no_hall)
+    b = FB(FakeGame([]))
+    assert crafting.enter_gang(as_bot(b)) is False and len(visits) == 1
+    with pytest.raises(Stopped):
+        chores.inner_hall(as_bot(b))
+    assert len(visits) == 2                               # one more visit for the hall, not three
+
+
+def test_a_gang_the_entrance_doesn_t_list_is_looked_for_once() -> None:
+    b = FB(FakeGame([([[entry("Next page", 9)]], "page")]))
+    assert crafting.enter_gang(as_bot(b), "Nobody") is False
+    assert sum("looking for the gang Nobody" in line for line in b.logs) == 1

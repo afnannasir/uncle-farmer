@@ -1357,7 +1357,7 @@
   "Assassin": [
    {
     "text": "Base single-target attack, 5 yards and 180 degrees of effective range, increase 4000 points of physical attack, cost 420 mana",
-    "range": null,
+    "range": 5.0,
     "cd": null,
     "cast": null,
     "targets": 1,

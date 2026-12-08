@@ -8,18 +8,28 @@ from typing import Any
 import wx
 
 from ... import gameinstall, settings
-from ...engine import plan as plans, triggers
+from ...engine import logout, plan as plans, triggers
 from ...engine.runner import Run
 from ...engine.script import check as check_script, login_target
 from ...i18n import _
 from .. import agentfix
 from ..common import error, save_file
 from ..plan import plan_text
-from .base import FrameParts, Item, foreground_pid, saved_item
+from .base import FrameParts, Item, character_of, foreground_pid, profile_of, saved_item
 from collections.abc import Callable
 
 LOGIN_OPEN_RETRY = 90.0
 LOGIN_START_MOST = 240.0     # seconds a game we opened has to show its agent before it is closed
+
+
+def waiting_games(frame: FrameParts) -> dict[int, str]:
+    """{pid: character} of the games logged out for a while (an MP wait), whose character logs back
+    in there by itself."""
+    bot_of: Callable[[int], Any] | None = getattr(frame, "waiting_bot", None)
+    if bot_of is None:
+        return {}
+    return {g[0]: str(getattr(bot_of(g[0]), "profile_key", None) or "") for g in frame.games
+            if logout.waiting(bot_of(g[0])) is not None}
 
 
 def starting_games(frame: FrameParts) -> list[int]:
@@ -75,6 +85,41 @@ def run_text_and_profile(item: Item, profile: str | None) -> tuple[str | None, s
     if profile and target and not settings.same_character(profile, target):
         return None, None, _("The scheduled character and the script's login character are different.")
     return text, profile or target, None
+
+
+def chain_hook(frame: object, name: str, *args: Any) -> Any:
+    """A Run, Character chain method of the window (gui/mainparts/chain.py), or None without one."""
+    fn = getattr(frame, name, None)
+    return fn(*args) if callable(fn) else None
+
+
+def chain_owns(frame: object, pid: int | None, profile: str | None = None) -> bool:
+    """The game is a going character chain's (or arnebia transfer's): no other run may start in it."""
+    return bool(chain_hook(frame, "chain_owns", pid, profile)) or bool(chain_hook(frame, "transfer_owns", pid, profile))
+
+
+def owner_note(frame: object, pid: int | None, remote: bool = False) -> str:
+    """What says why the game can't take a run: a character chain's, or the arnebia transfer's.
+    remote: the short answer to a private message."""
+    if chain_hook(frame, "transfer_owns", pid, None):
+        return (_("Busy - in the arnebia transfer. Send stop first.") if remote else
+                _("That game is in the arnebia transfer: stop it first (Stop, Shift+F5)."))
+    return _("Busy - in a character chain. Send stop first.") if remote else _("That game is in a character chain: stop the chain first (Stop, Shift+F5).")
+
+
+def stoppable(frame: object, pid: int | None) -> bool:
+    """Stop has something to stop on that game: a run, or a chain or transfer between its runs."""
+    return pid is not None and (pid in getattr(frame, "runs", {}) or bool(chain_hook(frame, "chain_active", pid))
+                                or bool(chain_hook(frame, "transfer_active", pid)))
+
+
+def game_busy(frame: Any, pid: int, profile: str | None) -> str | None:
+    """Why no run can start in that game now (one runs there, or it is a character chain's), or None."""
+    if pid in frame.runs:
+        return _("Already running.")
+    if chain_owns(frame, pid, profile):
+        return owner_note(frame, pid)
+    return None
 
 
 class RunsMixin(FrameParts):
@@ -158,7 +203,7 @@ class RunsMixin(FrameParts):
         pid = self.selected_pid()
         on = pid in self.runs
         self.start_btn.Enable(pid is not None and not on and bool(self.items))
-        self.stop_btn.Enable(on)
+        self.stop_btn.Enable(stoppable(self, pid))      # a chain or transfer between its runs too
         self.sync_pause()
         self.what.Enable(not on and bool(self.items))
         if pid is not None and on:
@@ -169,21 +214,38 @@ class RunsMixin(FrameParts):
         run = self.runs.get(pid) if pid is not None else None
         return bool(run and run.bot is not None and run.bot.paused.is_set())
 
+    def waiting_bot(self, pid: int | None) -> Any:
+        """The bot of this game that is logged out for a while (a private message's wait), or None:
+        the run's, or with no run the message thread's own."""
+        if pid is None:
+            return None
+        run = self.runs.get(pid)
+        bot = run.bot if run else getattr(self.messengers.get(pid), "idle_bot_ref", None)
+        return bot if logout.waiting(bot) is not None else None
+
     def sync_pause(self) -> None:
         """The Pause button follows the selected game's run: Pause while it runs, Go on while paused
-        (a private message can pause and resume it too)."""
+        (a private message can pause and resume it too), Log back in now while a wait has the
+        character logged out."""
         pid = self.selected_pid()
         run = self.runs.get(pid) if pid is not None else None
-        label = _("Go &on") if self.is_paused(pid) else _("&Pause")
+        waiting = self.waiting_bot(pid) is not None
+        label = _("&Log back in now") if waiting else _("Go &on") if self.is_paused(pid) else _("&Pause")
         if self.pause_btn.GetLabel() != label:
             self.pause_btn.SetLabel(label)
-        self.pause_btn.Enable(bool(run and run.bot is not None))
+        self.pause_btn.Enable(waiting or bool(run and run.bot is not None))
 
     def toggle_pause(self, pid: int | None = None) -> None:
         """Pause the run where it is - keys let go, the run not ended - or let a paused one go on.
         While paused the game is the player's: their own Shift, Ctrl and Alt work in it again."""
         pid = self.selected_pid() if pid is None else pid
         run = self.runs.get(pid) if pid is not None else None
+        waiting = self.waiting_bot(pid)
+        if waiting is not None:
+            if logout.cut_short(waiting):
+                self.say(_("Logging back in now."), run)
+            self.sync_pause()
+            return
         if not run or run.bot is None:
             self.say(_("The bot isn't running."))
             return
@@ -206,7 +268,7 @@ class RunsMixin(FrameParts):
         else:
             self.start(pid)
 
-    def automatic_login_window(self, profile: str) -> tuple[int | None, str]:
+    def automatic_login_window(self, profile: str, ours_only: bool = False) -> tuple[int | None, str]:
         """Find a window for *profile*, opening exactly one if no usable client exists.
 
         The eventual sign-in remains in :class:`Run`, after the game's agent is reachable.  This
@@ -214,6 +276,7 @@ class RunsMixin(FrameParts):
         the identical guarded sequence.
         """
         self.refresh_games()
+        ours: set[int] = getattr(self, "our_games", set())
         pending = getattr(self, "pending_logins", None)
         if pending is None:
             pending = self.pending_logins = {}
@@ -221,11 +284,20 @@ class RunsMixin(FrameParts):
         if pid is not None:
             pending.pop(profile, None)
             return pid, ""
-        signed_out = [g[0] for g in self.games if not g[1] and g[0] not in self.runs]
+        # a game logged out for a while (an MP wait) reads as signed out, and is not: its character
+        # logs back in there when the wait ends - another character logged in to it took the account
+        # someone needed, and the same character in a second game made the two logins fight
+        waits = waiting_games(self)
+        label = settings.profile_display(profile)
+        if any(settings.is_profile_of(key, profile) for key in waits.values()):
+            return None, _("{name} is logged out for a while and logs back in by itself", name=label)
+        # ours_only (a run carried on after its game was lost): never a game the player has at its
+        # login screen - a login that failed there had that game closed, by force, to open it again
+        signed_out = [g[0] for g in self.games if not g[1] and g[0] not in self.runs and g[0] not in waits
+                      and (not ours_only or g[0] in ours) and not chain_owns(self, g[0], profile)]
         if len(signed_out) == 1:
             pending.pop(profile, None)
             return signed_out[0], ""
-        label = settings.profile_display(profile)
         if len(signed_out) > 1:
             return None, _("{name} has more than one signed-out game; close the extras or log in first", name=label)
         if starting_games(self):
@@ -258,6 +330,14 @@ class RunsMixin(FrameParts):
         last = settings.last_run_of(self.s, name)
         return saved_item(last) if last and saved_item(last) in self.items else item
 
+    def _game_busy(self, pid: int, profile: str | None) -> str | None:
+        """Why no run can start in that game now (one runs there, or it is a character chain's), or None."""
+        if pid in self.runs:
+            return _("Already running.")
+        if chain_owns(self, pid, profile):
+            return owner_note(self, pid)
+        return None
+
     def start(self, pid: int | None = None, item: Item | None = None, remote: bool = False,
               profile: str | None = None, schedule_mark: tuple[str, str] | None = None,
               resume_row: dict[str, Any] | None = None) -> str | None:
@@ -285,8 +365,9 @@ class RunsMixin(FrameParts):
         if pid is None:
             self.say(_("No game with the agent is running."))
             return None
-        if pid in self.runs:
-            return _("Already running.")
+        busy = game_busy(self, pid, profile)
+        if busy is not None:
+            return busy if busy == _("Already running.") else fail(busy)
         chosen = item if given else self._item_for_game(pid, item)
         if chosen != item:
             item, text = chosen, None    # that item's own steps, never the selected one's
@@ -311,6 +392,7 @@ class RunsMixin(FrameParts):
         run.resume_row = resume_row
         run.character = settings.profile_name(name) or None   # for the log until the run reads it from the game itself
         run.profile = profile or name
+        chain_hook(self, "chain_adopt", run)   # Run, Character chain: its row's run (before it can end)
         self.runs[pid] = run
         self.last_line[pid] = _("Starting")
         self.label_games()
@@ -319,27 +401,46 @@ class RunsMixin(FrameParts):
         self.poll()
         return _("Starting {what}.", what=item[1])
 
-    def run_errand(self, text: str, title: str, walk: bool = False) -> None:
-        """A one-off job for the selected game, run like a script: a tool from the Tools menu, or
-        the walking assistant (walk)."""
-        pid = self.selected_pid()
+    def run_errand(self, text: str, title: str, walk: bool = False, pid: int | None = None,
+                   expect: str | None = None) -> bool:
+        """A one-off job, run like a script: a tool from the Tools menu, the Market window's own
+        game (pid), or the walking assistant (walk). pid is the selected game unless given.
+        Nothing starts at the login screen: the job would log in whichever character the Games
+        list last named there (or stop at once), so a character must be logged in first.
+        expect: the character the tool's window was opened for - the job starts only while that one
+        is logged in on the game (a game closed meanwhile, or Switch account, and Clean the bag
+        would have thrown away another character's list, unseen). True when the job started."""
+        if pid is None:
+            pid = self.selected_pid()
         if pid is None:
             self.say(_("No game with the agent is running."))
-            return
+            return False
         if pid in self.runs:
             self.say(_("Stop the bot first."))
-            return
+            return False
+        if chain_owns(self, pid):
+            self.say(owner_note(self, pid))
+            return False
+        snap = self.snapshot(pid)
+        if not character_of(snap):
+            self.say(_("Log in to the character in the game first."))
+            return False
+        if expect and not settings.is_profile_of(profile_of(snap), expect):
+            self.say(_("{name} isn't logged in on that game any more - nothing was started.",
+                       name=settings.profile_display(expect)))
+            return False
         run = Run(text, title, pid, self.on_log, self.on_done, walk=walk, clock=self.clock)
         run.locate = self.locate
         run.last_seen = self.last_seen
         run.kind = "errand"
-        run.profile = self.selected_character()
+        run.profile = expect or self.character(pid)
         run.character = settings.profile_name(run.profile) or None
         self.runs[pid] = run
         self.last_line[pid] = _("Starting")
         self.label_games()
         self.update_buttons()
         run.start()
+        return True
 
     def errand_for(self, pid: int, text: str, title: str, tell: Callable[[str], None] | None = None,
                    follows: str | None = None) -> str | None:
@@ -347,6 +448,8 @@ class RunsMixin(FrameParts):
         tell(text) answers the player when it ends by itself."""
         if pid in self.runs:
             return _("Busy - send stop first.")
+        if chain_owns(self, pid):
+            return owner_note(self, pid, remote=True)
         run = Run(text, title, pid, self.on_log, self.on_done, walk=True, clock=self.clock)
         run.locate = self.locate
         run.last_seen = self.last_seen
@@ -403,10 +506,20 @@ class RunsMixin(FrameParts):
         if run:
             self.say(_("Stopping"), run)
             run.stop()
+        elif which is not None and chain_hook(self, "chain_active", which):
+            chain_hook(self, "cancel_chain")   # between two characters: no run to stop, the chain itself
+        elif which is not None and chain_hook(self, "transfer_active", which):
+            chain_hook(self, "cancel_transfer")    # the arnebia transfer, between its two halves
 
     def stop_all(self) -> None:
+        """Every bot, and every run waiting to carry on: a game the player closed by hand was
+        opened again every minute and a half for five minutes, with no way to keep it closed."""
+        cancelled = self.cancel_carry_on()
+        cancelled = bool(chain_hook(self, "cancel_chain")) or cancelled
+        cancelled = bool(chain_hook(self, "cancel_transfer")) or cancelled
         if not self.runs:
-            self.say(_("No bot is running."))
+            if not cancelled:
+                self.say(_("No bot is running."))
             return
         self.say(_("Stopping every bot"))
         for run in list(self.runs.values()):

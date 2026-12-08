@@ -38,6 +38,22 @@ final class ChannelHunter implements Runnable {
     private static final long QUICK_IDLE_MS = 50L;
     private static final long QUICK_LIVE_MS = 1000L;
 
+    /** Where the client keeps its connection to the server and its voice socket: the one game.N, in its
+     *  static field j, and the one game.x, in its static field a, have them in a field (javap of
+     *  2026-12-02). Known from the start, the first login of a game is joined as fast as the later ones.
+     *  Found by the full scan alone it was joined 2 s late, and what the server had sent by then was
+     *  missed: the names of everyone in sight (Names, live 2026-12-02). */
+    static final String[][] KNOWN = {{"game.N", "j"}, {"game.x", "a"}};
+    /** Who loads the game's own classes: the agent's loader, the application's. Never netty's: the game
+     *  ships netty inside its Java (rt.jar), whose loader is null and knows no class of the game. Asked
+     *  there, neither known place was ever found (live 2026-12-04), nor the current voice socket. */
+    static final ClassLoader GAME = ChannelHunter.class.getClassLoader();
+    /** A full scan slower than this is told in the log: nothing is joined while it runs. */
+    private static final long SLOW_SCAN_MS = 200L;
+
+    /** The channels tapped and open at the last look, for the threads that aren't this one's. */
+    private static volatile List<Object> open = Collections.emptyList();
+
     private final Instrumentation inst;
     private final Set<Object> tapped =
             Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
@@ -45,9 +61,35 @@ final class ChannelHunter implements Runnable {
     private final Set<Field> roots = new LinkedHashSet<Field>();
     /** Shuts down what the game leaves running of each closed connection. */
     private final DeadLinks links = new DeadLinks();
+    private final Tries tries = new Tries();
     private Field currentRoot;
     private Class<?> channelClass;
     private int nodes;
+
+    /** Channels the tap couldn't be put into. A pipeline still being built is tried again at the next
+     *  looks; one that keeps refusing (another game version) only now and then: each try writes the
+     *  pipeline and the error to the log. */
+    static final class Tries {
+        static final int AT_ONCE = 5;
+        static final long THEN_EVERY_MS = 2000L;
+        private final Map<Object, long[]> failed = new IdentityHashMap<Object, long[]>();   // {times, the last}
+
+        boolean due(Object channel, long now) {
+            long[] f = failed.get(channel);
+            return f == null || f[0] < AT_ONCE || now - f[1] >= THEN_EVERY_MS;
+        }
+
+        void failed(Object channel, long now) {
+            long[] f = failed.get(channel);
+            failed.put(channel, new long[] {f == null ? 1 : f[0] + 1, now});
+        }
+
+        void forgetClosed() {
+            for (Iterator<Object> i = failed.keySet().iterator(); i.hasNext(); ) {
+                if (!DeadLinks.active(i.next())) i.remove();
+            }
+        }
+    }
 
     ChannelHunter(Instrumentation inst) {
         this.inst = inst;
@@ -56,6 +98,7 @@ final class ChannelHunter implements Runnable {
     @Override
     public void run() {
         boolean announced = false;
+        boolean looked = false;
         long lastFull = 0;
         while (true) {
             boolean live = false;
@@ -66,11 +109,24 @@ final class ChannelHunter implements Runnable {
                         Log.info("netty is loaded, scanning for the Channel");
                         announced = true;
                     }
+                    if (!looked) {
+                        looked = true;
+                        for (String[] k : KNOWN) {
+                            Field known = knownRoot(GAME, k[0], k[1]);
+                            if (known != null) roots.add(known);
+                        }
+                        // The first full scan waits its turn: netty is loaded as the first login begins, and
+                        // this thread can't look at the known fields while it goes through every class.
+                        if (!roots.isEmpty()) lastFull = System.currentTimeMillis();
+                        Log.info("known places of the connection: " + roots.size() + " of " + KNOWN.length);
+                    }
                     if (!roots.isEmpty()) quickScan();
                     live = pruneAndCheckLive();
                     long now = System.currentTimeMillis();
                     if (now - lastFull >= (live ? FULL_SCAN_LIVE_MS : FULL_SCAN_IDLE_MS)) {
                         scan();
+                        long took = System.currentTimeMillis() - now;
+                        if (took >= SLOW_SCAN_MS) Log.info("full scan took " + took + " ms");
                         lastFull = now;
                         live = pruneAndCheckLive();
                     }
@@ -104,7 +160,29 @@ final class ChannelHunter implements Runnable {
             }
         }
         links.reap(tapped, now);
+        tries.forgetClosed();
+        open = new ArrayList<Object>(tapped);
         return live;
+    }
+
+    /**
+     * Closes the server connections the game has forgotten: every tapped one but `current` (null: every
+     * one). Switch account tells the server and drops its Channel without closing it (game.N, command
+     * 1001); a server that is dead never does either, and when that old connection breaks at last, game.o
+     * wipes whatever world is up by then and logs in a second time. How many were closed.
+     */
+    static int closeForgotten(Object current) {
+        return closeForgotten(open, current);
+    }
+
+    static int closeForgotten(List<Object> channels, Object current) {
+        int closed = 0;
+        for (Object channel : channels) {
+            if (channel == current || DeadLinks.datagram(channel) || !DeadLinks.active(channel)) continue;
+            if (DeadLinks.call(channel, "close") != null) closed++;
+        }
+        if (closed > 0) Log.info("closed " + closed + " connection(s) the game had left open");
+        return closed;
     }
 
     /**
@@ -113,11 +191,25 @@ final class ChannelHunter implements Runnable {
      */
     private Object currentVoice() {
         try {
-            Class<?> voice = Class.forName("game.x", false, channelClass.getClassLoader());
+            Class<?> voice = Class.forName("game.x", false, GAME);
             Method a = voice.getMethod("a");
             if (!Modifier.isStatic(a.getModifiers()) || !channelClass.isAssignableFrom(a.getReturnType())) return null;
             Object channel = a.invoke(null);
             return channel != null && DeadLinks.datagram(channel) ? channel : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** That static field, which must hold the class's own instance; null when the client has none such
+     *  (another version): the full scan finds the connection then, as before. */
+    static Field knownRoot(ClassLoader loader, String cls, String name) {
+        try {
+            Class<?> c = Class.forName(cls, false, loader);
+            Field f = c.getDeclaredField(name);
+            if (!Modifier.isStatic(f.getModifiers()) || f.getType() != c) return null;
+            f.setAccessible(true);
+            return f;
         } catch (Throwable t) {
             return null;
         }
@@ -178,10 +270,16 @@ final class ChannelHunter implements Runnable {
         if (!seen.add(o)) return;
 
         if (channelClass.isInstance(o)) {
-            if (!tapped.contains(o) && isActive(o) && attach(o)) {
+            long now = System.currentTimeMillis();
+            if (tapped.contains(o) || !isActive(o) || !tries.due(o, now)) return;
+            // before its first message is read: a name in it is this server's, not the last one's
+            if (!DeadLinks.datagram(o)) PrivateChat.onServer(AutomaticLogin.chosenServer());
+            if (attach(o)) {
                 tapped.add(o);
                 links.tapped(o);
                 if (currentRoot != null) roots.add(currentRoot);
+            } else {
+                tries.failed(o, now);
             }
             return;
         }

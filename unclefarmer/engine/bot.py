@@ -18,7 +18,7 @@ from typing import Any
 from .. import trust
 from ..clock import CLOCK, Clock, StopFlag
 from ..link import GameLink
-from . import chests, repair
+from . import chests, fieldnotes, repair
 from .kills import KillTracker
 from .botparts.base import (CONFIRM, DIRECTIONS, NPC_HP, Respawned, Stopped, potion_kind, skill_things,
                             snap_map)
@@ -86,8 +86,12 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.hp_seen = None           # our HP at the last look_after, to notice it falling
         self.pets_refused = {}        # pet id -> don't try to summon before (time)
         self.following: str | None = None   # the player a follow run stays with
+        self.coming = False               # walking up to a player who called (follow.come_to)
+        self.held_inside = False          # the run stopped inside a dungeon or a wedding hall (dungeonhold)
+        self.follow_opts: dict[str, Any] = {}   # a script line's options for that follow (engine/followopts.py)
         self.team_ask_at = 0.0            # when follow next asks the team phrase where its player is
         self.deaths = 0
+        self.dead_noted = False
         self.skillbook = None         # combat.SkillBook, read from the game at the first fight
         self.last_vitals_key = 0.0    # the own-HP key (R): HP and MP from the server, no window
         self.last_points_key = 0.0    # the accumulation-points key (T): rage, marks, combos
@@ -105,6 +109,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.trusted = trust.Trusted()    # names or ids whose team invites are accepted
         self.gear = repair.Gear()         # wear warnings and repairs
         self.chests = chests.Chests()     # the chests opened, and those left alone a while
+        self.struck_notes = fieldnotes.Struck()   # monster casts on us and stuck walks, to the field log
         self.resting = False              # standing still to get HP back: a heal skill tops up to rest_until
         self.start_place = None           # (map, x, y) where the run started
         self.start_name = None            # the name the game gives that map
@@ -116,6 +121,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.end_place = ("start",)       # where any end of the run goes: script end_at / the plan
         self.walk_left = None             # steps still to walk on this map, on a trip (None: not known)
         self.walk_target = None           # (map, cell) of the walk under way, for walk_left
+        self.player_here = False          # this run is the walking assistant's: the player is at the keyboard
         self.walk_only = False            # the walking assistant (go): Swift beast all the way, no fights
         # Travel and supplies: what a trip and a restock know, created here in one place (master plan,
         # Phase 5). Readers that still pass getattr a default must pass these same values
@@ -127,6 +133,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.warned_poison = False        # said once that crossing it needs the talent
         self.ways_out = {}                # {map we couldn't plan out of: (where its way out led, cell)}
         self.rides_too_high = {}          # {transport id: the level it needs}: left out of plans this run
+        self.told_too_high = set[Any]()   # the rides above our level said so far this run
         self.restocking = False           # a restock trip is under way
         self.restock_looked = 0.0         # when the restock rules were last looked at while farming
         self.restock_town = None          # the one town (map) a restock trip does its errands in
@@ -137,6 +144,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.potion_slots = None          # (when, keys...) the potion hotkeys were last read
         self._dists = None                # (map, cell, model, steps from that cell): walk_dist's search
         self.farm_filter = None           # (area, only, skip, avoid) while farming: what counts as a target
+        self.spot_no_go: list[tuple[float, float, float]] = []   # the farming spot's no-go circles (farm)
         self.gang_base = None             # (map id, gang name) of the named gang entered this run
         self.vip_refused = False          # a ride's free VIP entry took us nowhere: fares from now on
         self.in_instance = False          # farming a dungeon: no trips out, no resting, leaving ends it

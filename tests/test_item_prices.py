@@ -66,14 +66,13 @@ def test_a_shop_menu_price_still_wins_and_unknown_items_have_none() -> None:
     assert knowledge.unit_price(None) is None
 
 
-def test_the_run_expenses_cost_used_up_items_at_these_prices() -> None:
-    prices = stats.unit_prices()
+def test_the_run_expenses_cost_purchases_at_these_prices() -> None:
+    prices = stats.shop_prices()
     for name, price in PRICES.items():
-        assert prices[name.lower()] == (price, stats.SHOP)
-    spent = stats.spending({"Alloy Toolbox": 2, "Hearthstone": 1, "Pet Rice Roll": 3}, prices)
-    assert spent["Alloy Toolbox"]["cost"] == 160000
-    assert spent["Hearthstone"]["cost"] == 10000
-    assert spent["Pet Rice Roll"]["cost"] == 3000
+        assert prices[name.lower()] == price
+    bought = stats.purchases({"Alloy Toolbox": 2, "Hearthstone": 1, "Pet Rice Roll": 3}, prices)
+    assert {n: row["cost"] for n, row in bought.items()} == {
+        "Alloy Toolbox": 160000, "Hearthstone": 10000, "Pet Rice Roll": 3000}
 
 
 def test_the_bag_manager_names_the_shop_and_price() -> None:

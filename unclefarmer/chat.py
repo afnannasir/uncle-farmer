@@ -7,6 +7,16 @@ no key is pressed, so the bot's keys and the chat never get in each other's way.
 Chat lives in memory only, as private as the game's own chat box: a few hundred lines per game,
 never written to a file or a log, and gone when Uncle Farmer closes. Private messages are the Messenger's
 (messages.py): they show here too, but it is the Messenger that speaks and sends them.
+
+A private message we send carries only the other player's id. Their name comes from what the game
+has shown since it was opened (`players`, agent 85), else from what the player typed to begin the
+conversation, else from an earlier session (playernames, the only thing kept on the disk: ids and
+names, never a message). That last one is shown and nothing more: who a message goes to is never
+decided by it.
+
+A player can be in several international rooms and several private channels at once (the game's
+"switch channel"). From agent 79 each of their lines carries its room, so every room has a buffer
+of its own ("5@10": International, room 10) beside the channel's, which has them all.
 """
 
 from __future__ import annotations
@@ -18,11 +28,15 @@ import winsound
 from collections.abc import Callable
 from typing import Any
 
+from . import jsonio, playernames
 from .i18n import N_, _
-from .link import AgentError, AgentLink
+from .link import CHOSEN_SERVERS, AgentError, AgentLink
 
 AGENT_CHAT = 32
 AGENT_VOICE = 42           # voice messages: the "voice" of chat and pms rows, `voice play/record/send`
+AGENT_ROOMS = 79           # each international and private-channel line's room, the joined rooms, `sayin`
+AGENT_PLAYERS = 85         # `players`: every name the game has shown, with its id and server
+ROOM_CHANNELS = ("5", "6")    # International and the private channel: a player can be in several rooms of each
 VOICE_CHANNELS = ("3", "4")   # the game sends voice to Gang and Team, and in private messages
 KEEP = 500                 # the All buffer: the channels (notices and private messages left out)
 KEEP_EACH = 300            # each channel's own buffer
@@ -73,7 +87,42 @@ def channel_of(incoming: int) -> str:
     return NOTICE
 
 
+def room_key(channel: str, room: int) -> str:
+    """One room's buffer key: "5@10" is the international room 10."""
+    return "%s@%d" % (channel, room)
+
+
+def is_room(key: str) -> bool:
+    return "@" in key
+
+
+def room_of(key: str) -> tuple[str, int]:
+    """("5", 10) for "5@10"."""
+    channel, _at, room = key.partition("@")
+    return channel, int(room) if room.isdigit() else 0
+
+
+def room_name(channel: str, room: int, name: str | None) -> str:
+    """"International: French", or "International: room 10" while the game hasn't named it."""
+    return _("{channel}: {room}", channel=channel_name(channel), room=name or _("room {n}", n=room))
+
+
+def line_key(line: Line) -> str | None:
+    """The room buffer a line belongs to, or None (a line of any other channel, or from an older agent)."""
+    return room_key(line["channel"], line["room"]) if line.get("room") else None
+
+
+def place_of(line: Line) -> str:
+    """Where a line was said: its channel, and its room when it has one."""
+    if line.get("room"):
+        return room_name(line["channel"], line["room"], line.get("room_name"))
+    return channel_name(line["channel"])
+
+
 def channel_name(key: str) -> str:
+    if is_room(key):
+        channel, room = room_of(key)
+        return room_name(channel, room, None)
     if key == PRIVATE:
         return _("Private messages")
     if key == NOTICE:
@@ -85,15 +134,20 @@ class Feed(threading.Thread):
     """One game's chat. `on_line(feed, line)` is called (on this thread) for each new line:
     {"when", "channel", "name", "text", "mine"}, and "voice" (its name in the game) for a voice message."""
 
-    def __init__(self, pid: int, on_line: Callable[["Feed", Line], None] | None = None) -> None:
+    def __init__(self, pid: int, on_line: Callable[["Feed", Line], None] | None = None,
+                 on_names: Callable[["Feed"], None] | None = None) -> None:
         super().__init__(daemon=True, name="unclefarmer-chat-%d" % pid)
         self.pid = pid
         self.on_line = on_line
+        self.on_names = on_names      # called (on this thread) when the name of someone written with is learnt
         self.lines: collections.deque[Line] = collections.deque(maxlen=KEEP)   # every channel but the notices
         self.buffers: collections.defaultdict[str, collections.deque[Line]] = collections.defaultdict(
             lambda: collections.deque(maxlen=KEEP_EACH))
         self.buffers[PRIVATE] = collections.deque(maxlen=KEEP_PRIVATE)
-        self.ids: dict[str, int] = {}                 # player name (lower case) -> id, from private messages: memory only
+        self.ids: dict[str, int] = {}                 # player name (lower case) -> id, as the game showed them: memory only
+        self.known: dict[int, str] = {}               # id -> name, as the game showed them since it was opened
+        self.begun: dict[int, str] = {}               # id -> what was typed to begin a conversation (a name, or the id)
+        self.server = ""                              # "S1", once the agent has told it
         self.room = 0
         self.halt = threading.Event()
         self.unsupported = False
@@ -103,6 +157,9 @@ class Feed(threading.Thread):
         self.sender_used = 0.0        # time.monotonic() of the sending connection's last answer
         self.version = 0
         self.voice_parts = 0
+        self.room_names: dict[str, str] = {}      # room key -> its name, once the game has shown it
+        self.room_keys: list[str] = []            # every room joined or heard from, in the order met
+        self.current_rooms: dict[str, str] = {}   # "5"/"6" -> the room the game has up
 
     def stop(self) -> None:
         self.halt.set()
@@ -111,9 +168,48 @@ class Feed(threading.Thread):
         """The lines of one buffer: "all", or a channel key."""
         return list(self.lines) if key == "all" else list(self.buffers.get(key, ()))
 
+    def rooms(self) -> list[str]:
+        """Every room's key, International's first, each channel's in the order they were met."""
+        return sorted(self.room_keys, key=lambda k: ROOM_CHANNELS.index(room_of(k)[0]))
+
+    def room_label(self, key: str) -> str:
+        channel, room = room_of(key)
+        return room_name(channel, room, self.room_names.get(key))
+
+    def place(self, key: str) -> str:
+        """A buffer's or a sending target's name: a channel, or one room with its name."""
+        return self.room_label(key) if is_room(key) else channel_name(key)
+
+    def note_room(self, key: str) -> None:
+        if key not in self.room_keys:
+            self.room_keys.append(key)
+
+    def note_rooms(self, rows: list[dict[str, Any]]) -> None:
+        """The agent's "rooms": every joined room, its name once the game has shown it, and the one up."""
+        for r in rows:
+            channel, room = str(r.get("channel")), int(r.get("id") or 0)
+            if channel not in ROOM_CHANNELS or room <= 0:
+                continue
+            key = room_key(channel, room)
+            self.note_room(key)
+            if r.get("current"):
+                self.current_rooms[channel] = key
+            name = r.get("name")
+            if name and self.room_names.get(key) != name:
+                self.room_names[key] = name
+                for line in self.buffers.get(key, ()):
+                    line["room_name"] = name        # the lines heard before the game named it
+
     def add(self, channel: str, name: str, text: str, mine: bool = False, to: str | None = None, peer_id: int = 0,
-            voice: str | None = None) -> None:
+            voice: str | None = None, room: int = 0) -> None:
         line: Line = {"when": time.time(), "channel": channel, "name": name, "text": text, "mine": mine}
+        if room and channel in ROOM_CHANNELS:
+            key = room_key(channel, room)
+            line["room"] = room
+            if key in self.room_names:
+                line["room_name"] = self.room_names[key]
+            self.note_room(key)
+            self.buffers[key].append(line)
         if to:
             line["to"] = to
         if voice:
@@ -122,6 +218,8 @@ class Feed(threading.Thread):
             # who the conversation is with: the other player, whichever way the message went
             line["peer"] = to or name
             line["peer_id"] = peer_id or self.ids.get((to or name or "").lower(), 0)
+            if self.server:
+                line["server"] = self.server
         if channel not in (NOTICE, PRIVATE):
             # All is the channels': notices would push real chat out of it, and private messages
             # have their own tab, one conversation per person
@@ -140,18 +238,26 @@ class Feed(threading.Thread):
             self.version = int(v.split()[1])
             last = self.link.json("chat 0").get("last", 0)       # only what comes from now on
             last_pm = self.link.json("pms 0").get("last", 0)
+            last_name = 0                     # the names from before we started count too
             while not self.halt.is_set():
                 got = self.link.json("chat %d %d" % (last, WAIT_MS))
                 last = got.get("last", last)
                 self.room = got.get("room", self.room)
+                self.note_rooms(got.get("rooms") or [])
                 for c in got.get("chat", []):
                     self.add(channel_of(c.get("channel", -1)), c.get("name") or "", c.get("text") or "",
-                             voice=c.get("voice"))
+                             voice=c.get("voice"), room=int(c.get("room") or 0))
+                if self.version >= AGENT_PLAYERS:
+                    names = self.link.json("players %d" % last_name)
+                    last_name = names.get("last", last_name)
+                    self.note_names(names)
                 pms = self.link.json("pms %d" % last_pm)
                 last_pm = pms.get("last", last_pm)
                 for pm in pms.get("pms", []):
                     if pm.get("id") and pm.get("name"):
                         self.ids[pm["name"].lower()] = pm["id"]
+                        if self.version < AGENT_PLAYERS:
+                            self.known[pm["id"]] = pm["name"]
                     if pm.get("mine"):
                         # what this character sent, in the game or from here: the other side's id and name
                         self.add(PRIVATE, "", pm.get("text") or "", mine=True,
@@ -166,23 +272,80 @@ class Feed(threading.Thread):
             if self.link:
                 self.link.close()
 
+    def note_names(self, got: dict[str, Any]) -> None:
+        """The agent's `players`: names the game has shown, the oldest first, all from one server."""
+        server = CHOSEN_SERVERS.get(got.get("server") or 0, "")
+        if server and server != self.server:
+            if self.server:                   # another server's ids are other players
+                self.known.clear()
+                self.begun.clear()
+                self.ids.clear()
+            else:                             # what came before the agent told it was said here
+                for line in list(self.buffers[PRIVATE]):
+                    line.setdefault("server", server)
+            self.server = server
+        players: list[Any] = got.get("players") or []
+        rows: list[tuple[int, str]] = [(r[0], r[1]) for r in players
+                                       if jsonio.is_array(r) and len(r) == 2 and r[0] and r[1]]
+        for pid, name in rows:
+            before = self.ids.get(name.lower())
+            if before is not None and before != pid and self.known.get(before) == name:
+                del self.known[before]        # that player has another name now
+            self.known[pid] = name
+            self.ids[name.lower()] = pid
+        playernames.load()                    # here, not when the window asks for a name
+        if rows:
+            playernames.note(server, rows)
+        playernames.save_if_due()
+        if rows and self.on_names:
+            talked = {line.get("peer_id") for line in list(self.buffers[PRIVATE])} | set(self.begun)
+            if any(pid in talked for pid, _name in rows):
+                self.on_names(self)
+
+    def begin(self, pid: int, who: str) -> None:
+        """A conversation begun here with what the player typed: a name, or an id."""
+        self.begun[pid] = who
+
+    def who(self, pid: int, said: str = "", server: str = "") -> tuple[str, bool]:
+        """(what to call the player with this id, whether that comes only from an earlier session).
+        said: the name their messages came with. server: where the conversation was ("": here)."""
+        here = not server or server == self.server
+        typed = self.begun.get(pid, "") if here else ""
+        for name in (self.known.get(pid, "") if here else "", said, typed):
+            if name and not name.isdigit():
+                return name, False
+        kept = playernames.name_of(server or self.server, pid)
+        return (kept, True) if kept else (said or typed or (str(pid) if pid else "?"), False)
+
+    def elsewhere(self, server: str) -> bool:
+        """A conversation of another server than the one this game is on now: its id is someone else's here."""
+        return bool(server and self.server and server != self.server)
+
+    @staticmethod
+    def key(pid: int, name: str = "", server: str = "") -> str:
+        """One conversation per player and server: by the game's id when known, else by name."""
+        return ("id:%d" % pid if pid else "name:" + (name or "?").lower()) + ("@" + server if server else "")
+
     @staticmethod
     def peer_key(line: Line) -> str:
-        """One conversation per player: by the game's id when known, else by name."""
-        return "id:%d" % line["peer_id"] if line.get("peer_id") else "name:" + (line.get("peer") or "?").lower()
+        return Feed.key(line.get("peer_id") or 0, line.get("peer") or "", line.get("server") or "")
 
     def conversations(self) -> list[dict[str, Any]]:
-        """[{"key", "name", "id", "last", "lines"}] of every private conversation, the latest first."""
+        """[{"key", "name", "id", "server", "last", "lines", "kept"}] of every private conversation, the latest
+        first. kept: the name is an earlier session's (who)."""
         convs: dict[str, dict[str, Any]] = {}
-        for n, line in enumerate(self.buffers[PRIVATE]):
+        for n, line in enumerate(list(self.buffers[PRIVATE])):      # (a copy: the feed may add one meanwhile)
             k = self.peer_key(line)
             c = convs.setdefault(k, {"key": k, "name": line.get("peer") or "?", "id": line.get("peer_id") or 0,
                                      "last": 0.0, "lines": []})
             if line.get("peer") and not line["peer"].isdigit():
                 c["name"] = line["peer"]        # a name beats an id shown as a number
+            c["server"] = line.get("server", "")
             c["last"] = line["when"]
             c["order"] = n                   # arrival order: two messages can come in the same second
             c["lines"].append(line)
+        for c in convs.values():
+            c["name"], c["kept"] = self.who(c["id"], c["name"], c["server"])
         return sorted(convs.values(), key=lambda c: -c["order"])
 
     def _ask(self, line: str) -> str:
@@ -198,12 +361,14 @@ class Feed(threading.Thread):
             return reply
 
     def id_of(self, who: str) -> int | None:
-        """The game's id for a player: typed as a number, or a name this character messaged with,
-        or one the game has shown (agent v34 `idof`). None when it isn't known."""
+        """The game's id for a player: typed as a number, or a name the game has shown since it was
+        opened (agent v34 `idof`). None when it isn't known - never an earlier session's name
+        (playernames): someone else may have it by now."""
         who = who.strip()
         if who.isdigit():
             return int(who)
-        hit = self.ids.get(who.lower())
+        # the same letters first: another player's name may differ only in case
+        hit = next((pid for pid, name in list(self.known.items()) if name == who), None) or self.ids.get(who.lower())
         if hit:
             return hit
         try:
@@ -276,18 +441,29 @@ class Feed(threading.Thread):
         except (AgentError, OSError):
             self.sender = None
 
-    def say(self, channel: int, text: str) -> str | None:
-        """A line on a chat channel (0-6). Returns None when sent, else why not, for the player."""
+    def say_to(self, key: str, text: str) -> str | None:
+        """A line to a channel ("0".."6") or to one room ("5@10"). None when sent, else why not."""
+        if is_room(key):
+            channel, room = room_of(key)
+            return self.say(int(channel), text, room=room)
+        return self.say(int(key), text)
+
+    def say(self, channel: int, text: str, room: int = 0) -> str | None:
+        """A line on a chat channel (0-6), or into one of its rooms (5 and 6). Returns None when
+        sent, else why not, for the player."""
         text = " ".join(text.split())
         if not text:
             return _("Type a message first.")
         try:
-            r = self._ask("say %d %s" % (channel, text))
+            r = self._ask("sayin %d %d %s" % (channel, room, text) if room else "say %d %s" % (channel, text))
         except (AgentError, OSError) as e:
             self.sender = None
             return _("The game didn't take it: {why}", why=e)
         if r == "sent":
             return None
+        if "not in that room" in r:
+            return _("You aren't in {room} any more: join it again in the game.",
+                     room=self.room_label(room_key(str(channel), room)))
         if "international" in r:
             return _("Join an international room in the game first.")
         if "private channel" in r:

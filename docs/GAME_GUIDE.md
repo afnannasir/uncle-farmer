@@ -112,6 +112,15 @@ levels above it.
 card in the bag first (never one that isn't ticked), and with the pause tick it pauses the card
 while a farming run is away from the monsters.
 
+- **Experience cards in dungeons:** an experience dungeon gives its experience through its kills.
+  Any other dungeon gives it only when its end chest ("Treasure chest belongs to <you>") is opened.
+
+*For the bot:* nothing is pressed for the card at a dungeon's door (the game runs a paused one by
+itself). In an experience dungeon, with no card running, a ticked card starts at the first moment
+inside. In any other dungeon no new card is used while it is farmed; with none running, a ticked
+card is used just before its end chest. Once the game has put the character out (farming or
+following a player), the card is paused at once with the pause tick.
+
 
 ## Combat rules
 
@@ -151,7 +160,9 @@ while a farming run is away from the monsters.
 - **Profession skills** (Z, X, C, then Space):
   - corpse harvesting, one of: Draw Blood (blood, for red potions), Skinning (pelts, for blue
     potions), Cut Flesh (jerky, for food); its key alone casts it at the selected target, which must
-    be a fresh corpse (a monster at exactly 0 HP) within 20 tiles - no Space; costs Vitality;
+    be a fresh corpse (a monster at exactly 0 HP) within 20 tiles - no Space; costs Vitality; any
+    fresh corpse will do, whoever killed it, as long as nobody harvested it first (the bot takes the
+    other players' too with Character settings, Fighting, Corpses, "Harvest every fresh corpse in sight");
   - production and collection, one of: Mining, Fishing, Collect Herbs, only in their areas (mining
     areas, lakes, herbal gardens, and the gang's own production area); an important source of
     arnebia;
@@ -185,6 +196,22 @@ while a farming run is away from the monsters.
   - *Elevate* (always succeeds) lifts level 30+ Great to Godbless gear one level stage, with Pale
     Jade or Violet Haze Crystals and arnebia; it costs one enhancement level and keeps sockets and
     gems.
+- **What the Forger did in the game** (2026-11-28, Giant Rock City): a level 15 piece takes 800
+  arnebia and one Level 1 crystal a try, a level 30 one 3200 and one Level 2 crystal; 100, 100, 90,
+  75 and 60% for +1 to +5. A failed try says nothing (the level, from +3 down by one, is what tells).
+  The first level binds the piece to the soul ("it will be bound to your soul after being enhanced").
+- **Switch account** (the setting menu): the character leaves the game about 0.5 s after the
+  choice, and the next one can log in at once - about 2 s from the choice to the next character in
+  the game, measured four times in a row. The game's connection stays open meanwhile: nothing needs
+  waiting for.
+- **Soul Storehouse** (Giant Rock City): soul-bound equipment and some fusion beasts, shared by every
+  character of the account. Deposit and take out one piece at a time (the menu closes after each).
+  30 places on one page; full, it says "Soul storage is full" (seen 2026-11-29).
+- **Blacksmith, Breakdown Equipment:** an enhanced piece gives one crystal per enhancement level,
+  of its crystal level ("enhance Level 5; decomposed can get 5 Level 1 Weapon Enhance Crystal"),
+  after two confirmations; a piece at +0 can't be broken down.
+- **Weapon and Armor Merchants:** level 15 weapons 10 000 arnebia, level 30 ones 20 000, armour
+  2 200 to 7 000; a purchase says nothing and the list stays open; Recycle buys a piece back for 500.
 - **Artificer:** add sockets to equipment and insert or take out gems (a Socket Protection Rune
   keeps a socket's colour).
 - **Recycling:** weapon, armour and jewellery merchants and the Recycle Station take old equipment.
@@ -303,6 +330,9 @@ Joining a gang opens:
   locusts, collect materials.
 - **Vitality:** every profession skill (mining, fishing, herbs, corpse harvesting) uses Vitality;
   the daily amount is enough for normal play and more can be bought.
+- **A profession skill stops** at any action or fight key, and at the use key on the skill itself
+  while it is going (no question then; stopped, the same key asks "Start Mining?"). Logging in
+  again always stops it.
 - **Gang production areas:** one entry a day per player, for a fee set by the gang; results depend on
   the area's level, its saturation (best above 50%) and boost facilities.
 - **Experience dungeons** (Spider Cave and others): one a day, as many monsters as you can within the

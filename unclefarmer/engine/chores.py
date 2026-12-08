@@ -84,10 +84,11 @@ from typing import Any
 from .. import atlas, daily, jsonio, knowledge, paths, settings
 from ..clock import clock_for
 from ..i18n import _
-from . import crafting, town
+from . import crafting, town, turretfire
 from .bot import CONFIRM, Bot, Stopped
+from .botparts.base import GameLost, WrongCharacter
 
-CHORES = ("bank", "pet_rebirth", "contribution_chests", "donation", "construction", "feed", "secret_room")
+CHORES = ("bank", "pet_rebirth", "contribution_chests", "donation", "construction", "firing", "feed", "secret_room")
 DEFAULTS: dict[str, Any] = {
     "bank": True,
     "bounty_officers": [],            # Tools, Hunting bounties: the officers to visit (not a daily chore)
@@ -98,9 +99,19 @@ DEFAULTS: dict[str, Any] = {
     "contribution_chests": False,     # exchange contribution for chests (5000 each; not gang contribution)
     "chest_count": 2,                 # ... this many a day (the game allows 2)
     "build_highlands": True,          # where builds may go: the gang's highlands,
+    "build_taken_highlands": False,   # ... those it took from other gangs too (with build_highlands)
     "build_cannon": True,             # ... the Magic Cannon under construction,
     "build_supply": True,             # ... the Supply Camp under construction,
     "build_posts": True,              # ... the East and West posts
+    "fire": False,                    # fire each listed turret once a day (engine/turretfire.py)
+    "fire_turrets": [],               # ... the highlands whose turret this character keeps
+    "fire_aim": "other",              # ... "own": our gang's area, "other": other gangs' highlands
+    "fire_area": "lake",              # ... our area: main mansion, mining area or lake
+    "fire_part": "turret",            # ... turret, wall or highest
+    "fire_limit": 50,                 # ... a target at or below this percent isn't fired at
+    "fire_targets": [],               # ... [{"gang", "highland"}], with the limit
+    "fire_fallback": [],              # ... the same, when no target can be hit, without the limit
+    "fire_spare": [],                 # ... players never shot in our area
     "secret_room": False, "room": "", "assistant": 1,
     "share_with": "", "share_anyone": True,
     "practice_minutes": 0,            # stay this long to practise (0: in, share, out)
@@ -153,6 +164,9 @@ HIGHLAND_HOME_STAND = (29, 4)
 # from its south side only (hand runs stood at 31,57-59); from the north the game won't select it.
 HIGHLAND_SITES = (("Crystal Turret", (30, 26)), ("Wall barricade", (31, 58)))
 OWN_HIGHLAND = r"own Gang.s Highland\s+(\d+)"
+# Occupied Highlands lists a highland taken from another gang under that gang's name: "<gang> Gang's
+# Highland 208" beside "the own Gang's Highland 80" (read live 2026-11-26; Gang Highlands lists only our own).
+HELD_HIGHLAND = r"Gang.s Highland\s+(\d+)"
 NEXT_PAGE = r"^\s*next\s*page"
 MOST_PAGES = 20
 # A walk round a gang base (gathering looks for its area entrances this way): the game shows what is
@@ -173,6 +187,7 @@ FREE_REBIRTH = r"free Pet Rebirth times today"
 def label(chore: str) -> str:
     return {"bank": _("bank income"), "pet_rebirth": _("pet rebirth"),
             "donation": _("gang donation"), "construction": _("gang construction"),
+            "firing": _("turret firing"),
             "feed": _("Animal Shed feeding"),
             "contribution_chests": _("Contribution Chests"),
             "secret_room": _("secret room")}[chore]
@@ -191,6 +206,8 @@ def wanted(cfg: dict[str, Any], chore: str) -> bool:
         return int(cfg.get("construction") or 0) > 0 and any(cfg.get(k, True) for k in BUILD_PLACES)
     if chore == "pet_rebirth":
         return bool(cfg.get("pet_rebirth")) and bool((cfg.get("pet") or "").strip())
+    if chore == "firing":
+        return turretfire.wanted(cfg)
     return bool(cfg.get(chore))
 
 
@@ -286,7 +303,8 @@ def put(name: str | None, key: str, value: object, day: str | None = None) -> No
 def due(name: str | None, cfg: dict[str, Any]) -> list[str]:
     """The chores cfg turns on that aren't done this game day."""
     done = done_today(name)
-    return [c for c in CHORES if wanted(cfg, c) and c not in done and not c.startswith("_")]
+    return [c for c in CHORES if wanted(cfg, c) and not c.startswith("_")
+            and (c not in done or (c == "firing" and turretfire.unfired(name, cfg)))]
 
 
 # ---------------------------------------------------------------------------------------- running them
@@ -310,14 +328,22 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False, only: Collection[
 def _run(b: Bot, cfg: dict[str, Any], check_only: bool, only: Collection[str] | None,
          done: dict[str, Any], out: list[tuple[str, str]]) -> None:
     name = who(b)
+    day = turretfire.Day()            # the turrets fired this run, on construction's visits or by the chore
+    fire_along = wanted(cfg, "firing") and (not only or "firing" in only)
     for chore in CHORES:
         if (only and chore not in only) or not wanted(cfg, chore):
             continue
-        if chore in done and not check_only:
+        # firing keeps its own list of turrets fired today: one added later that day still fires
+        if chore in done and not check_only and chore != "firing":
             out.append((chore, _("already done today")))
             continue
         try:
-            note, finished = DO[chore](b, cfg, check_only)
+            if chore == "construction":
+                note, finished = construction(b, cfg, check_only, day.along(b, cfg, check_only) if fire_along else None)
+            elif chore == "firing":
+                note, finished = turretfire.firing(b, cfg, check_only, day)
+            else:
+                note, finished = DO[chore](b, cfg, check_only)
         except Stopped as e:
             if b.stop_event.is_set() or getattr(e, "final", False):
                 raise
@@ -434,14 +460,31 @@ def inner_hall(b: Bot) -> None:
     if _by_the_guard(b):
         return
     b.close_dialogs()
-    town.visit(b, "gang_entrance")
-    mid = b.map_id()
-    if b.choose(r"inner\s+hall") is None:
-        raise Stopped(no_hall)
-    confirm(b)
-    if not b.wait_map_change(mid, 15) or not crafting.in_gang(b):
+    why = no_hall
+    for attempt in range(1, crafting.ENTRANCE_TRIES + 1):
+        # an NPC's menu that didn't come once came at the next ask in the arnebia transfer: the
+        # Gang Entrance is asked again, ENTRANCE_TRIES times in all, before the hall is given up
+        town.visit(b, "gang_entrance")
+        mid = b.map_id()
+        menu_up = bool(b.dialog().get("open"))
+        if b.choose(r"inner\s+hall") is None:
+            why = no_hall
+            if menu_up:
+                break                            # the menu was there without the way in: final
+        else:
+            confirm(b)
+            if crafting.left_map(b, mid) and crafting.in_gang(b):
+                return
+            why = _("couldn't get into the gang's inner hall")
         b.close_dialogs()
-        raise Stopped(_("couldn't get into the gang's inner hall"))
+        if b.map_id() != mid:                    # in (or elsewhere) after all: never walk out again
+            if crafting.in_gang(b):
+                return
+            break
+        if attempt < crafting.ENTRANCE_TRIES:
+            b.log(_("the Gang Entrance didn't let us in - asking once more"))
+            b.sleep(crafting.ENTRANCE_RETRY_GAP)
+    raise Stopped(why)
 
 
 def _in_the_hall(mid: int, cell: tuple[int, int]) -> bool:
@@ -471,8 +514,8 @@ def back_to_gang_base(b: Bot, mid: int, cell: tuple[int, int], name: str | None)
         elif not crafting.enter_gang(b):
             raise Stopped(_("the Gang Entrance didn't let us in"))
     except Stopped as e:
-        if b.stop_event.is_set():
-            raise
+        if b.stop_event.is_set() or isinstance(e, (GameLost, WrongCharacter)):
+            raise           # Stop, the game gone, or another character in it: no "staying here"
         b.close_dialogs()
         b.log(_("couldn't get back into the gang's base ({why}) - staying here", why=e), speak=True)
         return True
@@ -828,20 +871,46 @@ def highland_entry(number: int) -> str:
     return r"\bHighland\s+%d(?!\d)" % number
 
 
-def next_highland(b: Bot, seen: Collection[int]) -> int | None:
+def next_highland(b: Bot, seen: Collection[int], taken: bool = False,
+                  whole: set[int] | None = None) -> int | None:
     """From the inner hall into the first of the gang's highlands not seen yet, turning the pages of
-    Occupied Highlands. Its number, or None when there is no other."""
+    Occupied Highlands. Its number, or None when there is no other. taken: those the gang took from
+    other gangs count too, not only its own. whole: filled with every highland listed when the one
+    chosen is on the list's last page (every page has then been read), else left empty, so a caller
+    that has been to them all needn't come back only to find nothing left."""
+    return _into_highland(b, lambda numbers: next((n for n in numbers if n not in seen), None),
+                          HELD_HIGHLAND if taken else OWN_HIGHLAND, whole)
+
+
+def enter_highland(b: Bot, number: int) -> bool:
+    """From the inner hall into highland number: one of the gang's own, or one it occupies (a turret's
+    keeper can be in either). False when Occupied Highlands doesn't list it."""
+    return _into_highland(b, lambda numbers: number if number in numbers else None, HELD_HIGHLAND) is not None
+
+
+def _into_highland(b: Bot, pick: Callable[[list[int]], int | None], pattern: str = OWN_HIGHLAND,
+                   whole: set[int] | None = None) -> int | None:
+    """Into the highland pick() takes from a page of the highlands like pattern (the gang's own ones
+    by default), turning the pages. whole: as next_highland's."""
     inner_hall(b)
     _talk(b, *HIGHLAND_GATE)
     mid = b.map_id()
     if b.choose(r"^\s*Occupied Highlands") is None:
         b.close_dialogs()
         raise Stopped(_("the Highland Entrance offers no Occupied Highlands"))
+    listed: list[int] = []
+    if whole is not None:
+        whole.clear()
     for _page in range(MOST_PAGES):
         b.wait_dialog(3.0)
-        numbers = [int(n) for t in _texts(b, OWN_HIGHLAND) for n in re.findall(OWN_HIGHLAND, t, re.I)]
-        number = next((n for n in numbers if n not in seen), None)
+        numbers = [int(n) for t in _texts(b, pattern) for n in re.findall(pattern, t, re.I)]
+        listed += numbers
+        if pattern == HELD_HIGHLAND:
+            held_highlands(b).update(numbers)
+        number = pick(numbers)
         if number is not None:
+            if whole is not None and not _has(b, NEXT_PAGE):
+                whole.update(listed)
             b.choose(highland_entry(number))
             confirm(b)
             if not b.wait_map_change(mid, 15):
@@ -854,6 +923,41 @@ def next_highland(b: Bot, seen: Collection[int]) -> int | None:
         b.choose(NEXT_PAGE)
     b.close_dialogs()
     return None
+
+
+def read_held(b: Bot) -> set[int]:
+    """Every highland our gang holds (its own and those it occupies), from all the pages of
+    Occupied Highlands at the Highland Entrance, then back out of the menu."""
+    inner_hall(b)
+    _talk(b, *HIGHLAND_GATE)
+    if b.choose(r"^\s*Occupied Highlands") is None:
+        b.close_dialogs()
+        raise Stopped(_("the Highland Entrance offers no Occupied Highlands"))
+    held = held_highlands(b)
+    for _page in range(MOST_PAGES):
+        b.wait_dialog(3.0)
+        held.update(int(n) for t in _texts(b, HELD_HIGHLAND) for n in re.findall(HELD_HIGHLAND, t, re.I))
+        if not _has(b, NEXT_PAGE):
+            b.__dict__["held_complete"] = True
+            break
+        b.choose(NEXT_PAGE)
+    b.close_dialogs()
+    return held
+
+
+def held_complete(b: Bot) -> bool:
+    """read_held() went through every page in this run."""
+    return bool(b.__dict__.get("held_complete"))
+
+
+def held_highlands(b: Bot) -> set[int]:
+    """The highlands our gang holds (its own and those it occupies) that Occupied Highlands listed in
+    this run: turret firing never aims at one of them."""
+    held: set[int] | None = b.__dict__.get("held_highlands")
+    if held is None:
+        held = set()
+        b.__dict__["held_highlands"] = held
+    return held
 
 
 def leave_highland(b: Bot) -> None:
@@ -889,35 +993,46 @@ def _build_posts(b: Bot, t: _Builds, check_only: bool) -> None:
     _try_places(b, t, [(name, cell, None) for name, cell in POSTS], check_only)
 
 
-def _build_highlands(b: Bot, t: _Builds, check_only: bool, even_complete: bool = False) -> None:
+def _build_highlands(b: Bot, t: _Builds, check_only: bool, even_complete: bool = False,
+                     taken: bool = False, fire: Callable[[int], None] | None = None) -> None:
     """The gang's highlands, one after the other, until the day's builds are made. What stands at
     100% is left alone unless even_complete. Each kind of defence takes one repair a day, in
-    whichever highland ("You've repaired the crystal turret today")."""
+    whichever highland ("You've repaired the crystal turret today"). taken: the highlands the gang
+    took from other gangs too. Once every highland on the list has been visited, no last trip to the
+    Highland Entrance to find nothing left (only when the whole list was seen: see next_highland).
+    fire(number): turret firing's turn in each highland visited, after the repairs."""
     seen: set[int] = set()
+    whole: set[int] = set()
     while not t.finished and any(name not in t.took for name, _stand in HIGHLAND_SITES):
-        number = next_highland(b, seen)
+        if whole and whole <= seen:
+            return
+        number = next_highland(b, seen, taken, whole)
         if number is None:
             return
         seen.add(number)
         try:
             _try_places(b, t, [(name, None, stand) for name, stand in HIGHLAND_SITES], check_only, even_complete)
+            if fire is not None:
+                fire(number)
         finally:
             leave_highland(b)
 
 
-def _build_steps(b: Bot, t: _Builds, cfg: dict[str, Any], check_only: bool) -> list[Callable[[], None]]:
+def _build_steps(b: Bot, t: _Builds, cfg: dict[str, Any], check_only: bool,
+                 fire: Callable[[int], None] | None = None) -> list[Callable[[], None]]:
     """In order: highland defences under 100%, what the gang is building, the posts, and last the
     highland defences at 100%, which the game repairs and pays for too."""
     highlands = bool(cfg.get("build_highlands", True))
+    taken = highlands and bool(cfg.get("build_taken_highlands", False))
     steps: list[Callable[[], None]] = []
     if highlands:
-        steps.append(lambda: _build_highlands(b, t, check_only))
+        steps.append(lambda: _build_highlands(b, t, check_only, taken=taken, fire=fire))
     if cfg.get("build_cannon", True) or cfg.get("build_supply", True):
         steps.append(lambda: _build_camps(b, t, cfg, check_only))
     if cfg.get("build_posts", True):
         steps.append(lambda: _build_posts(b, t, check_only))
     if highlands:
-        steps.append(lambda: _build_highlands(b, t, check_only, even_complete=True))
+        steps.append(lambda: _build_highlands(b, t, check_only, even_complete=True, taken=taken, fire=fire))
     return steps
 
 
@@ -942,12 +1057,14 @@ def _construction_note(t: _Builds, trouble: list[str], check_only: bool) -> tupl
     return _("built {n} times; no place took more today (places: {places})", n=t.built, places=places), True
 
 
-def construction(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
+def construction(b: Bot, cfg: dict[str, Any], check_only: bool,
+                 fire: Callable[[int], None] | None = None) -> tuple[str, bool]:
     """The day's builds (the game allows two, builds and repairs together) at the places the player
-    ticked, in the order of _build_steps. Each pays gang contribution, gang points and arnebia."""
+    ticked, in the order of _build_steps. Each pays gang contribution, gang points and arnebia.
+    fire: turret firing's turn in each highland visited (turretfire.Day.along)."""
     t = _Builds(max(0, min(int(cfg.get("construction") or 0), DAILY_BUILDS)))
     trouble: list[str] = []
-    for step in _build_steps(b, t, cfg, check_only):
+    for step in _build_steps(b, t, cfg, check_only, fire):
         if t.finished:
             break
         try:
@@ -1318,5 +1435,10 @@ def secret_room(b: Bot, cfg: dict[str, Any], check_only: bool):
         made >= SHARES_A_DAY
 
 
-DO = {"bank": bank, "pet_rebirth": pet_rebirth, "donation": donation,
-      "construction": construction, "feed": feed, "contribution_chests": contribution_chests, "secret_room": secret_room}
+def firing(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
+    """Each listed turret fires once a day (turretfire.py)."""
+    return turretfire.firing(b, cfg, check_only)
+
+
+DO = {"bank": bank, "pet_rebirth": pet_rebirth, "donation": donation, "construction": construction,
+      "firing": firing, "feed": feed, "contribution_chests": contribution_chests, "secret_room": secret_room}

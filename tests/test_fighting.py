@@ -24,6 +24,7 @@ import pytest
 
 from unclefarmer.clock import CLOCK, StopFlag, Waitable
 from unclefarmer import paths, settings
+from unclefarmer.engine import combat
 from unclefarmer.engine import picking
 from unclefarmer.engine.botparts import fighting
 from unclefarmer.engine.botparts.base import NPC_HP, LosingFight, Respawned, Stopped
@@ -32,7 +33,7 @@ from unclefarmer.engine.botparts.keys import KeysMixin
 from unclefarmer.engine.botparts.walking import WalkingMixin
 from unclefarmer.engine.kills import KillTracker
 from collections.abc import Callable, Iterable, Iterator
-from conftest import as_kind, stand_in
+from conftest import Bot as PickerBot, Clock as PickerClock, Game as PickerGame, as_kind, as_parts, stand_in
 from unclefarmer.engine.combat import Press, SkillBook
 from contextlib import AbstractContextManager
 
@@ -157,9 +158,26 @@ class Pick:
     def gcd_wait(self, now: float) -> bool:
         return self._ready > 0
 
-    def pick(self, snap: dict[str, Any], target: dict[str, Any]) -> Press | str | None:
+    def pick(self, snap: dict[str, Any], target: dict[str, Any], *,
+             target_check: Callable[[combat.Skill], bool] | None = None) -> Press | str | None:
         self.picked.append(target["id"])
+        if isinstance(self._pick, tuple) and target_check is not None:
+            skill = self.skill(self._pick[1]) or {"name": self._pick[1]}
+            if skill.get("role") not in combat.CALM_ROLES and not target_check(skill):
+                return None
+        if self._pick == "j" and target_check is not None and not target_check({"name": "Attack"}):
+            return None
         return self._pick
+
+    def fallback(self, now: float, reaches: Callable[[combat.Skill], bool], *,
+                 target_check: Callable[[combat.Skill], bool] | None = None) -> Press | None:
+        return None
+
+    def extended_mark_shot(self, dist: float, now: float) -> bool:
+        return False
+
+    def reaches(self, s: combat.Skill, dist: float) -> bool:
+        return s.get("range") is None or dist <= s["range"]
 
     def follow_key(self) -> str | None:
         return self._follow_key
@@ -179,6 +197,7 @@ class FakeTracker:
         self.live = live
         self._landed = dict(landed or {})
         self._tagged = set(tagged)
+        self.struck: dict[int, list[tuple[int, float]]] = {}
 
     def update(self, me_id: int) -> list[int]:
         return []
@@ -1328,7 +1347,7 @@ def test_a_switch_to_another_attack_key_waits_out_the_games_switch_gap(clock: Cl
     b.press_slot("j")
     assert b.slept == []                                 # the same key again is never dropped
     b.press_slot("u")
-    assert b.slept == [pytest.approx(0.12)]              # 0.12 s after the last press, not the first
+    assert b.slept == [pytest.approx(0.15)]              # 0.15 s after the last press, not the first
     b.slept.clear()
     clock.now = 10.5
     b.press_slot("shift+u")                              # the self-attack path is another slot...
@@ -1336,7 +1355,7 @@ def test_a_switch_to_another_attack_key_waits_out_the_games_switch_gap(clock: Cl
     clock.now = 10.52
     b.press_slot("r")                                    # not an attack key: no wait, not counted
     b.press_slot("alt+u")                                # Alt presses u's own slot
-    assert b.slept == [pytest.approx(0.10)]
+    assert b.slept == [pytest.approx(0.13)]
 
 
 def test_a_page_turn_makes_the_next_attack_press_wait(clock: Clock) -> None:
@@ -1345,7 +1364,7 @@ def test_a_page_turn_makes_the_next_attack_press_wait(clock: Clock) -> None:
     b.press_slot("j")
     b.note_page_turn()                                   # Caps Lock: j is on another slot now
     b.press_slot("j")
-    assert b.slept == [pytest.approx(0.12)]
+    assert b.slept == [pytest.approx(0.15)]
 
 
 def test_a_good_slot_answer_forgives_the_odd_refusal(clock: Clock) -> None:
@@ -1954,7 +1973,7 @@ def test_hit_until_down_gives_up_a_lost_target(clock: Clock) -> None:
     b.snap = snap
     b._hit_until_down(mob)
     assert b.skip[-1] == clock.now + 30
-    assert b.keys_pressed == ["j", "j", "j"]   # every third press re-selects the target
+    assert b.keys_pressed == []           # a cast must not go to the wrong selected target
     assert any("lost our target" in line for line in b.lines)   # the give-up says why
 
 
@@ -1997,6 +2016,107 @@ def test_a_target_that_steps_past_our_reach_goes_back_to_the_farm_loop(clock: Cl
     assert -1 not in b.skip                    # not written off: the farm loop walks up
     assert clock.now - began < 6.0             # and it did not stand there the whole fight timeout
     assert getattr(b, "follow_stalls", 0) == 0   # no follow attack here to blame
+
+
+@pytest.mark.parametrize("change", ["monster moves", "player moves", "blocked", "gone", "dead", "target switches"])
+def test_fight_rechecks_before_retrying_a_missed_shot(clock: Clock, change: str) -> None:
+    mob = monster(-1, x=119.0)
+    sb = Pick(want_follow=False, pick=("j", "Arcane Shot"),
+              info={"Arcane Shot": {"name": "Arcane Shot", "range": 20, "role": "base_attack"}})
+    b = until_bot(profile(attack_range=20.0, fight_timeout=1.0), sb)
+    b.link = b.a = Link(send="pressed 4")
+    b.agent_slots = True
+    b.entities = [mob]
+    b.stop_event = WaitEvent(clock)
+    b.sleep = clock.advance
+    target = -1
+    blocked = False
+    b.clear_shot = lambda me, mob, mid=None: not blocked
+    b.ui = lambda: {"target": target}
+
+    def cast_report(me: Any) -> None:
+        nonlocal blocked, target
+        if change == "monster moves":
+            mob["x"] = 120.5
+        elif change == "player moves":
+            b.self_["x"] = 98.5
+        elif change == "blocked":
+            blocked = True
+        elif change == "gone":
+            b.entities.clear()
+        elif change == "dead":
+            mob["hp"] = 0
+        elif change == "target switches":
+            target = -2
+
+    sb.read_casts = cast_report
+    b._hit_until_down(mob)
+    assert [cmd for cmd in b.link.sent if cmd.startswith("slot ")] == ["slot 4"]
+    assert sb.refused == []
+    if change == "blocked":
+        assert b.skip[-1] > clock.now
+
+
+def test_fight_does_not_start_a_shot_after_picker_learns_of_a_foreign_kill(clock: Clock) -> None:
+    mob = monster(-1, x=119.0)
+    game = PickerGame(as_kind(PickerClock, clock), ["Arcane Shot"], version=44)
+    sb = SkillBook(as_parts(PickerBot(game)))
+    game.casts.append({"t": int(clock.now * 1000), "caster": 2002, "skill": "Bash", "targets": [[-1, 0]]})
+    b = until_bot(profile(attack_range=20.0, fight_timeout=1.0))
+    b.skillbook = sb
+    b.entities = [mob]
+    b.sleep = clock.advance
+    bursts: list[str] = []
+    b.burst = lambda key, me_id, longest=1.0: (bursts.append(key), True)[1]
+    b._hit_until_down(mob)
+    assert bursts == []
+    assert sb.downed[-1] == clock.now and sb.last_press == 0.0
+
+
+@pytest.mark.parametrize(("distance", "marks", "long_shot"), [(20.5, 0, False), (29.0, 1, True), (30.5, 1, False)])
+def test_hunter_can_follow_up_with_a_marked_shot_when_the_monster_drifts(
+    clock: Clock, distance: float, marks: int, long_shot: bool,
+) -> None:
+    mob = monster(-1, x=119.0)
+    game = PickerGame(as_kind(PickerClock, clock), ["Arcane Shot", "Marked Shot"], version=44)
+    sb = SkillBook(as_parts(PickerBot(game)))
+    b = until_bot(profile(attack_range=19.5, fight_timeout=6.0, press_burst=False))
+    b.skillbook = sb
+    b.entities = [mob]
+    b.sleep = clock.advance
+    arcane, marked = sb.skill("Arcane Shot"), sb.skill("Marked Shot")
+    assert arcane and marked
+
+    def press(k: str, ms: int | None = None) -> None:
+        b.keys_pressed.append(k)
+        if len(b.keys_pressed) == 1:
+            mob["x"] = 100 + distance
+            clock.advance(1.8)  # next attack is due while full upkeep is still deferred
+            sb.pts, sb.pts_at = marks, clock.now
+        else:
+            b.entities.clear()
+
+    b.key = press
+    b._hit_until_down(mob)
+    assert b.keys_pressed == [arcane["key"]] + ([marked["key"]] if long_shot else [])
+
+
+@pytest.mark.parametrize("foreign_hits", [False, True])
+def test_fight_distinguishes_low_hp_from_recent_foreign_damage(clock: Clock, foreign_hits: bool) -> None:
+    mob = monster(-1, x=115.0, hp=20)
+    sb = Pick(want_follow=False, pick=("j", "Aimed Shot"),
+              info={"Aimed Shot": {"name": "Aimed Shot", "range": 20, "cast": 1.0}})
+    b = until_bot(profile(attack_range=20.0, fight_timeout=0.2), sb)
+    b.entities = [mob]
+    b.sleep = clock.advance
+    b.kill_tracker = KillTracker(b.a)
+    if foreign_hits:
+        now = int(clock.now * 1000)
+        b.kill_tracker.struck[-1] = [(now - 600, 500), (now, 20)]
+    bursts: list[str] = []
+    b.burst = lambda key, me_id, longest=1.0: (bursts.append(key), clock.advance(1.0), True)[2]
+    b._hit_until_down(mob)
+    assert bursts == ([] if foreign_hits else ["j"])
 
 
 def test_hit_until_down_presses_the_follow_key_while_walking_in(clock: Clock) -> None:
@@ -2045,12 +2165,12 @@ def test_hit_until_down_leaves_a_monster_the_game_casts_nothing_at(clock: Clock)
     b.skillbook = as_kind(SkillBook, sb)
     b.burst = lambda key, me_id, longest=1.0: (clock.advance(1.0), False)[1]
     b.ui = lambda: {"target": -1}
-    mob = monster(-1, x=105.0)
+    mob = monster(-1, x=105.0, name="poisonous spider")
     b.snap = lambda: {"map": {"id": 5121}, "self": dict(b.self_), "entities": [dict(mob)]}
     b._hit_until_down(mob)
     assert b.skip[-1] == clock.now + b.UNSELECTED_SKIP
     assert sb.refused == ["Arcane Shot"] * b.REFUSED_RUN
-    assert any("won't let us hit Wolf from here" in line for line in b.lines)
+    assert any("the game won't let us hit poisonous spider from here - next one" in line for line in b.lines)
     assert not any("takes no damage" in line for line in b.lines)
 
 
@@ -2355,3 +2475,189 @@ def test_elf_channel_sends_one_key_without_a_burst(channel: str) -> None:
     b, f = press_bot(Pick(cls="Elf", pick=("j", channel)))
     assert b._fight_press(f) is None
     assert b.keys_pressed == ["j"]
+
+
+_DOT_FOLLOW_CASES = [
+    ("Corrosion Spell", "Shadow Arrow", "Skeleton Explosion", ["Enhanced Explosion"]),
+    ("Mind Whip", "Retribution", "Divine Nova", ["Divine Whip"]),
+]
+
+
+@pytest.mark.parametrize(("dot", "base", "follow", "talents"), _DOT_FOLLOW_CASES)
+def test_active_fight_ignores_prior_travel_gaps_for_corrosion_and_mind_whip(
+    clock: Clock, dot: str, base: str, follow: str, talents: list[str],
+) -> None:
+    game = PickerGame(as_kind(PickerClock, clock), [base, dot, follow], talents, gcd=1.2)
+    book = SkillBook(as_parts(PickerBot(game)))
+    base_skill = book.skill(base)
+    assert base_skill is not None
+    for i in range(5):
+        target = -100 - i
+        book.target_id = target
+        book.pressed(base_skill, clock.time())
+        book._fold_cast({
+            "skill": base, "t": int((clock.time() + 0.05) * 1000),
+            "hits": [[target, 3, 100]],
+        }, ME)
+        book.forget_target(target)
+        clock.advance(3.0)
+
+    b = until_bot(profile(attack_range=19.5, fight_timeout=9.0, no_damage_timeout=999.0, no_damage_casts=999))
+    b.skillbook = book
+    mob = monster(-5, x=108.0, hp=200000, maxhp=200000)
+    b.entities = [mob]
+    b.self_.update(hp=100000, maxhp=100000)
+    b.sleep = clock.advance
+    b.stop_event = WaitEvent(clock)
+    def slot_cmd(_k: str) -> str:
+        return "slot"
+
+    b.__dict__["slot_command"] = slot_cmd
+
+    key_names = {x["key"]: x["name"] for page in book.slots.values() for x in page}
+
+    def press(key: str) -> bool:
+        if game.press(key_names[key]) and len(game.casts) == 2:
+            b.entities.clear()
+        return True
+
+    b.__dict__["press_slot"] = press
+    b._hit_until_down(mob)
+
+    assert game.log == [dot, follow]
+    delay = (game.casts[1]["t"] - game.casts[0]["t"]) / 1000.0
+    assert 1.2 <= delay <= 1.6
+
+
+def test_active_gcd_ignores_target_changes_cast_skills_and_late_sends(clock: Clock) -> None:
+    game = PickerGame(as_kind(PickerClock, clock), ["Shadow Arrow", "Corrosion Spell", "Aimed Shot"], gcd=1.2)
+    book = SkillBook(as_parts(PickerBot(game)))
+    shadow = book.skill("Shadow Arrow")
+    aimed = book.skill("Aimed Shot")
+    assert shadow is not None and aimed is not None
+
+    initial = clock.time()
+    for i in range(5):
+        book._fold_cast({"skill": "Shadow Arrow", "t": int((initial + i * 3.0) * 1000), "hits": [[-5, 3, 100]]}, ME)
+    assert book.gcd() == pytest.approx(3.0)
+
+    clock.advance(20.0)
+    start = clock.time()
+    for i in range(5):
+        sent = start + 1.24 * i
+        book.target_id = -5
+        book.pressed(shadow, sent)
+        book._fold_cast({"skill": "Shadow Arrow", "t": round((sent + 0.18) * 1000), "hits": [[-5, 3, 100]]}, ME)
+
+    assert book.gcd() == pytest.approx(1.24)
+    accepted = list(book.paced_gaps or ())
+    assert len(accepted) == 4
+
+    # Late send after idle gap is ignored.
+    late = start + 10.0
+    book.target_id = -5
+    book.pressed(shadow, late)
+    book._fold_cast({"skill": "Shadow Arrow", "t": round((late + 0.18) * 1000), "hits": [[-5, 3, 100]]}, ME)
+    assert book.paced_gaps == accepted
+
+    # Target switch is ignored even if immediately in range.
+    switch = late + 1.24
+    book.target_id = -6
+    book.pressed(shadow, switch)
+    book._fold_cast({"skill": "Shadow Arrow", "t": round((switch + 0.18) * 1000), "hits": [[-6, 3, 100]]}, ME)
+    assert book.paced_gaps == accepted
+
+    # Cast-time skill is excluded from GCD pace samples.
+    cast_at = switch + 1.24
+    book.target_id = -6
+    book.pressed(aimed, cast_at)
+    book._fold_cast({"skill": "Aimed Shot", "t": round((cast_at + 1.50) * 1000), "hits": [[-6, 3, 100]]}, ME)
+    assert book.paced_gaps == accepted
+
+    # Hitting a different mob than aimed clears last_gcd_target without recording a sample.
+    miss_at = cast_at + 2.74
+    book.target_id = -6
+    book.pressed(shadow, miss_at)
+    book._fold_cast({"skill": "Shadow Arrow", "t": round((miss_at + 0.18) * 1000), "hits": [[-7, 3, 100]]}, ME)
+    assert book.paced_gaps == accepted
+    assert book.last_gcd_target is None
+
+    book.forget_the_map()
+    assert book.last_gcd_target is None
+    assert book.burst_sent_at is None
+    assert book.paced_gaps == accepted
+    assert book.gcd() == pytest.approx(1.24)
+
+
+@pytest.mark.parametrize(("dot", "base", "follow", "talents"), _DOT_FOLLOW_CASES)
+def test_periodic_dot_ticks_do_not_confirm_burst_or_shift_gcd(
+    clock: Clock, dot: str, base: str, follow: str, talents: list[str],
+) -> None:
+    game = PickerGame(as_kind(PickerClock, clock), [base, dot, follow], talents)
+    book = SkillBook(as_parts(PickerBot(game)))
+    dot_skill = book.skill(dot)
+    base_skill = book.skill(base)
+    assert dot_skill is not None and base_skill is not None
+    book.target_id = -5
+    at = clock.time()
+    book.pressed(dot_skill, at)
+    book._fold_cast({"skill": dot, "t": int((at + 0.2) * 1000), "hits": [[-5, 3, 0]]}, ME)
+    assert book.press_confirmed
+    first = book.last_cast
+
+    book.pressed(base_skill, at + 1.0)
+    for flag in (8, 16, 24):
+        book._fold_cast({"skill": dot, "t": int((at + 1.1) * 1000), "hits": [[-5, flag | 3, 500]]}, ME)
+    assert book.last_cast == first
+    assert not book.press_confirmed
+
+    b = slot_bot()
+    b.skillbook = book
+    b.stop_event = WaitEvent(clock)
+    def noop_slot(_k: str) -> bool:
+        return True
+
+    b.__dict__["press_slot"] = noop_slot
+    game.casts = [{"skill": dot, "t": int((at + 1.15) * 1000), "caster": ME, "hits": [[-5, 11, 100]]}]
+    book.pressed(dot_skill, at + 2.0)
+    assert b.burst("2", ME, 0.3) is False
+    assert dot in book.pending
+
+
+@pytest.mark.parametrize("blocked_input", [False, True], ids=["slot-switch", "chat-box"])
+def test_burst_records_delayed_first_send_before_sampling(clock: Clock, blocked_input: bool) -> None:
+    skill = "Shadow Arrow"
+    game = PickerGame(as_kind(PickerClock, clock), [skill])
+    book = SkillBook(as_parts(PickerBot(game)))
+    shadow = book.skill(skill)
+    assert shadow is not None
+
+    at = clock.time()
+    book.target_id = -5
+    book.pressed(shadow, at)
+    book._fold_cast({"skill": skill, "t": int((at + 0.2) * 1000), "hits": [[-5, 3, 100]]}, ME)
+
+    clock.advance(1.10)
+    book.pressed(shadow, clock.time())
+
+    b = Bot(link=Link(send="tapped"))
+    b.skillbook = book
+    b.clock = as_kind(Clock, clock)
+    b.stop_event = WaitEvent(clock)
+    def slot_cmd(_k: str) -> str | None:
+        return None if blocked_input else "slot"
+
+    def send_slot(_k: str) -> bool:
+        if blocked_input:
+            return False
+        clock.advance(0.4)
+        return True
+
+    b.__dict__["slot_command"] = slot_cmd
+    b.__dict__["wait_keys_free"] = lambda: clock.advance(0.4)
+    b.__dict__["press_slot"] = send_slot
+
+    game.casts = [{"skill": skill, "t": round((at + 1.53) * 1000), "caster": ME, "hits": [[-5, 3, 100]]}]
+    assert b.burst("2", ME) is True
+    assert book.burst_sent_at == pytest.approx(at + 1.50)
+    assert book.paced_gaps == []

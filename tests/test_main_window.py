@@ -20,7 +20,7 @@ wx = pytest.importorskip("wx")
 
 from unclefarmer import chat, messages, settings, speech, stats, tones  # noqa: E402
 from unclefarmer.gui import main  # noqa: E402
-from unclefarmer.gui.mainparts import games as games_part, results as results_part, runs as runs_part, talk as talk_part  # noqa: E402
+from unclefarmer.gui.mainparts import gamespeech, games as games_part, results as results_part, runs as runs_part, talk as talk_part  # noqa: E402
 from unclefarmer.gui.mainparts.base import LOG_LIMIT, SNAP_FRESH  # noqa: E402
 
 from conftest import returning, stand_in, Clock  # noqa: E402
@@ -608,9 +608,9 @@ def test_results_are_spoken_every_so_often_while_farming(monkeypatch: pytest.Mon
 def test_every_game_is_muted_once_when_its_speech_is_always_off(monkeypatch: pytest.MonkeyPatch) -> None:
     started: list[Callable[[], object]] = []
 
-    def thread(target: Callable[[], object], daemon: bool | None = None) -> SimpleNamespace:
+    def thread(target: Callable[..., object], args: tuple[object, ...] = (), daemon: bool | None = None) -> SimpleNamespace:
         return SimpleNamespace(start=lambda: started.append(target))
-    monkeypatch.setattr(results_part.threading, "Thread", thread)
+    monkeypatch.setattr(gamespeech.threading, "Thread", thread)
     w = Win(games=[(1, "Ali", ""), (2, "Sara", "")], s={"game_speech": "always"})
     w.keep_silent()
     w.keep_silent()
@@ -815,3 +815,182 @@ def test_a_game_that_was_slow_once_comes_back_to_the_list(monkeypatch: pytest.Mo
     window.clock.advance(games_part.UNAVAILABLE_RETRY)
     window.poll()
     assert pinged == [42] and window.games == [(42, "Ali", "Town")] and window.unavailable_agents == {}
+
+
+# ---------------------------------------------------------------- every row follows its character
+def test_a_row_not_selected_follows_switch_account() -> None:
+    bob = settings.character_profile("Bob", 9, "S1")
+    hero = settings.character_profile("Hero", 7, "S1")
+    w: Any = Win(games=[(1, hero, "Tulip City"), (2, hero, "Margit Rainforest")])
+    w.game_list.selection = 0
+    labelled: list[int] = []
+    w.label_games = lambda: labelled.append(1)
+    games_part.GamesMixin._got_names(w, [(1, hero, "Tulip City"), (2, bob, "Tulip City")])  # pyright: ignore[reportPrivateUsage]
+    assert w.games == [(1, hero, "Tulip City"), (2, bob, "Tulip City")] and labelled == [1]
+    games_part.GamesMixin._got_names(w, [(1, None, None)])     # game 2 didn't answer: its row stays
+    assert w.games[1] == (2, bob, "Tulip City")                # (and the selected row is render's)
+
+
+# ---------------------------------------------------------------- a reading older than the game list
+def _hero_reading() -> dict[str, Any]:
+    return {"ok": True, "self": {"name": "Hero", "id": 7}, "map": {"name": "Tulip City"}, "_server": "S1"}
+
+
+def test_after_switch_account_an_older_reading_does_not_bring_the_character_back(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Seen live: half a second after Switch account the game list said nobody, but the poll
+    rendered the reading of a few seconds before and wrote the character back into the row; the
+    arnebia transfer then logged it out again at the login screen and stopped."""
+    hero = settings.character_profile("Hero", 7, "S1")
+    monkeypatch.setattr(games_part, "games", lambda: [(42, None, None)])
+    monkeypatch.setattr(games_part, "agents", lambda: [(9000, 42, "live")])
+    w: Any = Win(games=[(42, hero, "Tulip City")])
+    w.snap = (42, _hero_reading(), w.clock.time())        # read just before the logout
+    w.clock.advance(1.0)
+
+    w.refresh_games()
+
+    assert w.games == [(42, None, None)]
+    assert w.snap is None and w.cached(42, 10.0) is None  # the poll can't render Hero back
+
+
+def test_a_reading_of_the_same_character_survives_a_refresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    hero = settings.character_profile("Hero", 7, "S1")
+    monkeypatch.setattr(games_part, "games", lambda: [(42, hero, "Tulip City")])
+    monkeypatch.setattr(games_part, "agents", lambda: [(9000, 42, "live")])
+    w: Any = Win(games=[(42, hero, "Tulip City")])
+    reading = (42, _hero_reading(), w.clock.time())
+    w.snap = reading
+    w.clock.advance(1.0)
+
+    w.refresh_games()
+
+    assert w.snap == reading                              # nothing to read again
+
+
+def test_a_login_screen_reading_survives_a_refresh_that_says_nobody_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(games_part, "games", lambda: [(42, None, None)])
+    monkeypatch.setattr(games_part, "agents", lambda: [(9000, 42, "live")])
+    w: Any = Win(games=[(42, None, None)])  # pyright: ignore[reportArgumentType]
+    reading = (42, None, w.clock.time())                  # a failed reading: nobody in
+    w.snap = reading
+    w.clock.advance(1.0)
+
+    w.refresh_games()
+
+    assert w.snap == reading
+
+
+def test_a_reading_of_a_game_gone_from_the_list_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
+    hero = settings.character_profile("Hero", 7, "S1")
+    nothing: list[tuple[int, str | None, str | None]] = []
+    monkeypatch.setattr(games_part, "games", lambda: nothing)
+    monkeypatch.setattr(games_part, "agents", lambda: [(9000, 41, "other")][:0])
+    w: Any = Win(games=[(42, hero, "Tulip City")])
+    w.snap = (42, _hero_reading(), w.clock.time())
+    w.clock.advance(1.0)
+
+    w.refresh_games()
+
+    assert w.snap is None
+
+
+def test_a_reading_asked_before_the_list_and_answered_after_it_is_left_out() -> None:
+    """The reading's time is when it was asked: one asked before the logout and answered after
+    the list was read must not land in the cache (the next poll would render it)."""
+    w: Any = Win(games=[(42, None, None)])  # pyright: ignore[reportArgumentType]
+    w.snap_busy = True
+    polled: list[int] = []
+    w.poll = lambda: polled.append(1)
+    asked = w.clock.time()
+    w.clock.advance(1.0)
+    w.games_read = w.clock.time()                         # the list was read meanwhile: nobody
+
+    games_part.GamesMixin._got_snapshot(w, 42, _hero_reading(), asked)
+
+    assert w.snap is None and polled == [] and w.snap_busy is False
+
+
+def test_a_reading_asked_after_the_list_is_kept_with_the_time_it_was_asked() -> None:
+    w: Any = Win(games=[(42, None, None)])  # pyright: ignore[reportArgumentType]
+    w.poll = lambda: None
+    w.games_read = w.clock.time()
+    w.clock.advance(0.5)
+    asked = w.clock.time()
+    w.clock.advance(2.0)                                  # a slow answer
+
+    games_part.GamesMixin._got_snapshot(w, 42, _hero_reading(), asked)
+
+    assert w.snap is not None and w.snap[2] == asked      # logged in after the list: Hero is real
+
+
+def test_the_names_of_every_game_read_before_the_list_are_left_out() -> None:
+    hero = settings.character_profile("Hero", 7, "S1")
+    bob = settings.character_profile("Bob", 9, "S1")
+    w: Any = Win(games=[(1, hero, "Tulip City"), (2, None, None)])  # pyright: ignore[reportArgumentType]
+    w.game_list.selection = 0
+    w.label_games = lambda: None
+    asked = w.clock.time()
+    w.clock.advance(1.0)
+    w.games_read = w.clock.time()                         # game 2 logged out, then the list was read
+
+    games_part.GamesMixin._got_names(w, [(1, hero, "Tulip City"), (2, bob, "Tulip City")], asked)
+
+    assert w.games[1] == (2, None, None) and w.names_busy is False
+    games_part.GamesMixin._got_names(w, [(1, hero, "Tulip City"), (2, bob, "Tulip City")], w.clock.time())
+    assert w.games[1] == (2, bob, "Tulip City")           # a newer reading still updates the row
+
+
+def test_the_windows_own_lines_go_to_the_days_log_file_too() -> None:
+    """A stopped arnebia transfer said why only in the window: the player's log file had nothing."""
+    import os
+    import time
+    from unclefarmer import paths
+    from unclefarmer.gui.mainparts import logpane
+    shown: list[str] = []
+    def append(text: str, speak: bool, run: object) -> None:
+        shown.append(text)
+    w: Any = SimpleNamespace(_append=append)
+    logpane.LogMixin.say(w, "The arnebia transfer stopped: why")
+    logpane.LogMixin.say(w, "Stopping", cast(Any, SimpleNamespace(character="Hero")))
+    with open(os.path.join(paths.LOGS, time.strftime("%Y-%m-%d") + ".log"), encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    assert shown == ["The arnebia transfer stopped: why", "Stopping"]
+    assert lines[-2].endswith("  The arnebia transfer stopped: why") and lines[-1].endswith("  Hero: Stopping")
+
+
+def test_a_slow_game_is_not_read_again_at_once_after_its_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The throttle counts from the answer: a reading that took 3 s is older than 2 s when it comes
+    back, and counting from the question started the next one at once, read after read."""
+    w: Any = Win(games=[(42, None, None)])  # pyright: ignore[reportArgumentType]
+    w.poll = lambda: None
+    started: list[int] = []
+    def thread(target: Callable[[], None], daemon: bool) -> SimpleNamespace:
+        return SimpleNamespace(start=lambda: started.append(1))
+    monkeypatch.setattr(games_part.threading, "Thread", thread)
+    asked = w.clock.time()
+    w.clock.advance(3.0)                                  # a slow game: 3 s for its answer
+    games_part.GamesMixin._got_snapshot(w, 42, None, asked)
+    games_part.GamesMixin.request_snapshot(w, 42)
+    assert started == []                                  # not straight away
+    w.clock.advance(2.5)
+    games_part.GamesMixin.request_snapshot(w, 42)
+    assert started == [1]
+
+
+def test_a_running_game_that_missed_the_list_keeps_its_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A game with a bot running stays in the list when it is slow to answer; its reading stays too."""
+    hero = settings.character_profile("Hero", 7, "S1")
+    none: list[tuple[int, str | None, str | None]] = []
+    monkeypatch.setattr(games_part, "games", lambda: none)                    # it didn't answer this time
+    monkeypatch.setattr(games_part, "agents", lambda: [(9000, 42, "live")])
+    run = FakeRun(42, character="Hero")
+    run.profile = hero  # pyright: ignore[reportAttributeAccessIssue]
+    w: Any = Win(games=[(42, hero, "Tulip City")], runs={42: run})
+    reading = (42, _hero_reading(), w.clock.time())
+    w.snap = reading
+    w.clock.advance(1.0)
+
+    w.refresh_games()
+
+    assert w.games == [(42, hero, None)] and w.snap == reading

@@ -333,3 +333,38 @@ def test_a_monster_only_our_pet_is_killing_is_never_doomed() -> None:
     b.kill_tracker.pet_struck[-4] = 1000
     b.dying_in = lambda e: 0.5
     assert not b.doomed(far, me)
+
+
+# ---------------------------------------------------------------- one death told by two messages
+def test_a_death_told_twice_counts_once_whatever_comes_first() -> None:
+    a = Link()
+    k = KillTracker(a)
+    k.update(ME)
+    a.cast(1000, ME, [(-5, HIT)])
+    a.die(1010, -5)                       # a tick's death, then the cast that also names it
+    assert k.update(ME) == [-5]
+    a.cast(1200, ME, [(-5, HIT)])
+    a.die(1201, -5)
+    assert k.update(ME) == [] and -5 not in k.hit
+
+
+def test_a_death_read_before_our_only_hit_still_counts() -> None:
+    a = Link()
+    k = KillTracker(a)
+    k.update(ME)
+    a.die(1000, -5)                       # the bare death first, read before the cast arrives
+    assert k.update(ME) == []
+    a.cast(1005, ME, [(-5, HIT)])
+    a.die(1006, -5)
+    assert k.update(ME) == [-5]
+
+
+def test_a_monster_number_used_again_counts_again() -> None:
+    a = Link()
+    k = KillTracker(a)
+    k.update(ME)
+    for t in (1000, 2600, 70000):
+        a.cast(t, ME, [(-5, HIT)])
+        a.die(t + 10, -5)
+        assert k.update(ME) == [-5]
+    assert k.counted == {-5: 70010}       # older ones forgotten

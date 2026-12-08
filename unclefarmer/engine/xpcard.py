@@ -20,10 +20,21 @@ So, with the Character settings' ticks:
     bag: farming goes on without a card. None ticked: no card is ever used (a paused one is still
     resumed with the pause tick).
   - xp_card_pause: a running card is paused whenever a farming run travels to another map (to
-    town for potions or repairs, back after a death, home at the end) and when the run ends; it
-    runs again once farming starts on the farm (with either tick on). Never in a dungeon, and not
-    with less than MIN_LEFT seconds left: the pause would cost more than it keeps.
+    town for potions or repairs, back after a death, home at the end), the moment the game puts
+    us out of a dungeon (farming, or following a player), and when the run ends; it runs again
+    once farming starts on the farm (with either tick on). Never in a dungeon, and not with less
+    than MIN_LEFT seconds left: the pause would cost more than it keeps.
 Whatever fails is said once and tried again after a rest; it never turns itself off for the run.
+
+Dungeons (told by a player who farms them, 2026-11-28):
+  - The game runs a paused card again by itself the moment we enter any dungeon, so nothing is
+    pressed for it at the door or inside (a resume at the door only spent the card on the walk in).
+  - An experience dungeon's experience comes from its kills: with no card running, a ticked one is
+    used at the first look inside - the waits between looks are cleared on the way in.
+  - Any other dungeon gives its experience only when its end chest is opened ("Treasure chest
+    belongs to <us>", engine/dungeonhold.py): no new card while it is farmed, and with none
+    running, a ticked one is used just before that chest (before_chest).
+  - The card can't be paused inside; it is paused as soon as the game has put us out (left_dungeon).
 
 A sheet with no card on it is not always the truth. Inside a dungeon, where a pause is invalid, the
 sheet showed no card while one ran (two players' nights, 2026-11-19 and -20, in Scorpion Cave):
@@ -46,6 +57,7 @@ if TYPE_CHECKING:
     from .bot import Bot
 
 AGENT = 60                # the agent that reads the card off the sheet and sends `xpbonus`
+INSIDE_AGENT = 74         # the agent that reads it inside a dungeon too (its entry is worded otherwise there)
 CARD = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*x\s+experience acceleration card\s*$", re.I)
 LOOK_EVERY = 20.0         # seconds between looks at the card while farming
 FRESH = 10                # seconds old a sheet may be for a pause or resume (the agent takes 15)
@@ -68,6 +80,9 @@ class Cards:
     until: float = 0.0            # when the card last seen running ends (clock time; 0: none seen)
     paused_seen: bool = False     # the last card seen was paused
     blind_until: float = 0.0      # a card used that the sheet didn't show: no other before this
+    map: int | None = None        # the map of the last farm look: a dungeon entered since is looked at at once
+    fresh_look: bool = False      # the next farm look reads a new sheet (just inside a dungeon)
+    seen_outside: bool = False    # a sheet read outside a dungeon this run said what card there is
     said: set[str] = field(default_factory=lambda: set())   # reasons already logged once
 
 
@@ -156,8 +171,35 @@ def _sheet(b: Bot, fresh: bool) -> dict[str, Any] | None:
     return sheet
 
 
+XP = "xp"                 # an experience dungeon: its kills give the experience
+CHEST = "chest"           # any other dungeon: only its end chest gives the experience
+
+
+def dungeon_map(mid: int | None) -> bool:
+    """A dungeon's map: one the data calls a dungeon, or one the bot never leaves by itself
+    (dungeonhold) - the experience dungeons whose maps are "instance" in the data too."""
+    if mid is None:
+        return False
+    from . import dungeonhold
+    return atlas.kind(mid) == "dungeon" or dungeonhold.kept(mid) == "dungeon"
+
+
 def in_dungeon(b: Bot) -> bool:
-    return bool(getattr(b, "in_instance", False)) or atlas.kind(b.map_id()) == "dungeon"
+    """Farming a dungeon, or standing in one."""
+    return bool(getattr(b, "in_instance", False)) or dungeon_map(b.map_id())
+
+
+def dungeon_kind(b: Bot) -> str | None:
+    """XP or CHEST for the dungeon we are in, None outside one. A dungeon is CHEST only when it is
+    one the bot keeps to (dungeonhold) and not one of the experience dungeons; anything else farmed
+    as a dungeon gives its experience by its kills, as before."""
+    if not in_dungeon(b):
+        return None
+    from . import dungeon, dungeonhold
+    mid = b.map_id()
+    if dungeonhold.kept(mid) == "dungeon" and dungeon.cave_of(mid) is None:
+        return CHEST
+    return XP
 
 
 def _note(b: Bot, st: Cards, card: dict[str, Any] | None) -> None:
@@ -169,8 +211,10 @@ def _note(b: Bot, st: Cards, card: dict[str, Any] | None) -> None:
     if card["bonus"] > 0:
         st.paused_seen = bool(card["paused"])
         st.until = 0.0 if card["paused"] else now + max(0, int(card["seconds"]))
-    elif not in_dungeon(b):
-        st.until, st.paused_seen = 0.0, False
+    if not in_dungeon(b):
+        st.seen_outside = True
+        if card["bonus"] <= 0:
+            st.until, st.paused_seen = 0.0, False
 
 
 def _look(b: Bot, st: Cards, fresh: bool) -> dict[str, Any] | None:
@@ -184,9 +228,19 @@ def _have_one(b: Bot, st: Cards, now: float) -> bool:
     (for its half hour), or, inside a dungeon, the last one seen (paused, or with time left)."""
     if now < st.blind_until:
         return True
-    if in_dungeon(b) and (st.paused_seen or now < st.until):
+    if not in_dungeon(b):
+        return False
+    if st.paused_seen or now < st.until:
         _once(b, st, "dungeon blind", _("the character sheet shows no experience card inside the dungeon - "
                                         "keeping the one we have, not using another"))
+        return True
+    version = int(getattr(b, "agent_version", 0) or 0)
+    if version and version < INSIDE_AGENT and not st.seen_outside:
+        # this agent's sheet never shows a card inside, and no sheet outside said there is none:
+        # a card running (or paused, run again on the way in) would get a second one on top
+        _once(b, st, "blind inside", _("this game's agent can't read the experience card inside a dungeon, and "
+                                       "none was read before coming in - not using one here (restart the game "
+                                       "so the new agent loads)"), speak=True)
         return True
     return False
 
@@ -199,35 +253,96 @@ def on_farm(b: Bot, now: float | None = None) -> None:
         return
     st = state(b)
     now = b.clock.time() if now is None else now
+    _came_in(b, st)
     if now < st.next_look or now < st.rest_until or not _usable(b, st):
         return
     st.next_look = now + LOOK_EVERY
-    card = _look(b, st, fresh=False)
+    card = _look(b, st, fresh=st.fresh_look)
+    st.fresh_look = False
+    if card is None:
+        _once(b, st, "unknown", _("can't read the experience card from the character sheet yet"))
+        return
+    if card["bonus"] > 0:
+        # (inside a dungeon the game runs a paused card by itself; one still shown paused is run
+        # again here too, except where only the end chest gives experience: before_chest does it)
+        if card["paused"] and dungeon_kind(b) != CHEST:
+            _toggle(b, st, "resume", _("back on the farm"))
+        return
+    if not keep or _have_one(b, st, now):
+        return
+    if dungeon_kind(b) == CHEST:
+        _once(b, st, "chest %s" % b.map_id(),
+              _("in {map}: no experience card used until its end chest - the dungeon's experience comes "
+                "with the chest", map=atlas.label(b.map_id())))
+        return
+    _use(b, st, keep)
+
+
+def _came_in(b: Bot, st: Cards) -> None:
+    """A dungeon entered since the last farm look: look at once, on a new sheet. The waits are
+    cleared (the look every LOOK_EVERY, and a rest after "none in the bag" or a failure): with no
+    card running, an experience dungeon's card starts at its first look, not up to ten minutes into
+    its fifteen."""
+    here = b.map_id()
+    if here == st.map:
+        return
+    st.map = here
+    if in_dungeon(b):
+        st.next_look = st.rest_until = 0.0
+        st.fresh_look = True
+
+
+def before_the_door(b: Bot) -> None:
+    """At a dungeon's door: only a look at the card (nothing pressed - the game runs a paused one by
+    itself as we go in, and a resume here spent it on the walk in). What it shows is what the
+    dungeon's looks go by when the sheet inside can't show the card (an agent before INSIDE_AGENT)."""
+    keep, pause = wanted(b.p)
+    if not (keep or pause):
+        return
+    st = state(b)
+    if _usable(b, st):
+        _look(b, st, fresh=True)
+
+
+def before_chest(b: Bot) -> None:
+    """Just before opening our own end chest of a dungeon that gives its experience with it: with
+    kinds ticked and no card running, the strongest ticked one in the bag is used now. A card the
+    sheet shows running (paused ones run again in a dungeon by themselves) is left as it is, and a
+    sheet that can't be read uses nothing: a second card adds its half hour to one already there.
+    One still shown paused (the game didn't run it on the way in) runs again now, with either tick on."""
+    keep, pause = wanted(b.p)
+    if not (keep or pause) or dungeon_kind(b) != CHEST:
+        return
+    st = state(b)
+    if not _usable(b, st):
+        return
+    card = _look(b, st, fresh=True)
     if card is None:
         _once(b, st, "unknown", _("can't read the experience card from the character sheet yet"))
         return
     if card["bonus"] > 0:
         if card["paused"]:
-            _toggle(b, st, "resume", _("back on the farm"))
+            _toggle(b, st, "resume", _("for the experience of the end chest"))
         return
-    if keep and not _have_one(b, st, now):
-        _use(b, st, keep)
+    if not keep or _have_one(b, st, b.clock.time()):
+        return
+    st.said.discard("none")        # the chest is worth saying it again: no card for its experience
+    if _use(b, st, keep):
+        b.log(_("for the experience of the end chest"))
 
 
-def at_the_door(b: Bot) -> None:
-    """Before a dungeon's door, where its timer isn't running yet: a paused card runs again now,
-    not at the farm loop's first look inside (the fresh sheet, the press and the sheet showing it
-    are about a second of standing there). A new card is never used here: turned away at the door
-    (the day's visit used up by hand), it would run for nothing - on_farm starts it inside."""
-    keep, pause = wanted(b.p)
-    if not (keep or pause):
+def left_dungeon(b: Bot, why: str) -> None:
+    """The game has just put us out of a dungeon (its timer, its end chest, a death): a running card
+    is paused at once, with xp_card_pause on, instead of at the next trip or the end of the run. A
+    move on to the next part of the same dungeon is still inside: nothing then. One try, whatever
+    rest an earlier failure left: this is the moment that matters."""
+    if not wanted(b.p)[1] or in_dungeon(b):
         return
     st = state(b)
-    if b.clock.time() < st.rest_until or not _usable(b, st):
+    if not _usable(b, st):
         return
-    card = _look(b, st, fresh=False)
-    if card is not None and card["bonus"] > 0 and card["paused"]:
-        _toggle(b, st, "resume", _("going into a dungeon"))
+    st.rest_until = 0.0
+    _pause_running(b, st, why, fresh_first=True)
 
 
 def away(b: Bot, why: str) -> None:
@@ -237,10 +352,20 @@ def away(b: Bot, why: str) -> None:
     st = state(b)
     if b.clock.time() < st.rest_until or not _usable(b, st) or in_dungeon(b):
         return
-    card = _look(b, st, fresh=False)
-    if card is None or card["bonus"] <= 0 or card["paused"]:
-        return                     # nothing running (the sheet after every kill says so)
-    card = _look(b, st, fresh=True)
+    _pause_running(b, st, why, fresh_first=False)
+
+
+def _pause_running(b: Bot, st: Cards, why: str, fresh_first: bool) -> None:
+    """Pause the card a fresh sheet shows running, unless it is nearly over. fresh_first: the last
+    sheet isn't trusted to say nothing runs (it may come from inside the dungeon just left)."""
+    if fresh_first:
+        card = card_of(b.refresh_sheet(force=True))   # read now: not even a few seconds old
+        _note(b, st, card)
+    else:
+        card = _look(b, st, fresh=False)
+        if card is None or card["bonus"] <= 0 or card["paused"]:
+            return                 # nothing running (the sheet after every kill says so)
+        card = _look(b, st, fresh=True)
     if card is None or card["bonus"] <= 0 or card["paused"]:
         return
     if card["seconds"] < MIN_LEFT:
@@ -290,6 +415,13 @@ def _toggle(b: Bot, st: Cards, want: str, why: str) -> bool:
 def _use(b: Bot, st: Cards, kinds: list[float]) -> bool:
     """A card of the strongest ticked kind in the bag, then the sheet read until it runs. True when
     it does. Ticked kinds only: a stronger card in the bag is never used in their place."""
+    from . import restarts         # here: restarts uses the menus, which the Bot is part of
+    at = restarts.soon(b)
+    if at is not None:
+        _once(b, st, "restart %d" % at, _("no experience card started: the server restarts at {time}, which wipes it",
+                                          time=restarts.hour(at)))
+        st.rest_until = b.clock.time() + REST
+        return False
     found = [c for c in cards_in(b.bag_rows()) if round(c[0], 2) in kinds]
     if not found:
         if len(kinds) == 1:

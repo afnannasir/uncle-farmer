@@ -27,6 +27,13 @@ boolean) and game.i.a(int, short, int, boolean) read with javap 2026-11-11):
     does (corpse_walk), within WALK_REACH and WALK_STEPS; the player can turn that off.
   - The harvest comes back as our own cast of the skill (IN op=41); the game says "lack of
     vitality" when the day's Vitality is used up.
+  - Any fresh corpse can be harvested, whoever killed it, as long as nobody harvested it first
+    (a player, 2026-11-29). With corpse_all the bot takes the other players' corpses in sight too,
+    OTHERS_MOST of them after each kill of ours at most, so a field full of corpses never keeps it
+    from fighting; each one is fresh for FRESH seconds from when we first saw it dead, and only
+    within OTHERS_REACH of us: a monster's corpse is gone in a few seconds anyway (the same
+    player), and longer walks would carry us off our spot. One harvested by another player while
+    our cast waited is no miss of ours.
 
 So, between fights and with nothing attacking us or our pet: the nearest fresh corpse of a
 monster we killed in the last minute gets the skill, once per corpse - one within harvesting range
@@ -61,6 +68,10 @@ WAIT = 3.0                # seconds a cast has to bring its report
 LOOK = 0.25               # seconds between looks while waiting
 MISSES = 4                # casts in a row the game never answered: say so and rest
 REST = 300.0              # seconds before trying again after that, or after the agent couldn't
+OTHERS_MOST = 8           # other players' corpses tried after each kill of ours (corpse_all)
+OTHERS_REACH = 10.0       # tiles (straight) to another's corpse we go for: a monster's corpse is gone in a
+                          # few seconds (a player, 2026-11-29), and a long walk would carry us off our spot
+NPC_HP = 20_000_000       # a town NPC's HP (base.NPC_HP): never a corpse
 
 
 @dataclass
@@ -78,6 +89,11 @@ class Harvest:
     walked: int = 0               # corpses we walked up to
     far: dict[int, float] = field(default_factory=lambda: {})    # corpse id -> its kill, left as too far
     left: dict[str, int] = field(default_factory=lambda: {})     # why a corpse of ours was left -> times
+    seen_dead: dict[int, float] = field(default_factory=lambda: {})   # another's corpse -> first seen dead
+    alive: dict[int, float] = field(default_factory=lambda: {})       # monster id -> last seen alive
+    map_id: Any = None            # the map these ids are of (ids mean nothing on another map)
+    others: int = 0               # other players' corpses tried since our last kill
+    kills_at: int = 0             # our kill count when `others` was last reset
 
 
 def state(b: Bot) -> Harvest:
@@ -102,6 +118,18 @@ def walks(b: Bot) -> bool:
     return bool(b.p.get("corpse_walk", True))
 
 
+def every(b: Bot) -> bool:
+    """The other players' fresh corpses are taken too (profile corpse_all, off by default)."""
+    return bool(b.p.get("corpse_all", False))
+
+
+def _theirs(e: dict[str, Any]) -> bool:
+    """A monster's corpse (0 HP, with HP to have had): not loot on the ground (no HP), not a town
+    NPC, a pet, a player or a summon."""
+    most = e.get("maxhp") or 0
+    return e.get("kind") == "monster" and e.get("hp") == 0 and 0 < most < NPC_HP
+
+
 def corpse(b: Bot, snap: dict[str, Any], st: Harvest, now: float) -> dict[str, Any] | None:
     """The fresh corpse (0 HP) of a monster we killed in the last FRESH seconds, not tried since
     that kill: the nearest within REACH, cast at from where we stand; else, when we walk to
@@ -111,28 +139,63 @@ def corpse(b: Bot, snap: dict[str, Any], st: Harvest, now: float) -> dict[str, A
     if "x" not in me:
         return None
     fresh = sorted(_fresh(b, snap, st, now), key=lambda de: de[0])
-    if fresh and fresh[0][0] <= REACH:
-        return fresh[0][1]
+    here = [e for d, e in fresh if d <= REACH]
+    if here:                      # from where we stand: ours first
+        return next((e for e in here if ours(b, int(e["id"]))), here[0])
     return _to_walk_to(b, snap, st, now, fresh)
 
 
 def _fresh(b: Bot, snap: dict[str, Any], st: Harvest, now: float) -> list[tuple[float, dict[str, Any]]]:
-    """(tiles from us, corpse) for each fresh corpse of our kills not tried since that kill."""
+    """(tiles from us, corpse) for each fresh corpse of our kills not tried since that kill, and
+    with corpse_all each other fresh corpse in sight not tried since we first saw it dead (while
+    this fight's OTHERS_MOST aren't used up)."""
     me: dict[str, Any] = snap["self"]
     counted: dict[int, float] = getattr(b, "counted", {}) or {}
+    others = every(b) and st.others < OTHERS_MOST
     out: list[tuple[float, dict[str, Any]]] = []
     rows: list[dict[str, Any]] = snap.get("entities", [])
     for e in rows:
         if e.get("id") is None:
             continue
         mid = int(e["id"])
-        killed = counted.get(mid)
-        if killed is None or now - killed > FRESH or e.get("hp") != 0 or e.get("kind") == "npc":
+        if e.get("hp") != 0:
+            st.seen_dead.pop(mid, None)         # alive (an id the game gave a new monster): not a corpse
+            if every(b) and (e.get("hp") or 0) > 0:
+                st.alive[mid] = now
             continue
-        if st.done.get(mid, -math.inf) >= killed:
+        if e.get("kind") == "npc":
+            continue
+        since = _since(st, mid, counted.get(mid), e, now, others)
+        if since is None or now - since > FRESH:
+            continue
+        d = math.hypot(e["x"] - me["x"], e["y"] - me["y"])
+        if not ours(b, mid) and d > OTHERS_REACH:
+            continue
+        if st.done.get(mid, -math.inf) >= since:
             continue              # tried since this kill (an id the game reuses dies again later)
-        out.append((math.hypot(e["x"] - me["x"], e["y"] - me["y"]), e))
+        out.append((d, e))
     return out
+
+
+def _since(st: Harvest, mid: int, killed: float | None, e: dict[str, Any], now: float, others: bool) -> float | None:
+    """When this corpse became one: our kill's time, or for another's (others) when we first saw
+    it dead; None for one we don't take."""
+    if killed is not None:
+        if now - killed <= FRESH:
+            return killed
+        if st.alive.get(mid, -math.inf) <= killed:
+            return None           # still our old corpse (tried, or left): never taken again as another's
+    if not _theirs(e):
+        return None
+    seen = st.seen_dead.setdefault(mid, now)    # noted even past the cap: its freshness keeps counting
+    return seen if others else None
+
+
+def ours(b: Bot, mid: int) -> bool:
+    """A corpse of our own kill of the last FRESH seconds (an id we killed long ago may be someone
+    else's kill now: the game reuses ids)."""
+    killed = (getattr(b, "counted", {}) or {}).get(mid)
+    return killed is not None and b.clock.time() - killed <= FRESH
 
 
 def _to_walk_to(b: Bot, snap: dict[str, Any], st: Harvest, now: float,
@@ -144,7 +207,8 @@ def _to_walk_to(b: Bot, snap: dict[str, Any], st: Harvest, now: float,
     counted: dict[int, float] = getattr(b, "counted", {}) or {}
     keep = b.p.get("boss_distance", 40)
     boss_list = bosses.in_sight(snap) if walk and keep else []
-    near: tuple[float, dict[str, Any]] | None = None
+    mine = bosses.player_no_go(b)
+    near: tuple[tuple[bool, float], dict[str, Any]] | None = None     # (not ours, steps): ours first
     for d, e in further:
         if not walk:
             why = _("too far to harvest from where we stand, and walking to corpses is off")
@@ -152,15 +216,18 @@ def _to_walk_to(b: Bot, snap: dict[str, Any], st: Harvest, now: float,
             why = _("further off than we walk for a corpse")
         elif boss_list and bosses.too_close(e, boss_list, keep):
             why = _("near a boss")
+        elif mine and not bosses.clear_of((e["x"], e["y"]), mine):
+            why = _("in a no-go circle of this spot")
         else:
             steps = b.walk_dist(snap, e, WALK_STEPS)
             if steps <= WALK_STEPS:
-                if near is None or steps < near[0]:
-                    near = (steps, e)
+                key = (not ours(b, int(e["id"])), steps)
+                if near is None or key < near[0]:
+                    near = (key, e)
                 continue
             why = _("further off than we walk for a corpse")
         mid = int(e["id"])
-        killed = counted.get(mid, now)
+        killed = counted[mid] if ours(b, mid) else st.seen_dead.get(mid, now)
         if st.far.get(mid, -math.inf) < killed:
             st.far[mid] = killed
             _left(b, st, why, e)
@@ -198,8 +265,12 @@ def _ready(b: Bot, st: Harvest, now: float) -> bool:
         return False
     if not st.told:
         st.told = True
-        b.log(_("{skill} on our kills while Vitality lasts ({n} now)", skill=_(st.skill),
-                n=v if v is not None else _("unknown")))
+        n = v if v is not None else _("unknown")
+        if every(b):
+            b.log(_("{skill} on every fresh corpse in sight, ours first and up to {most} others after each kill, "
+                    "while Vitality lasts ({n} now)", skill=_(st.skill), most=OTHERS_MOST, n=n))
+        else:
+            b.log(_("{skill} on our kills while Vitality lasts ({n} now)", skill=_(st.skill), n=n))
     return True
 
 
@@ -207,6 +278,35 @@ def _over(b: Bot, st: Harvest, why: str) -> None:
     st.off = why
     skill = _(st.skill) if st.skill else _("corpse harvesting")
     b.log(_("{why} - no more {skill} this run ({n} done)", why=why, skill=skill, n=st.harvested), speak=True)
+
+
+def _new_kill_or_map(b: Bot, st: Harvest, snap: dict[str, Any]) -> None:
+    """A kill of ours since the last look: OTHERS_MOST more of the others' corpses. Another map:
+    its ids are other monsters, so what we saw dead or alive here is forgotten."""
+    kills = int(getattr(b, "kills", 0) or 0)
+    if kills != st.kills_at:
+        st.kills_at, st.others = kills, 0
+    m: Any = snap.get("map")
+    map_id: object = m
+    if isinstance(m, dict):
+        row: dict[str, object] = m   # pyright: ignore[reportUnknownVariableType]
+        map_id = row.get("id")
+    if map_id != st.map_id:
+        st.map_id = map_id
+        st.seen_dead.clear()
+        st.alive.clear()
+
+
+def _prune(st: Harvest, now: float) -> None:
+    """Keep the per-corpse notes small over a long run."""
+    if len(st.done) > 500:
+        st.done = {k: t for k, t in st.done.items() if now - t < FRESH}
+    if len(st.far) > 500:
+        st.far = {k: t for k, t in st.far.items() if now - t < FRESH}
+    if len(st.seen_dead) > 500:
+        st.seen_dead = {k: t for k, t in st.seen_dead.items() if now - t < FRESH}
+    if len(st.alive) > 2000:
+        st.alive = {k: t for k, t in st.alive.items() if now - t < 10 * FRESH}
 
 
 def harvest(b: Bot, snap: dict[str, Any]) -> bool:
@@ -221,14 +321,14 @@ def harvest(b: Bot, snap: dict[str, Any]) -> bool:
         return False
     if b.attackers() or b.pet_attackers():
         return False              # fights first
+    _new_kill_or_map(b, st, snap)
     got = corpse(b, snap, st, now)
     if got is None or not _ready(b, st, now):
         return False
     st.done[got["id"]] = now
-    if len(st.done) > 500:
-        st.done = {k: t for k, t in st.done.items() if now - t < FRESH}
-    if len(st.far) > 500:
-        st.far = {k: t for k, t in st.far.items() if now - t < FRESH}
+    if not ours(b, int(got["id"])):
+        st.others += 1
+    _prune(st, now)
     me: dict[str, Any] = snap.get("self") or {}
     if math.hypot(got["x"] - me["x"], got["y"] - me["y"]) > REACH:
         walked = _walk_up(b, st, got)
@@ -268,6 +368,11 @@ def _await(b: Bot, st: Harvest, got: dict[str, Any], since: int, me_id: int | No
             return
         if b.attackers():
             return                # something came at us: the fight first, this corpse is left
+    now_e = next((e for e in b.snap().get("entities", []) if e.get("id") == got["id"]), None)
+    if now_e is None or now_e.get("hp") != 0:
+        # harvested by someone else meanwhile (a race for another's corpse), or gone: no miss of ours
+        _left(b, st, _("harvested by someone else, or dried, before we got there"), got)
+        return
     st.misses += 1
     if st.misses >= MISSES:
         st.misses = 0

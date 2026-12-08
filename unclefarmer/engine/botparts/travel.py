@@ -12,9 +12,21 @@ from typing import Any, cast
 
 from ... import atlas, dungeons, jsonio, knowledge, travel
 from ...i18n import _
-from .. import beasts, combat, combos, keyslots, teleskill, xpcard
+from .. import beasts, combat, combos, dungeonhold, keyslots, ridedoor, teleskill, xpcard
 from .base import (CONFIRM, STOPPING, NoWay, Stopped, note_failure)
 from .parts import as_bot, Parts
+
+
+class _Cab:
+    """A cable car being ridden (TravelMixin.wait_ride): its door and the cabin cell short of it
+    (ridedoor.door), whether we walked up there yet, and the sound cursor (None: no sound to hear)."""
+
+    def __init__(self, mid: int, found: tuple[tuple[int, int], tuple[int, int] | None] | None) -> None:
+        self.mid = mid
+        self.door: tuple[int, int] | None = found[0] if found else None
+        self.wait_at: tuple[int, int] | None = found[1] if found else None
+        self.near = False
+        self.cursor: int | None = None
 
 
 WaysOut = dict[int, tuple[int, tuple[float, float]]]
@@ -59,6 +71,26 @@ def rides_too_high(b: object) -> dict[int, int]:
     return cast("dict[int, int]", got)
 
 
+def rides_above(b: Any, legs: list[dict[str, Any]], level: int) -> set[Any]:
+    """The rides on this way that take only a higher level than ours (0: not known), each said once a
+    run. They are left out of the plan being made alone: a level gained opens them."""
+    if level <= 0:
+        return set()
+    needs = {t["id"]: travel.ride_level(t) for t in travel.transports()}
+    above = [leg for leg in legs if leg["do"] == "npc" and needs.get(leg["id"], 0) > level]
+    told: set[Any] = b.__dict__.setdefault("told_too_high", set())
+    for leg in above:
+        if leg["id"] not in told:
+            told.add(leg["id"])
+            say_too_high(b, leg, needs[leg["id"]])
+    return {leg["id"] for leg in above}
+
+
+def say_too_high(b: Any, leg: dict[str, Any], need: int) -> None:
+    b.log(_("the {npc} on {map} takes only level {n} and above - going another way",
+            npc=leg["npc"], map=atlas.label(leg["map"]), n=need), speak=True)
+
+
 def note_way_out(b: object, inside: int, to_map: int, cell: tuple[float, float]) -> None:
     """Remember that leaving map `inside` puts us on to_map at cell (where we came in from)."""
     known = ways_out(b)
@@ -68,7 +100,16 @@ def note_way_out(b: object, inside: int, to_map: int, cell: tuple[float, float])
 
 class TravelMixin(Parts):
     traveling: bool
-    RIDE_TRIES = 2        # a transport NPC that fails this often in one trip is left out of it
+    RIDE_TRIES = 3        # a transport NPC that fails this often in one trip is left out of it (as talk())
+    BOARD_WAIT = 5.0      # seconds with no menu up and no map change before a ride is taken as failed:
+                          # boarding comes 0.10-0.15 s after the menu closes (measured live, cable cars
+                          # and airships, 2026-11-29); 15 s at most while a menu stays up
+    # Seconds a stone (the hearthstone, a teleport stone) is given to change the map. Stones take us
+    # at once - only the Mage's and the Elf's teleport spells channel (said by a player,
+    # 2026-11-25) - so this only covers the new map loading. It was 25 s for the hearthstone (30 as
+    # a trip's leg) and 15 for the other stones: a stone the game didn't take kept the character
+    # standing that long, up to three times.
+    STONE_WAIT = 8.0
     SPELL_TRIES = 3       # a teleport skill broken off (a hit, no menu) this often in one trip is left out
     # Longest wait on a ride map (atlas.is_ride) for the game to move us on: flights took about
     # 25 s and cable cars 37 s in the logs; well past that the ride has gone wrong.
@@ -102,10 +143,16 @@ class TravelMixin(Parts):
                 self.key(key)
             elif not self.use_item(item):
                 return False
-            self.last_hp = self.me().get("hp")   # a hit from now on interrupts the cast, not an older one
-            deadline = self.clock.time() + 25
+            # the hearthstone is an item, not a spell: no cast for a hit to break (said by a player,
+            # 2026-11-25). Waiting stopped at the first hit, fought back and used it again - and the
+            # bot's own fighting back may well be what kept it from taking us home. Hit while it
+            # waits, it drinks (and notices a death) but presses no attack
+            self.last_hp = self.me().get("hp")
+            deadline = self.clock.time() + self.STONE_WAIT
             while self.clock.time() < deadline:
                 self.sleep(0.5)
+                if self.hit(self.me()):
+                    self.look_after()
                 if self.map_id() != start:
                     if self.settled_map() == start:
                         me = self.me()
@@ -114,9 +161,7 @@ class TravelMixin(Parts):
                     self.log(_("home: {map}", map=atlas.label(self.map_id())), speak=True)
                     self.learn_hearth_home()
                     return True
-                if self.hit(self.me()):
-                    break            # the cast was interrupted by an attack
-            self.fight_back()
+            self.fight_back()        # still here after all that time: whatever hits us first
         self.log(_("the hearthstone didn't take me home"), speak=True)
         return False
 
@@ -161,6 +206,9 @@ class TravelMixin(Parts):
             # a farming run leaving the monsters (town, back after a death, home): no experience
             # to make on the way, so a running experience card is paused (xp_card_pause)
             xpcard.away(as_bot(self), _("going to {map}", map=atlas.label(dst)))
+        tally = getattr(self, "tally", None)
+        if tally is not None and dst != self.map_id():
+            tally.leave_map(self.map_id())       # the results: no trip is farming time
         avoid: set[Any] = set(travel.kept_off(self.p))      # the rides the profile switches off
         was = getattr(self, "traveling", False)   # a chores run or a survey keeps it on round this
         self.traveling = True
@@ -185,6 +233,11 @@ class TravelMixin(Parts):
                 continue
             if mid == dst and cell is None:
                 return
+            if mid != dst and dungeonhold.kept(mid) and dungeonhold.applies(as_bot(self)):
+                # never out of a dungeon (or a wedding hall) by our own doing: the game moves us out
+                dungeonhold.hold(as_bot(self), mid, dst)
+                said = None
+                continue
             self.restock_on_the_way()
             if self.map_id() != mid:
                 continue          # the restock walked us elsewhere: plan from there
@@ -199,9 +252,7 @@ class TravelMixin(Parts):
             said = steps[1:]
             # a leg into Polson Wetland, or across it, on the way somewhere else: on a beast first
             crossing = dst != POISON_MAP and POISON_MAP in (mid, legs[0].get("dest"))
-            if crossing:
-                self._ride_into_poison(leaving=mid == POISON_MAP)
-            self.crossing_poison = crossing
+            self.crossing_poison = self._ride_into_poison(leaving=mid == POISON_MAP) if crossing else False
             try:
                 if self._take_leg_noting(legs[0], avoid, failed):
                     return
@@ -240,16 +291,16 @@ class TravelMixin(Parts):
         self.log(_("Polson Wetland: Poison Immunity isn't activated - its ground poisons us whenever "
                    "we are off a fusion beast, and every fight there is on foot"), speak=True)
 
-    def _ride_into_poison(self, leaving: bool = False) -> None:
+    def _ride_into_poison(self, leaving: bool = False) -> bool:
         """Crossing Polson Wetland without Poison Immunity: get on a fusion beast (any kind) before
         the step in, waiting out the server's combat time if a fight was just over. Stopped when
         none will go on: walking through on foot would poison us the whole way. Already on it
-        (leaving): one try, and out either way - standing still waiting is worse."""
+        (leaving): one try, and out either way - standing still waiting is worse. Returns True only
+        when we actually must cross on a beast without fighting back."""
         if self.poison_immune():
-            return
+            return False
         if leaving:
-            beasts.ride_any(as_bot(self))
-            return
+            return beasts.ride_any(as_bot(self))
         end = self.clock.time() + POISON_MOUNT_WAIT
         while not beasts.ride_any(as_bot(self)):
             if self.clock.time() >= end:
@@ -258,6 +309,7 @@ class TravelMixin(Parts):
                 self.log(why, speak=True)
                 raise Stopped(why)
             self.sleep(2.0)
+        return True
 
     def _take_leg_noting(self, leg: dict[str, Any], avoid: set[Any], failed: dict[Any, int]) -> bool:
         """_take_leg, remembering how each map we can't plan out of (a gang base, a dungeon) was
@@ -298,14 +350,20 @@ class TravelMixin(Parts):
             legs = travel.plan(mid, (me["x"], me["y"]), dst, goal_cell, transport=False, avoid=avoid,
                                bag=[], items=False)
         if legs is None:
-            rides, off = travel.ride_rules(self.p, int(me.get("level") or 0))
-            legs = travel.plan(mid, (me["x"], me["y"]), dst, goal_cell,
-                           transport=rides, avoid=avoid | off | set(rides_too_high(self)),
-                           vip=rides_free(self), bag=bag,
-                           hearth_home=self.p.get("hearth_home") or None,
-                           hearth_key=bool(self.p.get("hearthstone_key")),
-                           items=self.p.get("use_travel_items", False), arnebia=purse,
-                           spells=teleskill.options(as_bot(self)))
+            rides, off = travel.ride_rules(self.p)
+            level, too_high = travel.own_level(me), set(rides_too_high(self))
+            while True:
+                legs = travel.plan(mid, (me["x"], me["y"]), dst, goal_cell,
+                               transport=rides, avoid=avoid | off | too_high,
+                               vip=rides_free(self), bag=bag,
+                               hearth_home=self.p.get("hearth_home") or None,
+                               hearth_key=bool(self.p.get("hearthstone_key")),
+                               items=self.p.get("use_travel_items", False), arnebia=purse,
+                               spells=teleskill.options(as_bot(self)))
+                above = rides_above(self, legs or [], level)
+                if above <= too_high:       # none, or a plan that takes them all the same
+                    break
+                too_high |= above       # each time round leaves out one more ride at least
         if legs is None:
             if travel.gang_exit(mid) is not None:
                 raise Stopped(_("{a}: the gang base's way out is in its outer hall, walled off from here - "
@@ -320,7 +378,11 @@ class TravelMixin(Parts):
             self._take_exit(leg, avoid, failed)
         elif leg["do"] == "npc":
             free = rides_free(self)
-            if not self.ride(leg):
+            # a second try at the NPC chooses with the keys (choose keys): on one player's
+            # computer the direct choice closed the menu and the airship never left. Only with
+            # the character's menu_keys_retry ticked (off by default).
+            keys = failed.get(leg["id"], 0) > 0 and bool(self.p.get("menu_keys_retry", False))
+            if not self.ride(leg, keys=keys):
                 if free and not rides_free(self):
                     # the free entry was refused (_vip_refused): no fault of this NPC's, so it is
                     # neither counted against it nor left out - the next plan pays its fare
@@ -330,8 +392,8 @@ class TravelMixin(Parts):
                     return False
                 failed[leg["id"]] = failed.get(leg["id"], 0) + 1
                 if failed[leg["id"]] < self.RIDE_TRIES and self.map_id() == leg["map"]:
-                    # once more before walking the long way round: a walk across several maps
-                    # costs minutes, another try at the NPC seconds
+                    # again before walking the long way round: a walk across several maps
+                    # costs minutes, another try at the NPC seconds (a miss is told in BOARD_WAIT)
                     self.log(_("trying the {npc} once more", npc=leg["npc"]))
                     return False
                 avoid.add(leg["id"])
@@ -389,26 +451,81 @@ class TravelMixin(Parts):
         game's own move to another map - not for a time, which only says the ride is due. Nothing
         is pressed and nothing is planned meanwhile. The map we land on, once its reads agree
         (settled_map); a ride that never moves us on in RIDE_WAIT seconds stops the run as it
-        stands, rather than guess that it arrived or walk about in the hall."""
+        stands, rather than guess that it arrived or walk about in the hall.
+        A cable car is left through its door as soon as it arrives (ridedoor): walked up to while
+        riding, stepped through at the arrival sound - about 10 s before the game would put us out."""
         self.let_go()                 # no walking key stays held across the ride
         self.log(_("on {map}: riding - waiting to arrive", map=atlas.label(here)))
-        end = self.clock.time() + self.RIDE_WAIT
-        while self.clock.time() < end:
-            self.sleep(0.5)
-            if self.map_id() == here:
-                continue
-            landed = self.settled_map()
-            if landed == here:
-                continue              # a read taken mid-change: still riding
-            me = self.me()            # fresh: the position before the ride means nothing here
-            self.log(_("arrived on {map} at {x},{y} - planning the way on from here", map=atlas.label(landed),
-                       x=int(me.get("x", 0)), y=int(me.get("y", 0))))
-            return landed
+        start = self.clock.time()
+        end = start + self.RIDE_WAIT
+        cab = _Cab(here, ridedoor.door(here))
+        listened = cab.door is not None
+        if listened:
+            cab.cursor = ridedoor.listen(as_bot(self))
+        try:
+            while self.clock.time() < end:
+                self.sleep(0.5)
+                if self.map_id() == here:
+                    self._cab_step(cab, start)
+                    continue
+                landed = self.settled_map()
+                if landed == here:
+                    continue              # a read taken mid-change: still riding
+                me = self.me()            # fresh: the position before the ride means nothing here
+                self.log(_("arrived on {map} at {x},{y} - planning the way on from here", map=atlas.label(landed),
+                           x=int(me.get("x", 0)), y=int(me.get("y", 0))))
+                return landed
+        finally:
+            if listened:                  # (the door itself is given up after its one try)
+                ridedoor.done(as_bot(self))
         self.log(_("still on {map} after {n} seconds - the ride didn't move us on", map=atlas.label(here),
                    n=int(self.RIDE_WAIT)), speak=True)
         raise Stopped(_("the ride from {map} never arrived", map=atlas.label(here)))
 
-    def wait_map_change(self, mid: int, seconds: float) -> bool:
+    def _cab_step(self, cab: _Cab, start: float) -> None:
+        """Still riding a cable car: walk up to its door once, then through it when the arrival
+        sound is heard - or once DOOR_AFTER seconds after boarding when no sound can be heard. A walk
+        that fails gives the door up: the game puts us out as before."""
+        if cab.door is None:
+            return
+        try:
+            if not cab.near:
+                cab.near = True
+                if cab.wait_at is not None:
+                    self._cab_walk((float(cab.wait_at[0]), float(cab.wait_at[1])), False)
+                return
+            if cab.cursor is not None:
+                arrived, cab.cursor = ridedoor.heard(as_bot(self), cab.cursor)
+            else:
+                arrived = self.clock.time() - start >= ridedoor.DOOR_AFTER
+            if not arrived:
+                return
+            self.log(_("the cable car has arrived - out through its door"))
+            door, cab.door = cab.door, None       # one try: a refusal leaves us to the game
+            self._cab_walk((float(door[0]), float(door[1])), True)
+        except Stopped as e:
+            if self.stop_event.is_set() or getattr(e, "final", False):
+                raise
+            cab.door = None
+            self.log(_("couldn't walk to the cable car's door ({why}) - waiting to be put out", why=e))
+
+    def _cab_walk(self, cell: tuple[float, float], door: bool) -> str:
+        """A walk in the cabin: a door that refuses is no place to be stuck at - the stuck count never
+        reaches the ways out (get_unstuck: another door back where we came from, the hearthstone),
+        and it starts over after."""
+        was = getattr(self, "_unsticking", False)
+        self._unsticking = True
+        try:
+            return self.walk_to(cell, map_change=door)
+        finally:
+            self._unsticking = was
+            self.stuck_in_a_row = 0
+
+    def wait_map_change(self, mid: int, seconds: float, interruptible: bool = False) -> bool:
+        """Wait to leave map mid. interruptible: a spell with a cast (the Mage's and the Elf's
+        teleports), which a hit breaks - then False at once. Nothing else is: a stone, an NPC's
+        or a dungeon's way out is no spell (said by a player, 2026-11-25), and giving up at the
+        first hit left out a stone that did take us, or a way out the game was taking us through."""
         self.last_hp = self.me().get("hp")       # only a hit from now on counts as an interruption
         end = self.clock.time() + seconds
         while self.clock.time() < end:
@@ -420,7 +537,7 @@ class TravelMixin(Parts):
                     if self.map_id() != rem_map:
                         self.gang_base = None
                 return True
-            if self.hit(self.me()):
+            if interruptible and self.hit(self.me()):
                 return False      # attacked: the cast was interrupted
             self.sleep(0.3)
         return False
@@ -438,7 +555,7 @@ class TravelMixin(Parts):
             for pick in choose:
                 if not self.wait_dialog(4.0) or self.choose(pick) is None:
                     return False
-            ok = self.wait_map_change(mid, 30 if leg["item"] == "Hearthstone" else 15)
+            ok = self.wait_map_change(mid, self.STONE_WAIT)
             if ok and leg["item"] == "Hearthstone":
                 self.learn_hearth_home()
             if not ok:
@@ -505,7 +622,8 @@ class TravelMixin(Parts):
             if atlas.in_safe_zone(mid, me["x"], me["y"]):
                 return None
         mp = self.mp_now(me, self.clock.time())
-        if mp is not None and mp[0] < teleskill.MANA * mp[1]:
+        if mp is not None and mp[0] < teleskill.MANA * mp[1] and not self.mp_up_to(teleskill.MANA):
+            # short of the cast's MP, and the blue potions didn't bring it up
             self.log(_("not enough MP for {skill} ({mp} of {top}) - going another way",
                        skill=skill, mp=int(mp[0]), top=int(mp[1])))
             return False
@@ -530,7 +648,7 @@ class TravelMixin(Parts):
                 return False
             if self.choose(leg["choose"][0]) is None:
                 return False
-            if self.wait_map_change(mid, teleskill.CAST + teleskill.LOAD):
+            if self.wait_map_change(mid, teleskill.CAST + teleskill.LOAD, interruptible=True):
                 me = self.me()
                 self.log(_("arrived on {map} at {x},{y}", map=atlas.label(self.map_id()),
                            x=int(me.get("x", 0)), y=int(me.get("y", 0))))
@@ -759,8 +877,9 @@ class TravelMixin(Parts):
                 circles.add(name)
         return found
 
-    def ride(self, leg: dict[str, Any]) -> bool:
-        """Talk to a transport NPC, choose the destination, confirm, and wait to be moved."""
+    def ride(self, leg: dict[str, Any], keys: bool = False) -> bool:
+        """Talk to a transport NPC, choose the destination, confirm, and wait to be moved. keys:
+        choose with the keys (choose keys), for a second try."""
         mid = leg["map"]
         self.log(_("{map}: taking the {npc} to {dest}", map=atlas.label(mid), npc=leg["npc"],
                    dest=atlas.label(leg["dest"])))
@@ -773,9 +892,12 @@ class TravelMixin(Parts):
         from .. import chores          # chores uses the town errands, which use the whole Bot
         since = chores.said_mark(as_bot(self))
         try:
-            if self._ride(leg, mid):
+            if self._ride(leg, mid, keys):
                 return True
-            self._level_refusal(leg, chores.said_since(as_bot(self), since))
+            said = chores.said_since(as_bot(self), since)
+            self._level_refusal(leg, said)
+            if said:
+                self.log(_("the game said: {lines}", lines=" / ".join(said[-3:])))
             return False
         finally:
             if self.map_id() == mid:
@@ -802,7 +924,7 @@ class TravelMixin(Parts):
             return other[i]
         return pick
 
-    def _ride(self, leg: dict[str, Any], mid: int) -> bool:
+    def _ride(self, leg: dict[str, Any], mid: int, keys: bool = False) -> bool:
         if not self.talk(leg["npc"], leg.get("at"), leg.get("stand")):
             return False
         choose = leg["choose"]
@@ -811,7 +933,8 @@ class TravelMixin(Parts):
             if i and not self.wait_dialog(3.0):
                 self.log(_("the {npc}'s next menu didn't open", npc=leg["npc"]), speak=True)
                 return False
-            if self.choose(self._ride_row(leg, i, pick)) is None:
+            row = self._ride_row(leg, i, pick)
+            if (self.choose(row, keys=True) if keys else self.choose(row)) is None:
                 return False
         # Some menus ask again (pay? sure?): accept that, never anything else.
         for _i in range(3):
@@ -825,10 +948,17 @@ class TravelMixin(Parts):
                 self.log(_("the {npc} said no - see logs\\dialogs.log", npc=leg["npc"]), speak=True)
                 self.close_dialogs()
                 if leg.get("vip"):
-                    self._vip_refused(leg)
+                    self._vip_missed(leg)
                 return False
             self.choose(CONFIRM)
-        end = self.clock.time() + 15
+        return self._boarded(leg, mid)
+
+    def _boarded(self, leg: dict[str, Any], mid: int) -> bool:
+        """After the ride was chosen: True once the game has moved us (and the vehicle has carried
+        us on). A miss is told BOARD_WAIT seconds after the choice when no menu is up any more,
+        instead of 15 s every time (15 s at most while a menu stays up)."""
+        start = self.clock.time()
+        end = start + 15
         while self.clock.time() < end:
             if self.map_id() != mid:
                 here = self.settled_map()
@@ -836,16 +966,18 @@ class TravelMixin(Parts):
                     continue
                 self.log(_("now on {map}", map=atlas.label(here)))
                 if atlas.is_ride(here):
-                    # The vehicle carries us itself (cable car 1055 moved us to Tulip City's
-                    # underground 37 s after boarding, every step in it refused; an airship's
-                    # flight hall the same after about 25 s). Wait for that instead of walking.
+                    # The vehicle carries us itself (a cable car puts us out about 22 s after
+                    # boarding - its door lets us out at its arrival sound, 10 s sooner: wait_ride;
+                    # an airship's flight hall after about 25 s). No walking plan there.
                     self.wait_ride(here)
                 else:
                     self.sleep(1.0)
                 return True
+            if self.clock.time() - start >= self.BOARD_WAIT and not self.dialog().get("open"):
+                break                   # no menu and still here: the game didn't take us
             self.sleep(0.3)
         if leg.get("vip"):
-            self._vip_refused(leg)
+            self._vip_missed(leg)
         else:
             self.log(_("the {npc} didn't take me anywhere", npc=leg["npc"]), speak=True)
         self.close_dialogs()
@@ -859,8 +991,22 @@ class TravelMixin(Parts):
             return
         need = int(m.group(1))
         rides_too_high(self)[leg["id"]] = need
-        self.log(_("the {npc} on {map} takes only level {n} and above - going another way",
-                   npc=leg["npc"], map=atlas.label(leg["map"]), n=need), speak=True)
+        say_too_high(self, leg, need)
+
+    VIP_MISSES = 2        # free rides of one NPC that came to nothing before the VIP is taken as gone
+
+    def _vip_missed(self, leg: dict[str, Any]) -> None:
+        """The free entry was chosen and no ride came of it. Once may be the game ignoring the
+        choice (on one player's computer menu choices often did nothing): that NPC is tried once
+        more, as any failed ride is (with the keys when menu_keys_retry is ticked). VIP_MISSES of
+        them and the VIP is taken as gone (_vip_refused) - it used to be at the first, and the run
+        then took the fare on every ride and dropped every airship under 1000 arnebia."""
+        misses: dict[Any, int] = self.__dict__.setdefault("vip_misses", {})
+        misses[leg["id"]] = misses.get(leg["id"], 0) + 1
+        if misses[leg["id"]] >= self.VIP_MISSES:
+            self._vip_refused(leg)
+        else:
+            self.log(_("the {npc} didn't take me for free", npc=leg["npc"]))
 
     def _vip_refused(self, leg: dict[str, Any]) -> None:
         """The menu's free entry for VIPs was chosen and no ride came of it: the profile says VIP

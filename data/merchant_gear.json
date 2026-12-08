@@ -1,0 +1,857 @@
+{
+ "_about": "The Weapon and Armor Merchants' Purchase lists (Giant Rock City, read in the game 2026-11-28): each item's type (the command its row sends: [1, type]), name, price in arnebia, level, weight and the classes it is for.",
+ "items": [
+  {
+   "type": 8313,
+   "merchant": "weapon_merchant",
+   "name": "iron sword",
+   "price": 10000,
+   "level": 15,
+   "weight": 60,
+   "classes": [
+    "warrior"
+   ]
+  },
+  {
+   "type": 8314,
+   "merchant": "weapon_merchant",
+   "name": "iron hammer",
+   "price": 10000,
+   "level": 15,
+   "weight": 60,
+   "classes": [
+    "orc"
+   ]
+  },
+  {
+   "type": 8315,
+   "merchant": "weapon_merchant",
+   "name": "dagger",
+   "price": 10000,
+   "level": 15,
+   "weight": 60,
+   "classes": [
+    "assassin"
+   ]
+  },
+  {
+   "type": 8316,
+   "merchant": "weapon_merchant",
+   "name": "wooden bow",
+   "price": 10000,
+   "level": 15,
+   "weight": 60,
+   "classes": [
+    "hunter"
+   ]
+  },
+  {
+   "type": 8317,
+   "merchant": "weapon_merchant",
+   "name": "Ivy Staff",
+   "price": 10000,
+   "level": 15,
+   "weight": 60,
+   "classes": [
+    "elf",
+    "mage"
+   ]
+  },
+  {
+   "type": 8318,
+   "merchant": "weapon_merchant",
+   "name": "Ivy Scepter",
+   "price": 10000,
+   "level": 15,
+   "weight": 60,
+   "classes": [
+    "priest",
+    "witcher"
+   ]
+  },
+  {
+   "type": 8393,
+   "merchant": "weapon_merchant",
+   "name": "Sword of Fighter",
+   "price": 20000,
+   "level": 30,
+   "weight": 80,
+   "classes": [
+    "warrior"
+   ]
+  },
+  {
+   "type": 8394,
+   "merchant": "weapon_merchant",
+   "name": "machete of Berserker",
+   "price": 20000,
+   "level": 30,
+   "weight": 80,
+   "classes": [
+    "orc"
+   ]
+  },
+  {
+   "type": 8395,
+   "merchant": "weapon_merchant",
+   "name": "Blade of Killer",
+   "price": 20000,
+   "level": 30,
+   "weight": 80,
+   "classes": [
+    "assassin"
+   ]
+  },
+  {
+   "type": 8396,
+   "merchant": "weapon_merchant",
+   "name": "Bow of chaser",
+   "price": 20000,
+   "level": 30,
+   "weight": 80,
+   "classes": [
+    "hunter"
+   ]
+  },
+  {
+   "type": 8397,
+   "merchant": "weapon_merchant",
+   "name": "Staff of Wisdom",
+   "price": 20000,
+   "level": 30,
+   "weight": 80,
+   "classes": [
+    "mage"
+   ]
+  },
+  {
+   "type": 8398,
+   "merchant": "weapon_merchant",
+   "name": "Staff of Nature",
+   "price": 20000,
+   "level": 30,
+   "weight": 80,
+   "classes": [
+    "elf"
+   ]
+  },
+  {
+   "type": 8399,
+   "merchant": "weapon_merchant",
+   "name": "Scepter of Mercy",
+   "price": 20000,
+   "level": 30,
+   "weight": 80,
+   "classes": [
+    "priest"
+   ]
+  },
+  {
+   "type": 8400,
+   "merchant": "weapon_merchant",
+   "name": "Scepter of Bones",
+   "price": 20000,
+   "level": 30,
+   "weight": 80,
+   "classes": [
+    "witcher"
+   ]
+  },
+  {
+   "type": 8323,
+   "merchant": "armor_merchant",
+   "name": "bronze helmet",
+   "price": 2200,
+   "level": 15,
+   "weight": 30,
+   "classes": [
+    "assassin",
+    "hunter",
+    "orc",
+    "warrior"
+   ]
+  },
+  {
+   "type": 8325,
+   "merchant": "armor_merchant",
+   "name": "Bronze Shoulders",
+   "price": 2500,
+   "level": 15,
+   "weight": 25,
+   "classes": [
+    "assassin",
+    "hunter",
+    "orc",
+    "warrior"
+   ]
+  },
+  {
+   "type": 8326,
+   "merchant": "armor_merchant",
+   "name": "bronze armor",
+   "price": 2800,
+   "level": 15,
+   "weight": 50,
+   "classes": [
+    "assassin",
+    "hunter",
+    "orc",
+    "warrior"
+   ]
+  },
+  {
+   "type": 8327,
+   "merchant": "armor_merchant",
+   "name": "Bronze Belt",
+   "price": 2400,
+   "level": 15,
+   "weight": 20,
+   "classes": [
+    "assassin",
+    "hunter",
+    "orc",
+    "warrior"
+   ]
+  },
+  {
+   "type": 8328,
+   "merchant": "armor_merchant",
+   "name": "Bronze Boots",
+   "price": 2200,
+   "level": 15,
+   "weight": 25,
+   "classes": [
+    "assassin",
+    "hunter",
+    "orc",
+    "warrior"
+   ]
+  },
+  {
+   "type": 8329,
+   "merchant": "armor_merchant",
+   "name": "Bronze Leggings",
+   "price": 2600,
+   "level": 15,
+   "weight": 40,
+   "classes": [
+    "assassin",
+    "hunter",
+    "orc",
+    "warrior"
+   ]
+  },
+  {
+   "type": 8333,
+   "merchant": "armor_merchant",
+   "name": "silk hat",
+   "price": 2200,
+   "level": 15,
+   "weight": 30,
+   "classes": [
+    "elf",
+    "mage",
+    "priest",
+    "witcher"
+   ]
+  },
+  {
+   "type": 8335,
+   "merchant": "armor_merchant",
+   "name": "silk cape",
+   "price": 2500,
+   "level": 15,
+   "weight": 25,
+   "classes": [
+    "elf",
+    "mage",
+    "priest",
+    "witcher"
+   ]
+  },
+  {
+   "type": 8336,
+   "merchant": "armor_merchant",
+   "name": "silk robe",
+   "price": 2800,
+   "level": 15,
+   "weight": 50,
+   "classes": [
+    "elf",
+    "mage",
+    "priest",
+    "witcher"
+   ]
+  },
+  {
+   "type": 8337,
+   "merchant": "armor_merchant",
+   "name": "silk belt",
+   "price": 2400,
+   "level": 15,
+   "weight": 20,
+   "classes": [
+    "elf",
+    "mage",
+    "priest",
+    "witcher"
+   ]
+  },
+  {
+   "type": 8338,
+   "merchant": "armor_merchant",
+   "name": "silk boots",
+   "price": 2200,
+   "level": 15,
+   "weight": 25,
+   "classes": [
+    "elf",
+    "mage",
+    "priest",
+    "witcher"
+   ]
+  },
+  {
+   "type": 8339,
+   "merchant": "armor_merchant",
+   "name": "silk pants",
+   "price": 2600,
+   "level": 15,
+   "weight": 40,
+   "classes": [
+    "elf",
+    "mage",
+    "priest",
+    "witcher"
+   ]
+  },
+  {
+   "type": 8403,
+   "merchant": "armor_merchant",
+   "name": "fighter Helm",
+   "price": 5500,
+   "level": 30,
+   "weight": 40,
+   "classes": [
+    "warrior"
+   ]
+  },
+  {
+   "type": 8405,
+   "merchant": "armor_merchant",
+   "name": "fighter Shoulders",
+   "price": 6300,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "warrior"
+   ]
+  },
+  {
+   "type": 8406,
+   "merchant": "armor_merchant",
+   "name": "fighter Armor",
+   "price": 7000,
+   "level": 30,
+   "weight": 60,
+   "classes": [
+    "warrior"
+   ]
+  },
+  {
+   "type": 8407,
+   "merchant": "armor_merchant",
+   "name": "fighter Waistguard",
+   "price": 6000,
+   "level": 30,
+   "weight": 30,
+   "classes": [
+    "warrior"
+   ]
+  },
+  {
+   "type": 8408,
+   "merchant": "armor_merchant",
+   "name": "fighter Boots",
+   "price": 5500,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "warrior"
+   ]
+  },
+  {
+   "type": 8409,
+   "merchant": "armor_merchant",
+   "name": "fighter Legplates",
+   "price": 6500,
+   "level": 30,
+   "weight": 50,
+   "classes": [
+    "warrior"
+   ]
+  },
+  {
+   "type": 8413,
+   "merchant": "armor_merchant",
+   "name": "Berserker Helm",
+   "price": 5500,
+   "level": 30,
+   "weight": 40,
+   "classes": [
+    "orc"
+   ]
+  },
+  {
+   "type": 8415,
+   "merchant": "armor_merchant",
+   "name": "Berserker Shoulders",
+   "price": 6300,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "orc"
+   ]
+  },
+  {
+   "type": 8416,
+   "merchant": "armor_merchant",
+   "name": "Berserker Armor",
+   "price": 7000,
+   "level": 30,
+   "weight": 60,
+   "classes": [
+    "orc"
+   ]
+  },
+  {
+   "type": 8417,
+   "merchant": "armor_merchant",
+   "name": "Berserker Waistguard",
+   "price": 6000,
+   "level": 30,
+   "weight": 30,
+   "classes": [
+    "orc"
+   ]
+  },
+  {
+   "type": 8418,
+   "merchant": "armor_merchant",
+   "name": "Berserker Boots",
+   "price": 5500,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "orc"
+   ]
+  },
+  {
+   "type": 8419,
+   "merchant": "armor_merchant",
+   "name": "Berserker Legplates",
+   "price": 6500,
+   "level": 30,
+   "weight": 50,
+   "classes": [
+    "orc"
+   ]
+  },
+  {
+   "type": 8423,
+   "merchant": "armor_merchant",
+   "name": "killer Mask",
+   "price": 5500,
+   "level": 30,
+   "weight": 40,
+   "classes": [
+    "assassin"
+   ]
+  },
+  {
+   "type": 8425,
+   "merchant": "armor_merchant",
+   "name": "killer Cloak",
+   "price": 6300,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "assassin"
+   ]
+  },
+  {
+   "type": 8426,
+   "merchant": "armor_merchant",
+   "name": "killer Armor",
+   "price": 7000,
+   "level": 30,
+   "weight": 60,
+   "classes": [
+    "assassin"
+   ]
+  },
+  {
+   "type": 8427,
+   "merchant": "armor_merchant",
+   "name": "killer Waistguard",
+   "price": 6000,
+   "level": 30,
+   "weight": 30,
+   "classes": [
+    "assassin"
+   ]
+  },
+  {
+   "type": 8428,
+   "merchant": "armor_merchant",
+   "name": "killer Boots",
+   "price": 5500,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "assassin"
+   ]
+  },
+  {
+   "type": 8429,
+   "merchant": "armor_merchant",
+   "name": "killer Leggings",
+   "price": 6500,
+   "level": 30,
+   "weight": 50,
+   "classes": [
+    "assassin"
+   ]
+  },
+  {
+   "type": 8433,
+   "merchant": "armor_merchant",
+   "name": "chaser Hat",
+   "price": 5500,
+   "level": 30,
+   "weight": 40,
+   "classes": [
+    "hunter"
+   ]
+  },
+  {
+   "type": 8435,
+   "merchant": "armor_merchant",
+   "name": "chaser Cloak",
+   "price": 6300,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "hunter"
+   ]
+  },
+  {
+   "type": 8436,
+   "merchant": "armor_merchant",
+   "name": "chaser jacket",
+   "price": 7000,
+   "level": 30,
+   "weight": 60,
+   "classes": [
+    "hunter"
+   ]
+  },
+  {
+   "type": 8437,
+   "merchant": "armor_merchant",
+   "name": "chaser Waistguard",
+   "price": 6000,
+   "level": 30,
+   "weight": 30,
+   "classes": [
+    "hunter"
+   ]
+  },
+  {
+   "type": 8438,
+   "merchant": "armor_merchant",
+   "name": "chaser Riding Boots",
+   "price": 5500,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "hunter"
+   ]
+  },
+  {
+   "type": 8439,
+   "merchant": "armor_merchant",
+   "name": "chaser Leather Pants",
+   "price": 6500,
+   "level": 30,
+   "weight": 50,
+   "classes": [
+    "hunter"
+   ]
+  },
+  {
+   "type": 8443,
+   "merchant": "armor_merchant",
+   "name": "Wisdom Hat",
+   "price": 5500,
+   "level": 30,
+   "weight": 40,
+   "classes": [
+    "mage"
+   ]
+  },
+  {
+   "type": 8445,
+   "merchant": "armor_merchant",
+   "name": "Wisdom Cloak",
+   "price": 6300,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "mage"
+   ]
+  },
+  {
+   "type": 8446,
+   "merchant": "armor_merchant",
+   "name": "Wisdom Robe",
+   "price": 7000,
+   "level": 30,
+   "weight": 60,
+   "classes": [
+    "mage"
+   ]
+  },
+  {
+   "type": 8447,
+   "merchant": "armor_merchant",
+   "name": "Wisdom Belt",
+   "price": 6000,
+   "level": 30,
+   "weight": 30,
+   "classes": [
+    "mage"
+   ]
+  },
+  {
+   "type": 8448,
+   "merchant": "armor_merchant",
+   "name": "Wisdom Boots",
+   "price": 5500,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "mage"
+   ]
+  },
+  {
+   "type": 8449,
+   "merchant": "armor_merchant",
+   "name": "Wisdom Pants",
+   "price": 6500,
+   "level": 30,
+   "weight": 50,
+   "classes": [
+    "mage"
+   ]
+  },
+  {
+   "type": 8453,
+   "merchant": "armor_merchant",
+   "name": "colorful wreath",
+   "price": 5500,
+   "level": 30,
+   "weight": 40,
+   "classes": [
+    "elf"
+   ]
+  },
+  {
+   "type": 8455,
+   "merchant": "armor_merchant",
+   "name": "Leaf wings",
+   "price": 6300,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "elf"
+   ]
+  },
+  {
+   "type": 8456,
+   "merchant": "armor_merchant",
+   "name": "green robe",
+   "price": 7000,
+   "level": 30,
+   "weight": 60,
+   "classes": [
+    "elf"
+   ]
+  },
+  {
+   "type": 8457,
+   "merchant": "armor_merchant",
+   "name": "vine Belt",
+   "price": 6000,
+   "level": 30,
+   "weight": 30,
+   "classes": [
+    "elf"
+   ]
+  },
+  {
+   "type": 8458,
+   "merchant": "armor_merchant",
+   "name": "lotus Boots",
+   "price": 5500,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "elf"
+   ]
+  },
+  {
+   "type": 8459,
+   "merchant": "armor_merchant",
+   "name": "green hakama",
+   "price": 6500,
+   "level": 30,
+   "weight": 50,
+   "classes": [
+    "elf"
+   ]
+  },
+  {
+   "type": 8463,
+   "merchant": "armor_merchant",
+   "name": "charity Hat",
+   "price": 5500,
+   "level": 30,
+   "weight": 40,
+   "classes": [
+    "priest"
+   ]
+  },
+  {
+   "type": 8465,
+   "merchant": "armor_merchant",
+   "name": "benevolence Cloak",
+   "price": 6300,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "priest"
+   ]
+  },
+  {
+   "type": 8466,
+   "merchant": "armor_merchant",
+   "name": "Fraternity Robe",
+   "price": 7000,
+   "level": 30,
+   "weight": 60,
+   "classes": [
+    "priest"
+   ]
+  },
+  {
+   "type": 8467,
+   "merchant": "armor_merchant",
+   "name": "Kindness Girdle",
+   "price": 6000,
+   "level": 30,
+   "weight": 30,
+   "classes": [
+    "priest"
+   ]
+  },
+  {
+   "type": 8468,
+   "merchant": "armor_merchant",
+   "name": "Compassion Boots",
+   "price": 5500,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "priest"
+   ]
+  },
+  {
+   "type": 8469,
+   "merchant": "armor_merchant",
+   "name": "Fraternity Leggings",
+   "price": 6500,
+   "level": 30,
+   "weight": 50,
+   "classes": [
+    "priest"
+   ]
+  },
+  {
+   "type": 8473,
+   "merchant": "armor_merchant",
+   "name": "Skull Mask",
+   "price": 5500,
+   "level": 30,
+   "weight": 40,
+   "classes": [
+    "witcher"
+   ]
+  },
+  {
+   "type": 8475,
+   "merchant": "armor_merchant",
+   "name": "Corpse Cloak",
+   "price": 6300,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "witcher"
+   ]
+  },
+  {
+   "type": 8476,
+   "merchant": "armor_merchant",
+   "name": "Carrion Tabard",
+   "price": 7000,
+   "level": 30,
+   "weight": 60,
+   "classes": [
+    "witcher"
+   ]
+  },
+  {
+   "type": 8477,
+   "merchant": "armor_merchant",
+   "name": "shroud belt",
+   "price": 6000,
+   "level": 30,
+   "weight": 30,
+   "classes": [
+    "witcher"
+   ]
+  },
+  {
+   "type": 8478,
+   "merchant": "armor_merchant",
+   "name": "Zombie Boots",
+   "price": 5500,
+   "level": 30,
+   "weight": 35,
+   "classes": [
+    "witcher"
+   ]
+  },
+  {
+   "type": 8479,
+   "merchant": "armor_merchant",
+   "name": "Skeleton Leggings",
+   "price": 6500,
+   "level": 30,
+   "weight": 50,
+   "classes": [
+    "witcher"
+   ]
+  }
+ ]
+}

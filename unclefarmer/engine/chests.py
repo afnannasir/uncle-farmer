@@ -28,7 +28,7 @@ import math
 from typing import TYPE_CHECKING, Any
 
 from ..i18n import _
-from . import bosses
+from . import bosses, transactions
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -98,9 +98,12 @@ def pick(bot: Bot, snap: dict[str, Any]) -> dict[str, Any] | None:
         return None
     keep = bot.p.get("boss_distance", 40)
     boss_list = bosses.in_sight(snap) if keep else []
+    mine = bosses.player_no_go(bot)          # a chest in a no-go circle the player drew stays there
     best: tuple[float, dict[str, Any]] | None = None
     for e in found:
         if bot.chests.skip.get(e["id"], 0) > now or (boss_list and bosses.too_close(e, boss_list, keep)):
+            continue
+        if mine and not bosses.clear_of((e["x"], e["y"]), mine):
             continue
         steps = bot.walk_dist(snap, e, REMEMBERED_STEPS if e.get("remembered") else MOST_STEPS)
         if steps != math.inf and (best is None or steps < best[0]):
@@ -120,6 +123,7 @@ def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
         bot.log(_("going back to the chest seen {n} steps away: going to open it", n=n))
     else:
         bot.log(_("a chest in sight, {n} steps away: going to open it", n=n))
+    before = _bag(bot)
     try:
         with bot.timed("approach"):
             opened = _open(bot, chest)
@@ -135,6 +139,7 @@ def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
         if bot.tally is not None:
             bot.tally.note_chest()
         bot.log(_("opened a chest ({n} this run)", n=c.opened), speak=True)
+        _say_loot(bot, before)
     elif in_sight(bot.snap(), chest["id"]):
         c.skip[chest["id"]] = bot.clock.time() + GIVE_UP
     else:
@@ -142,14 +147,61 @@ def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
     return True
 
 
+LOOT_WAIT = 3.0               # seconds the chest's arnebia and items get to reach the bag
+
+
+def _bag(bot: Bot) -> dict[str, int] | None:
+    """The bag before a chest is opened (None when it can't be read: no loot line then)."""
+    try:
+        return transactions.counts(bot)
+    except Exception:          # a reading that fails must never stop the opening
+        return None
+
+
+def _say_loot(bot: Bot, before: dict[str, int] | None) -> None:
+    """What the chest gave, into the log: the game puts it in the bag at once, the arnebia a
+    moment later (as a sale's). Kept to measure what a chest is worth against the time a hunt
+    costs (a night of 15 hunts on Margit Rainforest could only be judged on two old readings)."""
+    if before is None:
+        return
+    try:
+        deal = transactions.InventoryTransaction(before)
+        after = deal.paid(bot, transactions.counts(bot), LOOT_WAIT)
+        names = {(r.get("name") or "").strip().lower(): (r.get("name") or "").strip() for r in bot.bag_rows()}
+    except Exception:
+        return
+    got = [(names.get(n) or n, after[n] - before.get(n, 0)) for n in after if after[n] > before.get(n, 0)]
+    got.sort(key=lambda g: (g[0].lower() != transactions.ARNEBIA, g[0].lower()))
+    if got:
+        bot.log(_("the chest gave: {loot}", loot=", ".join("+{:,} {}".format(d, n) for n, d in got)))
+    else:
+        bot.log(_("the chest gave nothing that reached the bag"))
+
+
 def _open(bot: Bot, chest: dict[str, Any]) -> bool:
-    """Walk up to it, Enter, "Open the chest"; True once it has gone from sight."""
-    if not bot.talk(NAME, at=(chest["x"], chest["y"])) or bot.choose(OPEN) is None:
-        return False
-    end = bot.clock.time() + GONE_WAIT
-    while bot.clock.time() < end:
-        if not in_sight(bot.snap(), chest["id"]):
-            return True
-        bot.sleep(0.25)
+    """Walk up to it, Enter, "Open the chest"; True once it has gone from sight. A chest still
+    there after that is tried once more, choosing with the keys (bot.choose keys), when the
+    character's menu_keys_retry is ticked (off by default): on one
+    player's computer the direct choice was made and the chest stayed, 24 times in 25, while
+    the same menu opened chests on another computer. What the game said meanwhile goes to the
+    log when it still didn't open."""
+    from . import chores           # chores uses the town errands, which use the whole Bot
+    since = chores.said_mark(bot)
+    tries = (False, True) if bot.p.get("menu_keys_retry", False) else (False,)
+    for keys in tries:
+        if not bot.talk(NAME, at=(chest["x"], chest["y"])):
+            return False
+        if (bot.choose(OPEN, keys=True) if keys else bot.choose(OPEN)) is None:
+            return False
+        end = bot.clock.time() + GONE_WAIT
+        while bot.clock.time() < end:
+            if not in_sight(bot.snap(), chest["id"]):
+                return True
+            bot.sleep(0.25)
+        if not keys and len(tries) > 1:
+            bot.log(_("chose \"Open the chest\" but the chest is still there - once more with the keys"))
     bot.log(_("chose \"Open the chest\" but the chest is still there"))
+    said = chores.said_since(bot, since)
+    if said:
+        bot.log(_("the game said: {lines}", lines=" / ".join(said[-3:])))
     return False

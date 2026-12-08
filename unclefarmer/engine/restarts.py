@@ -1,0 +1,451 @@
+"""The server's restarts: known from its announcements, and waited out.
+
+A planned restart is announced in the game a day or so before (the notices key, "announcement"; the
+words: restartnotice.py), and the server closes every connection within seconds of the time given. It
+is back 5 to 30 minutes later.
+
+The game keeps the number of the newest announcement (agent 84's `notices`), so look() asks for it
+once a minute and opens the menu only for one not read yet - between fights, never in a dungeon or
+with a monster on us. What it finds is kept for every character of that server (FILE): the time is
+said when it is known, and again TELL before. Until the restart the farm goes on; for the last SOON
+seconds no experience card and no dungeon is started (the restart wipes a card's bonus, "even if it
+is suspended"). An announcement in words not understood is put in the log and changes nothing: the
+wait for the server (Outage) needs none, as for a crash.
+
+Just before, the game also says it in the chat; nobody has those words yet, so the game's own lines
+about a restart (never a player's) go to the log, and are said once.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import os
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any, TYPE_CHECKING
+
+from .. import gamekeys, jsonio, paths, settings
+from ..i18n import _, N_
+from ..link import GameLink, server_name
+from . import menus, restartnotice as notice, teamlead
+
+if TYPE_CHECKING:
+    from .bot import Bot
+
+AGENT = 84                  # the agent whose `notices` gives the newest announcement's number
+FILE = "_server_restarts.json"     # in the profiles folder: {server: {"seen": number, "restarts": [{"id", "at"}]}}
+LOOK_EVERY = 60.0           # seconds between two looks at the number
+AGAIN = 5.0                 # ... and this soon again when a monster was in the way of reading a new one
+SOON = 1800.0               # seconds before a restart with no experience card or dungeon started (a card's length)
+TELL = (1800.0, 300.0)      # the restart is said again this long before
+LATE = 600.0                # still in the game this long after the time given: it isn't coming
+AFTER = 7200.0              # a connection lost up to this long after the time is that restart's
+OLD = 4 * 86400.0           # an announcement issued longer ago has no restart to come
+SAME = 36 * 3600.0          # a later announcement's restart this close to an earlier one's is that one, moved
+MOST_READ = 5               # new announcements opened at one look, the newest
+TRIES = 3                   # readings of one announcement that came to nothing before the run leaves it
+MENU_WAIT = 3.0             # seconds the menu, its list or a text gets to come
+KEEPALIVE = 60.0            # the agent drops a link quiet for 120 s
+LIST, TEXT = [2], [5, 2]    # the commands of "announcement" and, before its number, of one announcement
+RETURN = 256                # the flags of a text's last entry, "return"
+
+SAYS = re.compile(r"\bserver\b.*\b(re-?boot|re-?start|maintenance|shut(?:ting)?[ -]?down)|"
+                  r"\b(re-?boot|re-?start|maintenance|shut(?:ting)?[ -]?down)\w*\b.*\bserver\b", re.I)
+
+Times = dict[int, float]    # the restarts announced: {the announcement's number: when}
+
+
+class Interrupted(Exception):
+    """A monster came while the announcements were read."""
+
+
+# ------------------------------------------------------------------ what is known, by server
+def _path() -> str:
+    return os.path.join(paths.PROFILES, FILE)
+
+
+def _row(rows: object, server: str) -> tuple[int, Times]:
+    row: object = rows.get(server) if jsonio.is_object(rows) else None
+    if not jsonio.is_object(row):
+        return 0, {}
+    seen: object = row.get("seen")
+    listed: object = row.get("restarts")
+    times: Times = {}
+    for r in listed if jsonio.is_array(listed) else []:
+        if jsonio.is_object(r) and _number(r.get("id")) and _number(r.get("at")):
+            times[int(r["id"])] = float(r["at"])
+    return (int(seen) if _number(seen) and isinstance(seen, int) else 0), times
+
+
+def _number(x: object) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def known(server: str) -> tuple[int, Times]:
+    """(the newest announcement read, the restarts they told of) for this server."""
+    path = _path()
+    try:
+        with jsonio.lock_for(path):
+            return _row(jsonio.read(path, {}), server)
+    except (OSError, ValueError):
+        return 0, {}
+
+
+def joined(times: Times, found: Times, dropped: set[int], now: float) -> Times:
+    """The restarts known with those of newer announcements: one that moves a restart takes its place,
+    one that cancels (dropped: its number) takes away those told of before it, and those over a day
+    ago go."""
+    out = dict(times)
+    for number, at in sorted(found.items()):
+        out = {n: t for n, t in out.items() if n >= number or abs(t - at) > SAME}
+        out[number] = at
+    for number in dropped:
+        out = {n: t for n, t in out.items() if n > number or t <= now}
+    return {n: t for n, t in out.items() if t > now - 86400}
+
+
+def keep(server: str, seen: int, found: Times, dropped: set[int], now: float) -> None:
+    """Note the announcements read up to `seen` and the restarts in them."""
+    path = _path()
+    with jsonio.lock_for(path):
+        try:
+            got: object = jsonio.read(path, {})
+        except OSError:
+            return                # held by another program: written over now, it would lose the other server's
+        except ValueError:
+            got = {}
+        rows: dict[str, Any] = got if jsonio.is_object(got) else {}
+        had, times = _row(rows, server)
+        rows[server] = {"seen": max(had, seen),
+                        "restarts": [{"id": n, "at": at} for n, at in sorted(joined(times, found, dropped, now).items())]}
+        try:
+            jsonio.save(path, rows, indent=1)
+        except OSError:
+            pass                  # this run still knows them (State.found); another character reads them again
+
+
+@dataclass
+class State:
+    """One run's looks at the announcements (b.restarts_seen)."""
+    server: str = ""
+    next_look: float = 0.0
+    trying: int = 0                   # the announcement being read ...
+    tries: int = 0                    # ... and how often that came to nothing
+    done: int = 0                     # the newest one this run has read, or left
+    chat: int | None = None           # the chat cursor of the game's own lines
+    heard: set[str] = field(default_factory=lambda: set[str]())
+    found: Times = field(default_factory=lambda: dict[int, float]())      # this run's own findings, file or no file
+    dropped: set[int] = field(default_factory=lambda: set[int]())
+    times: Times = field(default_factory=lambda: dict[int, float]())
+    over: set[float] = field(default_factory=lambda: set[float]())        # restarts the run has been through
+    told: set[tuple[float, float]] = field(default_factory=lambda: set[tuple[float, float]]())
+
+
+def state(b: Bot) -> State:
+    st = b.__dict__.get("restarts_seen")
+    if not isinstance(st, State):
+        st = State()
+        b.__dict__["restarts_seen"] = st
+    return st
+
+
+def next_at(b: Bot) -> float | None:
+    """When this server restarts next, as far as its announcements tell; None when nothing is due."""
+    now, st = b.clock.time(), state(b)
+    return min((at for at in st.times.values() if at + LATE > now and at not in st.over), default=None)
+
+
+def soon(b: Bot) -> float | None:
+    """The restart due within SOON seconds, else None."""
+    at = next_at(b)
+    return at if at is not None and at - b.clock.time() <= SOON else None
+
+
+def expected(b: Bot) -> bool:
+    """Is a connection lost now an announced restart's?"""
+    now, st = b.clock.time(), state(b)
+    return any(at - TELL[-1] <= now <= at + AFTER for at in st.times.values() if at not in st.over)
+
+
+def came_through(b: Bot) -> None:
+    """The server went away and is back: an announced restart whose time had come was that."""
+    now, st = b.clock.time(), state(b)
+    st.over.update(at for at in st.times.values() if at - TELL[-1] <= now)
+
+
+def hour(at: float) -> str:
+    """The time on this PC's clock."""
+    return dt.datetime.fromtimestamp(at).strftime("%H:%M")
+
+
+# ------------------------------------------------------------------ in the run
+def look(b: Bot) -> bool:
+    """Between fights: the announcements looked at, a new one read. True when the menu was opened."""
+    st, now = state(b), b.clock.time()
+    if now < st.next_look:
+        return False
+    st.next_look = now + LOOK_EVERY
+    hear(b)
+    if int(getattr(b, "agent_version", 0) or 0) < AGENT:
+        return False
+    if not st.server:
+        st.server = settings.profile_server(getattr(b, "profile_key", None) or "") or server_name(b.a)
+        if not st.server:
+            return False
+    seen = _know(st, now)
+    newest, opened = _newest(b), False
+    if newest > max(seen, st.done) and not getattr(b, "in_instance", False):
+        if b.attackers():
+            st.next_look = now + AGAIN        # (one gave only 19 minutes)
+        else:
+            opened = True
+            _read_new(b, st, seen, newest)
+    _tell(b, st)
+    return opened
+
+
+def _know(st: State, now: float) -> int:
+    """The restarts as the file has them now (another game of ours may have read a new one), with this
+    run's own. The newest announcement read."""
+    seen, times = known(st.server)
+    st.times = joined(times, st.found, st.dropped, now)
+    return seen
+
+
+def _newest(b: Bot) -> int:
+    got = b.a.json("notices")
+    n = got.get("announcement") if jsonio.is_object(got) else None
+    return n if isinstance(n, int) and not isinstance(n, bool) else 0
+
+
+def quiet(b: Bot, what: str = "quiet_ms") -> float | None:
+    """Seconds since the server last sent anything (or last answered a request: "answered_ms"), None
+    when the agent can't tell."""
+    if int(getattr(b, "agent_version", 0) or 0) < AGENT:
+        return None
+    got = b.a.json("notices")
+    ms = got.get(what) if jsonio.is_object(got) else None
+    return ms / 1000.0 if isinstance(ms, (int, float)) and not isinstance(ms, bool) and ms >= 0 else None
+
+
+def hear(b: Bot) -> None:
+    """The game's own chat lines about a restart, into the log and said once each (never a player's)."""
+    st = state(b)
+    if st.chat is None:
+        st.chat = teamlead.chat_mark(b)
+        return
+    st.chat, lines = teamlead.game_chat(b, st.chat)
+    for line in lines:
+        if SAYS.search(line):
+            b.log(_("the game says: {line}", line=line), speak=line not in st.heard)
+            st.heard.add(line)
+
+
+def _tell(b: Bot, st: State) -> None:
+    """Say the next restart: once when it is first known, then each TELL before it."""
+    at = next_at(b)
+    if at is None:
+        return
+    left = at - b.clock.time()
+    due = [before for before in (float("inf"), *TELL) if left <= before and (at, before) not in st.told]
+    if not due or left <= 0:
+        return
+    st.told.update((at, before) for before in due)
+    b.log(_("the server restarts at {time} (in {left}): farming until then", time=hour(at), left=_left(left)),
+          speak=True)
+
+
+def _left(seconds: float) -> str:
+    minutes = max(1, round(seconds / 60))
+    if minutes < 60:
+        return _("{n} min", n=minutes)
+    return _("{h} h {m} min", h=minutes // 60, m=minutes % 60)
+
+
+# ------------------------------------------------------------------ the notices menu
+Entry = tuple[int, float | None]          # (number, when it was issued)
+Window = dict[str, Any]                   # what `dialog` answers: "open" windows, the "top" one's rows
+
+
+def _read_new(b: Bot, st: State, seen: int, newest: int) -> None:
+    """Open the notices, read the new announcements, close them again."""
+    if st.trying != newest:
+        st.trying, st.tries = newest, 0
+    found: Times = {}
+    dropped: set[int] = set()
+    try:
+        done = _open(b) and _read_each(b, seen, newest, found, dropped)
+    except Interrupted:
+        st.next_look = b.clock.time() + AGAIN
+        return
+    finally:
+        b.close_dialogs()
+    now = b.clock.time()
+    if done:
+        st.done = newest
+        st.found.update(found)
+        st.dropped |= dropped
+        keep(st.server, newest, found, dropped, now)
+        _know(st, now)
+        return
+    st.tries += 1
+    if st.tries >= TRIES:
+        st.done = newest          # (not noted as read: another character, or the next run, may have more luck)
+        b.log(_("couldn't read the server's announcements (the notices menu): looking again at the next one"))
+
+
+def _open(b: Bot) -> bool:
+    b.close_dialogs()
+    b.key(gamekeys.notice_key())
+    return _wait(b, lambda d: _with(d, LIST) is not None) is not None and _choose(b, LIST)
+
+
+def _wait(b: Bot, good: Callable[[Window], bool]) -> Window | None:
+    """The window wanted, once it is on top; None when it doesn't come in MENU_WAIT."""
+    end = b.clock.time() + MENU_WAIT
+    while True:
+        d: Window = b.dialog()
+        if d.get("top") and good(d):
+            return d
+        if b.attackers():
+            raise Interrupted
+        if b.clock.time() >= end:
+            return None
+        b.sleep(0.15)
+
+
+def _with(d: Window, cmd: list[int]) -> tuple[int, int] | None:
+    """Where the entry with this command is: the menus are known by their commands, not their words."""
+    for r, row in enumerate(teamlead.rows(d.get("top"))):
+        for c, e in enumerate(row):
+            if e and teamlead.cmd_of(e) == cmd:
+                return r, c
+    return None
+
+
+def _choose(b: Bot, cmd: list[int]) -> bool:
+    d: Window = b.dialog()
+    where = _with(d, cmd)
+    return where is not None and menus.choose_at(b, d["top"], *where)
+
+
+def _is_text(d: Window) -> bool:
+    """An announcement's own window: over the list, nothing in it to choose but its last line, "return".
+    Another window may come up just then (an invitation), and is none."""
+    cells = [e for row in teamlead.rows(d.get("top")) for e in row if e]
+    return (int(d.get("open") or 0) >= 2 and len(cells) >= 2 and not any(teamlead.cmd_of(e) for e in cells)
+            and cells[-1].get("flags") == RETURN)
+
+
+def entries(b: Bot, d: Window) -> list[Entry]:
+    """The announcements of the list, newest first: each one's line has its number in its command, the
+    line under it says when it was issued."""
+    lines = [(teamlead.cmd_of(row[0]), " ".join(b.entry_texts(row[0])))
+             for row in teamlead.rows(d.get("top")) if row and row[0]]
+    return [(cmd[2], notice.issued_at(lines[i + 1][1]) if i + 1 < len(lines) else None)
+            for i, (cmd, _text) in enumerate(lines) if len(cmd) == 3 and cmd[:2] == TEXT]
+
+
+def _read_each(b: Bot, seen: int, newest: int, found: Times, dropped: set[int]) -> bool:
+    """The new announcements, each opened for its full text (the list cuts them after some 50
+    characters, "Dear Players" included). False when the menu didn't come."""
+    d = _wait(b, lambda d: any(n == newest for n, _at in entries(b, d)))
+    if d is None:
+        return False
+    now = b.clock.time()
+    new = [(n, at) for n, at in entries(b, d) if n > seen and (at is None or now - at <= OLD)]
+    for number, issued in new[:MOST_READ]:
+        text = _text_of(b, [*TEXT, number])
+        if text is None:
+            return False
+        at = notice.restart_in(text, now if issued is None else issued)
+        if at is not None:
+            found[number] = at
+        elif notice.cancels(text):
+            dropped.add(number)
+            b.log(_("the server's restart is cancelled, its announcement says"), speak=True)
+        elif notice.unclear(text):
+            b.log(_("an announcement about the server wasn't understood: {line}", line=text[:400]), speak=True)
+    return True
+
+
+def _text_of(b: Bot, cmd: list[int]) -> str | None:
+    """The full text of one announcement of the list, which is on top again after; None when it didn't
+    come (asked again, as every menu of the game's: one in a while never does)."""
+    for _ask in range(TRIES):
+        if _wait(b, lambda d: _with(d, cmd) is not None) is None or not _choose(b, cmd):
+            return None
+        d = _wait(b, _is_text)
+        if d is not None:
+            cells = [e for row in teamlead.rows(d["top"]) for e in row if e][:-1]
+            b.key(b.p.get("esc_key", "esc"))
+            return " ".join(t for e in cells for t in b.entry_texts(e))
+    return None
+
+
+# ------------------------------------------------------------------ the server not there
+# the agent's own words (AutomaticLogin.status) for a login that failed because nobody was there
+DOWN = (N_("the server doesn't answer"), N_("the server sent nothing"), N_("waiting in the server's queue"),
+        N_("timed out waiting for character picker"))
+
+
+def no_server(why: str) -> bool:
+    """Does this failed login mean that the server isn't there (or not for us yet: its queue)?"""
+    return why in DOWN
+
+
+# ... and for one that wasn't tried, as another was under way: it tells nothing about the server
+UNDER_WAY = (N_("a login by hand is under way"), N_("the game is connecting again by itself"))
+UNDER_WAY_MOST = 600.0      # that other login is left to end this long where nothing else limits it
+
+
+def in_words(why: str) -> str:
+    """Why a login failed, for the log: in the player's language when it is one of these."""
+    return _(why) if why in DOWN or why in UNDER_WAY else why
+
+
+def undecided(why: str) -> bool:
+    """Was no login tried, because the player's (or the game's own) is under way?"""
+    return why in UNDER_WAY
+
+
+def sit(seconds: float, wait: Callable[[float], object], link: GameLink) -> bool:
+    """Wait, asking the agent something now and then: it drops a link that asks nothing for two
+    minutes. wait(seconds) is true when the run is stopped, which ends it: True then."""
+    while seconds > 0:
+        if wait(min(seconds, KEEPALIVE)):
+            return True
+        seconds -= KEEPALIVE
+        link.send("version")
+    return False
+
+
+class Outage:
+    """The server is away (a restart, a crash - or the player's internet, which looks the same from
+    here): tried again further and further apart, for up to MOST seconds."""
+
+    MOST = 6 * 3600.0
+    ANSWERS = 300.0         # it answers but the login fails this long: the game is opened again
+
+    def __init__(self, now: float) -> None:
+        self.since = now
+        self.answered: float | None = None
+        self.shown = ""                         # what the game had on the screen at the last try
+
+    def gap(self, now: float) -> float:
+        """Seconds to the next try: 10 for five minutes, a minute up to half an hour, then five."""
+        away = now - self.since
+        return 10.0 if away < 300 else 60.0 if away < 1800 else 300.0
+
+    def stuck(self, now: float, down: bool) -> bool:
+        """A try failed: is the trouble ours by now, the server answering all along?"""
+        if down:
+            self.answered = None
+            return False
+        if self.answered is None:
+            self.answered = now
+        return now - self.answered >= self.ANSWERS
+
+    def over(self, now: float) -> bool:
+        return now - self.since >= self.MOST

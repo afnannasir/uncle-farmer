@@ -69,14 +69,13 @@ def data(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Path]:
     # first time inside this test it would come from the copy (shards.json alone) and stay empty
     # for every test after it.
     knowledge.data()
+    knowledge.shop_lists()
     atlas.kind(1041)
     shutil.copy(REAL, tmp_path / "shards.json")
     monkeypatch.setattr(paths, "DATA", str(tmp_path))
     monkeypatch.setattr(town, "visit", returning(""))
     monkeypatch.setattr(town, "market_candidates", returning([]))
-    stats.forget_prices()
     yield tmp_path / "shards.json"
-    stats.forget_prices()
 
 
 def prices(path: Path) -> dict[str, int]:
@@ -120,7 +119,7 @@ def test_the_file_keeps_its_layout_and_every_other_field(data: Path) -> None:
 
 def test_the_new_prices_are_the_ones_the_results_use(data: Path) -> None:
     update(market([("Level 1 Ruby Shard", 3333, 3333)]))
-    assert stats.unit_prices()["level 1 ruby shard"] == (3333, stats.SHARD)
+    assert stats.Tally("Hero", "Wolves").prices["level 1 ruby shard"] == 3333
     assert town.shard_catalog()[0]["Level 1 Ruby Shard"]["price"] == 3333
 
 

@@ -13,13 +13,14 @@ import socket
 import threading
 from typing import Any, Protocol
 
-from . import gamelang, jsonio as json, paths, settings
+from . import gamelang, jsonio as json, learnids, paths, settings
 
 HOST = "127.0.0.1"
 
 # Confirmed against the game client's live server routes.  The agent reports only the port; this
 # turns that stable route into the name players use in the UI.
-SERVER_NAMES = {8767: "S1", 8769: "S2"}
+SERVER_NAMES = {8767: "S1", 8769: "S2"}       # the connection's port (an agent before 82)
+CHOSEN_SERVERS = {1: "S1", 2: "S2"}           # the number a Server row's label starts with (agent 82)
 
 
 class JsonLink(Protocol):
@@ -77,6 +78,11 @@ def agents(run_dir: str | None = None) -> list[tuple[int, int, str]]:
     return [(port, pid, secret) for _, port, pid, secret in found]
 
 
+# Requests that make the character do something in the game - a key, an item used, a skill cast,
+# something worn - so they stop a gathering skill that was going (any action or fight key does).
+ACTION_VERBS = frozenset({"key", "keydown", "use", "cast", "slot", "pick", "gearwear"})
+
+
 class AgentLink:
     """One authenticated connection. Thread-safe: one request at a time.
 
@@ -87,6 +93,7 @@ class AgentLink:
     reading one reply as the answer to another."""
 
     broken: str | None = None       # why the link can no longer be used (a request failed half way)
+    actions = 0                     # requests that act in the game (ACTION_VERBS) sent so far
 
     def __init__(self, pid: int | None = None, run_dir: str | None = None, timeout: float = 10.0) -> None:
         live = agents(run_dir)
@@ -111,6 +118,8 @@ class AgentLink:
         with self.lock:
             if self.broken:
                 raise AgentError(self.broken)
+            if line.split(" ", 1)[0] in ACTION_VERBS:
+                self.actions += 1
             try:
                 self.sock.sendall((line + "\n").encode("utf-8"))
                 buf = self.buf
@@ -141,6 +150,7 @@ class AgentLink:
             raise AgentError("bad reply") from None
         if line.split(" ", 1)[0] in gamelang.COMMANDS:
             data = gamelang.english(data)      # the game's words back in English (another language pack)
+            learnids.note(line, data, id(self))     # the game's numbers seen, for the shared table
         return data
 
     def close(self) -> None:
@@ -157,15 +167,44 @@ class AgentLink:
 
 
 def server_name(link: JsonLink) -> str:
-    """The familiar server label for an agent's live game route, if this agent can report it."""
+    """The familiar server label (S1, S2) of the game an agent is in, if this agent can report it.
+
+    The game's own choice comes first (agent 82: the sign-in screen's Server row, "1 (Frankfurt
+    Relay)" or "2: Journey Of Landscapes (Direct Connection )"), the same whatever the route; the
+    connection's port only for an older agent or a row without a number."""
     try:
         data = link.json("server")
     except (AgentError, OSError, ValueError):
         return ""
     if not json.is_object(data):
         return ""
+    chosen = data.get("chosen_server")
+    if isinstance(chosen, int) and not isinstance(chosen, bool) and chosen in CHOSEN_SERVERS:
+        return CHOSEN_SERVERS[chosen]
     port = data.get("port")
     return SERVER_NAMES.get(port, "") if isinstance(port, int) else ""
+
+
+def character_in(pid: int, timeout: float = 3.0) -> tuple[bool, str | None]:
+    """Who is in this game right now, read from the game itself: (it answered, the character's
+    profile key, or None at the login screen). The window's game list is for what it shows: its
+    rows are rewritten by the readings it keeps for the screen, and one kept from before a Switch
+    account wrote the character that had left back into its row; the arnebia transfer and the
+    character chain decide from this instead. (False, None): the game didn't answer."""
+    try:
+        with AgentLink(pid=pid, timeout=timeout) as a:
+            s = a.json("mem state")
+            if s.get("ok"):
+                me = s["self"]
+                return True, settings.live_profile(me["name"], me.get("id"), server_name(a))
+            why = str(s.get("error") or "")
+    except (AgentError, OSError, ValueError, KeyError, TypeError):
+        return False, None
+    # nobody in: logged out (no character in the world), no world yet, or the connection closed
+    # (the login screen after Switch account, measured about 6 s after it); "noworld: entity map
+    # is null" is a moment in the middle of a change, as for the bot itself: read again
+    nobody = ("noplayer: id 0 ", "noworld: not logged in", "noworld: the game's connection is closed")
+    return (True, None) if why.startswith(nobody) else (False, None)
 
 
 def games() -> list[tuple[int, str | None, str | None]]:
@@ -179,7 +218,7 @@ def games() -> list[tuple[int, str | None, str | None]]:
                 s = a.json("mem")
                 if s.get("ok"):
                     me = s["self"]
-                    name = settings.character_profile(me["name"], me.get("id"), server_name(a))
+                    name = settings.live_profile(me["name"], me.get("id"), server_name(a))
                     where = s["map"]["name"]
         except (AgentError, OSError, ValueError):
             # A crashed game's port file can outlive it; later Windows PID reuse made those stale

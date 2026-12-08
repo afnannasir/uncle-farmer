@@ -1,5 +1,5 @@
 {
- "source": "the game's named field bosses: its \"super monster\" descriptions that come as a Demonized and a plain version, one per level band (20-95), plus Dark Priest and vampire lord dracula. Other super monsters are dungeon and event bosses and are left out. Edit by hand; python -m unclefarmer.engine.bosses checks every name against the game's text.",
+ "source": "the game's named field bosses: its \"super monster\" descriptions that come as a Demonized and a plain version, one per level band (20-95), plus Dark Priest and vampire lord dracula. Other super monsters are dungeon and event bosses and are left out. Edit by hand; python -m unclefarmer.engine.bosses checks every name against the game's text. deaths: each field boss's last words, which the game says to the whole server on its news channel when it is killed, from the game's language files ({c}: the player who killed it, {s}: the game's own text); the demonized ones are the Demon World's and have none.",
  "bosses": {
   "barbarian tyrant": 80,
   "cat king carter": 50,
@@ -42,5 +42,29 @@
   "thunder lord": 80,
   "vampire lord dracula": 100,
   "whale monster bigger": 70
+ },
+ "deaths": {
+  "barbarian tyrant": "An unwilling cry came from turkey mountain. It turned out that it was {c} who once again ended the rule of the barbarian tyrant!",
+  "cat king carter": "Cat King Carter: Don't get too cocky, {c}! You humans only deserve to be canned food!",
+  "dark priest": "Dark Priest: {c}, do you think you can really stop me from turning this world into darkness?",
+  "death worm": "A loud noise has echoed from the undergrounds of Takama Desert. It turns out that {c} has destroyed the terrible Death Worm.",
+  "depravedpinocchio": "Fallen Pinocchio: I hate humans, especially {c}!",
+  "doctor's super robot": "Doctor Meow Meow: Damn {c}, do you think this is the only robot I have{s}",
+  "elven king erth": "Elven King Erth: Damn humans, wait for me, a man named {c} completely offended me!",
+  "evil spirit": "evil spirit: {c}, I'm waiting for you in hell!",
+  "fire lord": "Fire Lord: Damn... I want to vaporize the person named {c}!",
+  "ice queen los": "Ice Queen Los: {c}, you will be my next ice sculpture!",
+  "lich king": "Lich King: Ah, {c}! This small victory will not change your situation!",
+  "man-wolf caesar": "Man-wolf Caesar: Owooo...next time, I'll rip out {c}'s heart!",
+  "mermaid princess": "Mermaid Princess: {c}, I'm going to turn you into a bubble!",
+  "meteor queen elsa": "Meteor Queen Elsa: {c}, do you think you can stop me from turning this world into night?",
+  "millennium dryad king": "Millennium Dryad King: Damn you, {c}, Don't let me see you in the great forest next time!",
+  "monkey king wukong": "Monkey King Wukong: {c}, You monster, do you think I am only a mountain Monkey? Ah...",
+  "pharaoh tar": "Pharaoh Tar: {c}, come to hell and be my servant!",
+  "pig-face bat king": "Pig-Face Bat King: {c}, sooner or later your blood will be my luscious drink!",
+  "shapeshifting slime": "Shape-shifting Slime: Damn {c}, how could you do this to a cute thing like me...",
+  "thunder lord": "Thunder Lord: {c}, I will arrest you in my Shock Room 13, and make your life worse than death!",
+  "vampire lord dracula": "Blood Lord Dracula: {c}, I remember the taste of your blood.",
+  "whale monster bigger": "Whale Monster Bigger: Damn {c} doesn't even let go of rare and protected animals!"
  }
 }
