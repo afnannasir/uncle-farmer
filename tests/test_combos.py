@@ -10,7 +10,7 @@ import pytest
 
 from conftest import as_parts, Bot, Clock, fight, followed_by, Game, ME
 
-from unclefarmer.engine import classplay, combat, combos
+from unclefarmer.engine import classplay, combat, combos, elf_combos
 
 WARRIOR = ["Bash", "Cleave", "Sweep Attack", "Leap Slash", "Execute"]
 HUNTER = ["Arcane Shot", "Aimed Shot", "Multi Shot", "Rapid Arrows", "Marked Shot"]
@@ -426,7 +426,7 @@ def test_scenario_21_ignition_requires_permission_and_a_planned_channel(
 ) -> None:
     _g, _b, sb = fight(clock, [*ELF, "Blazing Storm"], ["Blazing Combo"], 0)
     assert sb.combos is not None
-    assert combos.RELEASE_AT == 3
+    assert elf_combos.RELEASE_AT == 3
     sb.available_to_channel_without_penalty = permission
     for n in (3, 4, 5):
         sb.combos.built = n
@@ -696,7 +696,7 @@ def test_solution3_10_pyroblast_respects_normal_restrictions(clock: Clock) -> No
 
 def test_solution3_11_ignition_threshold_remains_3_fire_elements(clock: Clock) -> None:
     """11. Ignition threshold remains unchanged at 3 Fire Elements."""
-    assert combos.RELEASE_AT == 3
+    assert elf_combos.RELEASE_AT == 3
 
 
 def test_solution3_pack_vs_single_target_channeling(clock: Clock) -> None:

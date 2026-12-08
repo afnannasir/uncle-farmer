@@ -19,7 +19,7 @@ What a rule can say, with the texts that ask for it:
   before    this one goes first when the other is about to be pressed: Aimed Shot's 22% for the
             attack after it is spent on Rapid Arrows or Marked Shot, not on Arcane Shot.
   release   spend what builders built: Ignition once Pyroblast and Blazing Storm made 3 fire
-            elements.
+            elements (the rule's "at"; "cap": the most that can be built).
   filler    in place of the base attack: Ice Arrow, whose Ice Spikes add 20% each to Ice Lance.
   gcd       after this skill the global cooldown is shorter (Leap Slash halves it).
   fast      after a critical hit of this skill, attacks are faster for a while (Enrage).
@@ -41,11 +41,10 @@ from typing import TYPE_CHECKING, Any, TypeGuard
 
 from ..i18n import _
 from . import classplay
-from .elf_combos import FIRE_ELEMENT_CAP, ElfChain
-from .elf_combos import RELEASE_AT as RELEASE_AT
 
 if TYPE_CHECKING:
     from .combat import SkillBook
+    from .elf_combos import ElfChain
 
 Rule = dict[str, Any]       # one of RULES: its talent, its kind's value, and options (window, lasts...)
 Skill = dict[str, Any]      # a skill record on our keys (combat.Skill)
@@ -55,6 +54,7 @@ CRIT_AGENT = 28          # the first agent that reports hit results with our cas
 WINDOW = 4.0             # a "then" follow-up waits this long for its skill, no longer
 RESET_WINDOW = 8.0       # a skill whose cooldown a critical hit just ended is pressed within this
 ON_MARGIN = 1.5          # a skill kept on the target is cast again this long before it runs out
+RELEASE_CAP = 99         # a release rule that gives no "cap" builds without one
 
 # Talents name skills by the names the skill list uses, except here.
 ALIASES: dict[str, str] = {"Divine Whip": "Mind Whip"}   # the Priest's only whip; the talent's own text calls it this
@@ -242,7 +242,7 @@ class Combos:
         for r in self.of("release"):
             skill, builders = r["release"]
             if name in builders:
-                self.built = min(FIRE_ELEMENT_CAP, self.built + (hits or 1))
+                self.built = min(r.get("cap", RELEASE_CAP), self.built + (hits or 1))
             elif name == skill:
                 self.built = 0
         spent = info.get("combo_cost") or 0
@@ -310,9 +310,9 @@ class Combos:
         return 1.0 + self.bonus.get(s["name"], 0) / 100.0
 
     # ---------------------------------------------------------------- choosing
-    def release_ready(self, elements: int | None) -> bool:
-        """Enough built for a release: the T key's reading, else what our casts built."""
-        return (elements if elements is not None else self.built) >= RELEASE_AT
+    def release_ready(self, rule: Rule, elements: int | None) -> bool:
+        """Enough built for this release: the T key's reading, else what our casts built."""
+        return (elements if elements is not None else self.built) >= rule.get("at", 1)
 
     def _primed_pick(self, ok: Callable[[str], Skill | None], now: float) -> Skill | None:
         """Return the highest priority primed skill that is ready, skipping Fire Impact if it critted first."""
@@ -345,7 +345,7 @@ class Combos:
             return primed
         for r in self.of("release"):
             skill, _builders = r["release"]
-            if self.release_ready(elements) and ok(skill):
+            if self.release_ready(r, elements) and ok(skill):
                 return ok(skill)
         for r in self.of("while_on"):
             skill, debuff = r["while_on"]

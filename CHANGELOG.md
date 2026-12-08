@@ -20,7 +20,9 @@
   Shield, the Priest's Concentrated Will, Divine Protection and Soul of Redemption. The sound the game
   plays for them now tells the bot they went off: their cooldown is timed, the bot no longer presses
   them again for nothing, and the results count them. If the game's sounds can't be heard, the bot says
-  so once and works as before.
+  so when it reads the skills and works as before.
+- A boss counts as a long fight for every class, whatever its HP: its debuffs, damage over time and short
+  fight buffs go on it, as on a monster with three times our HP.
 
 **Potions: HP and MP asked for only at the start and in fights, if you wish**
 

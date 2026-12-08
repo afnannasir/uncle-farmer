@@ -302,7 +302,7 @@ def test_scorch_is_cast_when_its_sound_plays(clock: Clock) -> None:
     assert sb.cast_since("Scorch", t0) and not sb.ready(sb.skill("Scorch") or {}, clock.now)
     assert stats.skills["Scorch"]["uses"] == 1
     [rec] = field_casts()
-    assert rec["skill"] == "Scorch" and rec["heard"] is True and rec["hits"] == 0
+    assert rec["skill"] == "Scorch" and rec["heard"] == [0.0, 0.0] and rec["hits"] == 0   # where it was played
 
 
 @pytest.mark.parametrize("at, sound", [
@@ -578,3 +578,83 @@ def test_only_the_elf_has_combo_channels() -> None:
     assert classplay.of("Elf").combo_channels == ("Blazing Storm", "Pyroblast")
     assert all(not p.combo_channels for n, p in classplay.PLAYS.items() if n != "Elf")
     assert classplay.of(None).combo_channels == ()
+
+
+# ---------------------------------------------------------------- found by the audit and the third review
+def test_magic_shield_goes_before_lava_armor_when_both_are_due(clock: Clock) -> None:
+    for keys in (["Fireball", "Lava Armor", "Magic Shield"], ["Fireball", "Magic Shield", "Lava Armor"]):
+        _g, _b, sb = book(clock, keys, striking=1)
+        press = sb.class_press(me(60000), clock.now, (False, 1))
+        assert press is not None and press[1] == "Magic Shield", keys
+
+
+def test_other_classes_and_an_unknown_one_have_no_class_press(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Arcane Shot", "Aspect of the Wild"], striking=3)
+    assert sb.cls == "Hunter" and sb.class_press(me(20000), clock.now, (False, 1)) is None
+    assert sb.class_press(me(20000), clock.now, (False, 1), free=True) is None
+    sb.cls = None
+    assert sb.class_play is classplay.UNKNOWN and sb.class_press(me(20000), clock.now, (False, 1)) is None
+
+
+def test_the_ranged_and_melee_classes_are_as_before() -> None:
+    assert {n for n, p in classplay.PLAYS.items() if p.style == "ranged"} == {"Hunter", "Mage", "Elf", "Priest", "Witcher"}
+
+
+def test_a_class_rule_skill_on_a_page_that_wont_turn_is_not_pressed(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Fireball"] + ["Fire Impact"] * 9 + ["Critical Blaze"])
+    assert [x["page"] for x in sb.support_skills() if x["name"] == "Critical Blaze"] == [1]    # on page 2
+    sb.can_flip = False
+    assert sb.class_press(me(), clock.now, (False, 1)) is None
+
+
+def test_whenever_ready_and_unaffordable_and_emergency_come_first(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    _g, _b, sb = book(clock, ["Fireball", "Critical Blaze"], {"skill_use": {"Critical Blaze": "ready"}})
+    assert "rule" not in (sb.skill("Critical Blaze") or {})                  # the player's whenever-ready: no rule
+    _g, _b, sb = book(clock, ["Fireball", "Critical Blaze"])
+    def broke(x: dict[str, Any], now: float | None = None) -> bool:
+        return False
+    monkeypatch.setattr(sb, "affordable", broke)
+    assert sb.class_press(me(), clock.now, (False, 1)) is None
+    _g, _b, sb = book(clock, ["Fireball", "Critical Blaze"])
+    def bad_moment(me: dict[str, Any], now: float) -> tuple[str, str]:
+        return ("k", "Formless")
+    monkeypatch.setattr(sb, "emergency", bad_moment)
+    assert sb.support(me(), clock.now, fight=(False, 1)) == ("k", "Formless")
+
+
+def test_free_presses_go_on_while_following_and_on_the_way(clock: Clock) -> None:
+    _g, b, sb = book(clock, ["Fireball", "Scorch", "Critical Blaze"])
+    b.following = "Bob"
+    assert sb.class_press(me(), clock.now, (False, 1), free=True) == ("u", "Scorch")     # as the old free buff
+    assert sb.class_press(me(), clock.now, (False, 1)) is None                          # buffs wait for Bob's word
+    _g, b, sb = book(clock, ["Fireball", "Scorch"])
+    sb.on_the_move = True
+    assert sb.class_press(me(), clock.now, (False, 1), free=True) == ("u", "Scorch")
+
+
+def test_a_boss_is_a_hard_fight_for_the_short_buffs_too(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import bosses
+    monkeypatch.setattr(bosses, "names", lambda: {"queen of tests": 80})
+    _g, _b, sb = book(clock, ["Fireball", "Critical Blaze"], {"skill_use": {"Critical Blaze": "auto"}})
+    seen: list[tuple[bool, int] | None] = []
+
+    def support(me: dict[str, Any], now: float, fight: tuple[bool, int] | None = None) -> None:
+        seen.append(fight)
+    monkeypatch.setattr(sb, "support", support)
+    boss = {"id": -5, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Queen of Tests", "kind": "monster",
+            "side": 1}
+    sb.pick({"self": me(), "entities": [me(), boss]}, boss)
+    assert seen and seen[0] is not None and seen[0][0] is True
+
+
+def test_the_assassins_play_comes_from_its_profile(clock: Clock) -> None:
+    from unclefarmer.engine import assassin
+    assert classplay.of("Assassin").play is assassin.Play
+    assert all(p.play is None for n, p in classplay.PLAYS.items() if n != "Assassin")
+
+
+def test_the_release_rule_says_its_own_numbers() -> None:
+    assert classplay.of("Elf").releases == ("Ignition",)
+    rule = next(r for r in classplay.of("Elf").combos if "release" in r)
+    assert rule["at"] == 3 and rule["cap"] == 5
+    assert all(not p.releases for n, p in classplay.PLAYS.items() if n != "Elf")

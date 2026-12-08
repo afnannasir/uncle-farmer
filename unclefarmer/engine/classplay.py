@@ -17,6 +17,8 @@ A profile holds what the skill texts alone can't say:
   combos         its talent rules (combos.py says what each kind means).
   module         its combos' own logic, when rules can't say it all (the Elf's fire chain): made
                  by the combo engine for a book of that class, and called at fixed points.
+  play           the class's own fight order, when it has one (the Assassin's critical window:
+                 assassin.Play), made for a book of that class.
   combo_channels channels a combo of the class can free of their channel (the Elf's Blazing Combo
                  for Pyroblast and Blazing Storm): no check of the monsters' swings, no press burst,
                  ready and pressed past their range once freed - combos on or off, as before.
@@ -41,6 +43,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from .assassin import Play as AssassinPlay
 from .elf_combos import BLAZING_STORM, CHANNEL_SKILLS, ELF_RULES, IGNITION, PYROBLAST, ElfChain
 
 Rule = dict[str, Any]
@@ -71,8 +74,9 @@ def last_resort(below: int) -> Use:
 
 
 USE_KINDS = ("auto", "every_fight", "struck", "struck_hurt", "last_resort", "long_fight_only", "never_farm")
-# rules pressed on their own, for us (SkillBook.class_press), and those that shape the attack choice
-PRESSED = ("every_fight", "struck", "struck_hurt", "last_resort")
+# rules pressed on their own, for us (SkillBook.class_press), the most urgent first when several are due
+# (Magic Shield's struck_hurt before Lava Armor's struck), and those that shape the attack choice
+PRESSED = ("last_resort", "struck_hurt", "struck", "every_fight")
 RESOURCES = ("rage", "marks", "combos", "elements")
 
 
@@ -88,9 +92,16 @@ class ClassPlay:
     combos: tuple[Rule, ...] = ()
     module: type[ElfChain] | None = None
     combo_channels: tuple[str, ...] = ()
+    play: type[AssassinPlay] | None = None
 
     def use(self, skill: str) -> Use:
         return self.uses.get(skill, AUTO)
+
+    @property
+    def releases(self) -> tuple[str, ...]:
+        """Skills of its combos that spend what others built (Ignition): pressed just before the
+        attack they go with, outside the global cooldown, never picked on their own."""
+        return tuple(r["release"][0] for r in self.combos if "release" in r)
 
 
 ELF = ClassPlay(
@@ -170,7 +181,7 @@ PRIEST = ClassPlay(
 PLAYS: dict[str, ClassPlay] = {p.name: p for p in (
     ClassPlay("Warrior", "melee", follows=True, resource="rage"),
     ClassPlay("Orc", "melee", follows=True, resource="rage"),
-    ClassPlay("Assassin", "melee", resource="combos"),
+    ClassPlay("Assassin", "melee", resource="combos", play=AssassinPlay),
     ClassPlay("Hunter", "ranged", resource="marks"),
     ClassPlay("Mage", "ranged"),
     ELF,

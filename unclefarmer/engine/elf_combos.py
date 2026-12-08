@@ -23,7 +23,7 @@ RELEASE_AT = 3  # fire elements needed for Ignition
 FIRE_ELEMENT_CAP = 5
 
 ELF_RULES: tuple[Rule, ...] = (
-    {"talent": None, "release": (IGNITION, (PYROBLAST, BLAZING_STORM))},
+    {"talent": None, "release": (IGNITION, (PYROBLAST, BLAZING_STORM)), "at": RELEASE_AT, "cap": FIRE_ELEMENT_CAP},
     {"talent": FLAME_COMBO, "reset": ("Fireball", FIRE_IMPACT), "prime": False},
     {"talent": BLAZING_COMBO, "streak": (2, CHANNEL_SKILLS)},
 )
@@ -164,8 +164,7 @@ class ElfChain:
         """Ignition spends fire elements on the channel the combat picker already chose."""
         e = self.engine
         return (unpenalized(planned, self.available_to_channel_without_penalty)
-                and e.release_ready(elements)
-                and any(rule["release"][0] == IGNITION for rule in e.of("release")))
+                and any(rule["release"][0] == IGNITION and e.release_ready(rule, elements) for rule in e.of("release")))
 
 
 def unpenalized(skill: Skill, available: bool) -> bool:
