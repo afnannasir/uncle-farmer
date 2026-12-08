@@ -1,13 +1,14 @@
-"""Elf fire combo rules, cast state, and channeling decisions."""
+"""The Elf's fire combos: its talent rules, the chain module its class profile attaches to the
+combo engine, and channeling decisions."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
     from .combat import SkillBook
-    from .combos import Rule, Skill
+    from .combos import Combos, Rule, Skill
 
 
 PYROBLAST = "Pyroblast"
@@ -28,32 +29,30 @@ ELF_RULES: tuple[Rule, ...] = (
 )
 
 
-class ElfCombos:
-    """Elf rules and state for Combos, which supplies the book and shared priming state."""
+class ElfChain:
+    """The Elf's fire chain, attached to the shared combo engine by the Elf's class profile
+    (classplay module). Blazing Combo: two critical hits in a row - the second often Fire
+    Impact's, which always crits - let the next Pyroblast or Blazing Storm go without its channel
+    penalty; Ignition spends the fire elements those channels made. The engine keeps what every
+    class's combos share (primed skills, the critical streak, the fire elements built) and calls
+    this at fixed points: a cast, the streak primed, a pick, a primed skill to press."""
 
-    book: SkillBook
-    rules: list[Rule]
-    primed: dict[str, float]
-    _reset_window: float
-
-    def __init__(self, talents: Collection[str]) -> None:
-        self.talents = set(talents)
-        self.streak = 0
-        self.built = 0  # fire elements since the last release, when there is no T-key reading
-        self.has_blazing_combo = BLAZING_COMBO in self.talents
+    def __init__(self, engine: Combos) -> None:
+        self.engine = engine
+        self.has_blazing_combo = BLAZING_COMBO in engine.talents
         self.pending_channelling = False
         self.available_to_channel_without_penalty = False
         self.fire_impact_crit = False
         self.saving_pyroblast_for_next = False
 
     def has_talent(self, name: str) -> bool:
-        t: set[str] = getattr(self, "talents", set[str]())
-        return name in t
+        return name in self.engine.talents
 
-    def _update_elf_chain(self, name: str, t: float, attack: bool, crit: bool) -> bool:
-        """Update Elf pending channeling and channel permission. Returns True if streak handling
-        was performed."""
-        cls = getattr(self.book, "cls", None)
+    def on_cast(self, name: str, t: float, attack: bool, crit: bool) -> bool:
+        """One of our casts: the chain's pending channel and channel permission. True when the
+        chain handled the critical streak itself (the engine then leaves it alone)."""
+        e = self.engine
+        cls = getattr(e.book, "cls", None)
         is_elf = cls == "Elf" or name in ELF_ATTACKS
         if not (is_elf and attack):
             return False
@@ -62,18 +61,18 @@ class ElfCombos:
         if name in CHANNEL_SKILLS:
             self.saving_pyroblast_for_next = False
             for channel in CHANNEL_SKILLS:
-                self.primed.pop(channel, None)
+                e.primed.pop(channel, None)
             self.available_to_channel_without_penalty = False
             self.fire_impact_crit = False
             self.pending_channelling = crit
-            self.streak = int(crit)
+            e.streak = int(crit)
             return True
         if self.available_to_channel_without_penalty:
             # Channeling already unlocked: preserve permission until Pyroblast/Blazing Storm is cast
             return True
         was_pending = self.pending_channelling
         had_fire_impact_crit = self.fire_impact_crit
-        saving = getattr(self, "saving_pyroblast_for_next", False)
+        saving = self.saving_pyroblast_for_next
         if crit:
             if was_pending or had_fire_impact_crit:
                 # 2nd crit landed! Unlocks channeling without penalty (whether Fire Impact or fallback normal skill)
@@ -86,14 +85,14 @@ class ElfCombos:
                 # Fire Impact crits first: cannot loop into itself, wait for another skill to crit
                 self.fire_impact_crit = True
                 self.pending_channelling = False
-                self.streak = 1
-                self.primed.pop(FIRE_IMPACT, None)
+                e.streak = 1
+                e.primed.pop(FIRE_IMPACT, None)
                 return True
             else:
                 # First crit of another skill: sets pending_channelling to True (primes Fire Impact)
                 if not saving:
                     self.pending_channelling = True
-                    self.streak = 1
+                    e.streak = 1
                 return True
         else:
             # Non-crit (miss or normal hit)
@@ -102,24 +101,21 @@ class ElfCombos:
                 self.pending_channelling = False
                 self.available_to_channel_without_penalty = False
                 self.fire_impact_crit = False
-                self.streak = 0
+                e.streak = 0
             return True
 
     def _grant_channeling(self, t: float) -> None:
-        self.streak = 2
-        until = float("inf") if self.has_talent(BLAZING_COMBO) else t + self._reset_window
-        self._prime_streak(until)
+        e = self.engine
+        e.streak = 2
+        until = float("inf") if self.has_talent(BLAZING_COMBO) else t + e.reset_window
+        e.prime_streak(until)
 
-    def _prime_streak(self, until: float) -> None:
-        for rule in self.rules:
-            if rule["kind"] == "streak" and self.streak >= rule["streak"][0]:
-                for name in rule["streak"][1]:
-                    self.primed[name] = until
-                if self.has_talent(BLAZING_COMBO):
-                    self.available_to_channel_without_penalty = True
-                    self.pending_channelling = False
-                    self.fire_impact_crit = False
-                self.streak = 0
+    def streak_primed(self) -> None:
+        """The engine primed the streak's channels: with Blazing Combo they go without penalty."""
+        if self.has_talent(BLAZING_COMBO):
+            self.available_to_channel_without_penalty = True
+            self.pending_channelling = False
+            self.fire_impact_crit = False
 
     def reset_chain(self) -> None:
         """Reset pending channeling state, channel permissions, and critical streak."""
@@ -127,23 +123,27 @@ class ElfCombos:
         self.available_to_channel_without_penalty = False
         self.fire_impact_crit = False
         self.saving_pyroblast_for_next = False
-        self.streak = 0
+        self.engine.streak = 0
         for channel in CHANNEL_SKILLS:
-            self.primed.pop(channel, None)
+            self.engine.primed.pop(channel, None)
 
     def channeling_restricted(self, skill: Skill) -> bool:
         """Blazing Combo gates the channeling skills until the two-crit sequence completes."""
         return (self.has_talent(BLAZING_COMBO) and skill["name"] in CHANNEL_SKILLS
                 and not self.available_to_channel_without_penalty)
 
-    def _elf_pick(self, ok: Callable[[str], Skill | None], now: float) -> Skill | None:
+    def pick(self, ok: Callable[[str], Skill | None], now: float) -> Skill | None:
+        """The chain's own choice before the engine's: the unlocked channel, else Fire Impact
+        for the second critical hit."""
         if self.available_to_channel_without_penalty:
             return self.channel_pick(ok)
         if self.pending_channelling and (fire_impact := ok(FIRE_IMPACT)):
             return fire_impact
         return self.channel_pick(ok)
 
-    def _elf_blocks_primed(self, name: str) -> bool:
+    def blocks_primed(self, name: str) -> bool:
+        """A primed skill the chain holds back: Fire Impact after its own critical hit, a channel
+        before the permission or that isn't the one the pack calls for."""
         return ((name == FIRE_IMPACT and self.fire_impact_crit)
                 or (name in CHANNEL_SKILLS and (not self.available_to_channel_without_penalty
                                                or name != self.channel_name())))
@@ -156,10 +156,17 @@ class ElfCombos:
 
     def channel_name(self) -> str:
         """Keep an Ignition setup committed to its channel; otherwise choose by pack size."""
-        primed = [name for name in CHANNEL_SKILLS if name in self.primed]
+        primed = [name for name in CHANNEL_SKILLS if name in self.engine.primed]
         if len(primed) == 1:
             return primed[0]
-        return BLAZING_STORM if getattr(self.book, "_last_pack_size", 1) >= 2 else PYROBLAST
+        return BLAZING_STORM if getattr(self.engine.book, "_last_pack_size", 1) >= 2 else PYROBLAST
+
+    def ignition_before(self, planned: Skill, elements: int | None) -> bool:
+        """Ignition spends fire elements on the channel the combat picker already chose."""
+        e = self.engine
+        return (unpenalized(planned, self.available_to_channel_without_penalty)
+                and e.release_ready(elements)
+                and any(rule["release"][0] == IGNITION for rule in e.of("release")))
 
 
 def unpenalized(skill: Skill, available: bool) -> bool:

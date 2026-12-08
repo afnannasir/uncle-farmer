@@ -361,8 +361,8 @@ def test_scenario_15_interrupted_sequence_clears_stale_state(clock: Clock) -> No
     picked = sb.pick(snap, mob_new)
     assert isinstance(picked, tuple) and picked[1] == "Pyroblast"
     assert sb.available_to_channel_without_penalty is False
-    if sb.combos:
-        sb.combos.reset_chain()
+    if sb.combos and sb.combos.chain:
+        sb.combos.chain.reset_chain()
     assert sb.pending_channelling is False
     assert sb.available_to_channel_without_penalty is False
 
@@ -409,7 +409,8 @@ def test_scenario_20_ignition_unavailable_below_3_fire_elements(clock: Clock) ->
     sb.available_to_channel_without_penalty = True
     for n in (0, 1, 2):
         sb.combos.built = n
-        assert not sb.combos.ignition_before({"name": "Pyroblast"}, elements=None)
+        assert sb.combos.chain is not None
+        assert not sb.combos.chain.ignition_before({"name": "Pyroblast"}, elements=None)
 
 
 @pytest.mark.parametrize(("permission", "planned", "eligible"), [
@@ -429,7 +430,8 @@ def test_scenario_21_ignition_requires_permission_and_a_planned_channel(
     sb.available_to_channel_without_penalty = permission
     for n in (3, 4, 5):
         sb.combos.built = n
-        assert sb.combos.ignition_before({"name": planned}, elements=None) is eligible
+        assert sb.combos.chain is not None
+        assert sb.combos.chain.ignition_before({"name": planned}, elements=None) is eligible
 
 
 def test_scenario_22_fireball_and_flame_combo_resets_fire_impact(clock: Clock) -> None:
@@ -530,7 +532,7 @@ def test_solution3_01_and_02_fire_impact_first_skill_and_no_self_trigger(clock: 
     # Does not trigger itself: pending_channelling remains False
     assert sb.pending_channelling is False
     assert sb.available_to_channel_without_penalty is False
-    assert sb.combos is not None and sb.combos.fire_impact_crit is True
+    assert sb.combos is not None and sb.combos.chain is not None and sb.combos.chain.fire_impact_crit is True
 
 
 def test_solution3_03_subsequent_crit_after_fire_impact_grants_channeling(clock: Clock) -> None:
@@ -573,7 +575,7 @@ def test_solution3_05_fire_impact_cannot_create_priority_loop(clock: Clock) -> N
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-5, 5, 9400]]}, ME)
     assert sb.pending_channelling is False
     assert sb.available_to_channel_without_penalty is True
-    assert sb.combos is not None and sb.combos.fire_impact_crit is False
+    assert sb.combos is not None and sb.combos.chain is not None and sb.combos.chain.fire_impact_crit is False
     mob = {"id": -5, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
     snap = {"self": {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, "entities": [
         {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, mob,
@@ -1249,7 +1251,7 @@ def test_fire_impact_first_crit_prevents_loop_and_unlocks_on_next_other_crit(clo
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-1, 5, 35000]]}, ME)
     assert sb.pending_channelling is False
     assert sb.available_to_channel_without_penalty is False
-    assert sb.combos is not None and sb.combos.fire_impact_crit is True
+    assert sb.combos is not None and sb.combos.chain is not None and sb.combos.chain.fire_impact_crit is True
 
     # Check that Fire Impact is NOT picked again (no self-loop)
     mob = {"id": -1, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
@@ -1262,7 +1264,7 @@ def test_fire_impact_first_crit_prevents_loop_and_unlocks_on_next_other_crit(clo
     # 2. Another skill (Fireball) crits -> sequence complete!
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-1, 5, 25000]]}, ME)
     assert sb.available_to_channel_without_penalty is True
-    assert sb.combos.fire_impact_crit is False
+    assert sb.combos.chain.fire_impact_crit is False
 
 
 def test_pyroblast_selected_on_moderate_hp_target(clock: Clock) -> None:

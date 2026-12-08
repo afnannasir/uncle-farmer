@@ -400,40 +400,48 @@ class SkillBook:
         return classplay.of(self.cls)
 
     @property
+    def chain(self) -> elf_combos.ElfChain | None:
+        """Our class's combo module (the Elf's fire chain, classplay module), while combos are on."""
+        combos: Any = getattr(self, "combos", None)       # (a test's book may hold a stand-in)
+        chain: elf_combos.ElfChain | None = getattr(combos, "chain", None)
+        return chain
+
+    # The Elf chain's state as the picker sees it: the chain's own while there is one, else kept here.
+    @property
     def pending_channelling(self) -> bool:
-        if self.combos is not None:
-            return self.combos.pending_channelling
-        return self._pending_channelling
+        chain = self.chain
+        return chain.pending_channelling if chain is not None else self._pending_channelling
 
     @pending_channelling.setter
     def pending_channelling(self, value: bool) -> None:
         self._pending_channelling = value
-        if self.combos is not None:
-            self.combos.pending_channelling = value
+        chain = self.chain
+        if chain is not None:
+            chain.pending_channelling = value
 
     @property
     def available_to_channel_without_penalty(self) -> bool:
-        if self.combos is not None:
-            return self.combos.available_to_channel_without_penalty
-        return self._available_to_channel_without_penalty
+        chain = self.chain
+        return chain.available_to_channel_without_penalty if chain is not None else self._available_to_channel_without_penalty
 
     @available_to_channel_without_penalty.setter
     def available_to_channel_without_penalty(self, value: bool) -> None:
         self._available_to_channel_without_penalty = value
-        if self.combos is not None:
-            self.combos.available_to_channel_without_penalty = value
+        chain = self.chain
+        if chain is not None:
+            chain.available_to_channel_without_penalty = value
 
     @property
     def saving_pyroblast_for_next(self) -> bool:
-        if self.combos is not None:
-            return getattr(self.combos, "saving_pyroblast_for_next", False)
-        return self._saving_pyroblast_for_next
+        chain = self.chain
+        return chain.saving_pyroblast_for_next if chain is not None else self._saving_pyroblast_for_next
 
     @saving_pyroblast_for_next.setter
     def saving_pyroblast_for_next(self, value: bool) -> None:
         self._saving_pyroblast_for_next = value
-        if self.combos is not None:
-            self.combos.saving_pyroblast_for_next = value
+        chain = self.chain
+        if chain is not None:
+            chain.saving_pyroblast_for_next = value
 
     def _swing_breaks(self, s: Skill, now: float) -> bool:
         """A channel a monster's next swing would break before it ends (channel_safe). The Elf's
@@ -450,7 +458,8 @@ class SkillBook:
     def _channeling_restricted(self, s: Skill) -> bool:
         if self.cls == "Elf" and s["name"] in elf_combos.CHANNEL_SKILLS:
             return not self.available_to_channel_without_penalty
-        return self.combos is not None and self.combos.channeling_restricted(s)
+        chain = self.chain
+        return chain is not None and chain.channeling_restricted(s)
 
     def _read_slots(self, attack_keys: dict[str, int], names: dict[int, str], info: dict[str, Skill],
                     keys: list[str]) -> None:
@@ -550,7 +559,7 @@ class SkillBook:
                 c = combo_rules.Combos(self, combo_rules.active_talents(sk), on_keys,
                                        crits=self.agent_version >= combo_rules.CRIT_AGENT)
                 c.tell(self.b.log)
-                self.combos = c if c.rules or c.bonus or self.cls == "Elf" else None
+                self.combos = c if c.rules or c.bonus or self.class_play.module is not None else None
                 if self.cls == assassin.ASSASSIN:
                     self.play = assassin.Play(self, combo_rules.active_talents(sk))
 
@@ -1587,11 +1596,12 @@ class SkillBook:
             return self.support(me, now, fight=(tgt_big, near_target))
         v = _PickView(self, snap, target, skills, up, now)
         self._last_pack_size = v.pack
-        if self.combos and self.available_to_channel_without_penalty:
-            required = self.combos.channel_name()
+        chain = self.chain
+        if chain is not None and self.available_to_channel_without_penalty:
+            required = chain.channel_name()
             skills[:] = [s for s in skills if s["name"] not in elf_combos.CHANNEL_SKILLS or s["name"] == required]
             wanted[:] = [s for s in wanted if s["name"] not in elf_combos.CHANNEL_SKILLS or s["name"] == required]
-            channel = self.combos.channel_pick(lambda name: next((s for s in skills
+            channel = chain.channel_pick(lambda name: next((s for s in skills
                                                if s["name"] == name and v.in_range(s)), None))
             if channel:
                 return self._press_pick(channel, skills, up, now, v.in_range, ignition=ignition,
@@ -1603,7 +1613,7 @@ class SkillBook:
         # top of it: jump away
         choice = self._trouble_choice(v) or self._room_choice(v) or self._kite_choice(v)
         # Fire Impact follow-ups and unlocked channels go before the player's ready attacks.
-        if not choice and self.combos and (self.combos.pending_channelling or self.available_to_channel_without_penalty):
+        if not choice and self.combos and (self.pending_channelling or self.available_to_channel_without_penalty):
             elements = self.points(now) if self.class_play.resource == "elements" else None
             choice = self.combos.pick(skills, target, now, v.in_range, elements)
         # the player's own: skills set to "whenever ready" go before the bot's choices
@@ -1836,15 +1846,16 @@ class SkillBook:
             choice = max(same, key=lambda s: damage_rate(
                 s, weight(s), gcd, unpenalized=elf_combos.unpenalized(s, self.available_to_channel_without_penalty),
             ))
-        if (choice["name"] in elf_combos.CHANNEL_SKILLS and self.combos
-                and choice["name"] != self.combos.channel_name()):
+        chain = self.chain
+        if (choice["name"] in elf_combos.CHANNEL_SKILLS and chain is not None
+                and choice["name"] != chain.channel_name()):
             return None
         if target_check is not None and choice.get("role") not in CALM_ROLES and not target_check(choice):
             return None
         # Resolve the attack's page first: a failed flip may have changed the planned skill.
-        if (ignition is not None and self.combos and in_range(ignition)
+        if (ignition is not None and self.combos and chain is not None and in_range(ignition)
                 and (not self.b.p.get("points_key") or self.points(now) is not None)
-                and self.combos.ignition_before(choice, self.points(now) if self.class_play.resource == "elements" else None)
+                and chain.ignition_before(choice, self.points(now) if self.class_play.resource == "elements" else None)
                 and (ignition["page"] == choice["page"] or self.flip_to(ignition["page"]))):
             if ignition["page"] != choice["page"] and target_check is not None and not target_check(choice):
                 return None

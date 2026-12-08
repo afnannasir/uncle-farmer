@@ -425,3 +425,18 @@ def test_between_fights_a_class_guard_alone_never_makes_support_wait(clock: Cloc
     sb.press_confirmed, sb.last_cast = True, clock.now            # the global cooldown runs
     assert sb.support(me(), clock.now) is None
     assert sb.support(me(), clock.now, fight=(False, 1)) == "wait"
+
+
+# ---------------------------------------------------------------- the Elf's chain, a module of the engine
+def test_only_the_elf_gets_the_fire_chain(clock: Clock) -> None:
+    _g, _b, sb = fight(clock, ["Fireball", "Fire Impact", "Pyroblast"], ["Blazing Combo"], 0)
+    assert sb.combos is not None and sb.chain is sb.combos.chain and sb.chain is not None
+    _g, _b, sb = fight(clock, ["Bash", "Cleave", "Sweep Attack"], ["Cleave Combo"], 0)
+    assert sb.combos is not None and sb.combos.chain is None and sb.chain is None
+    assert not sb.pending_channelling and not sb.available_to_channel_without_penalty
+
+
+def test_a_class_the_book_cant_tell_keeps_every_module_as_before() -> None:
+    assert classplay.module_for("Elf") is not None
+    assert classplay.module_for("Warrior") is None
+    assert classplay.module_for(None) is classplay.module_for("Elf")

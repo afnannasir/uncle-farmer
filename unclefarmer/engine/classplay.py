@@ -15,6 +15,8 @@ A profile holds what the skill texts alone can't say:
   wants_on_keys  (skill, [skills that make it worth a key]): named once when learned but on
                  no key, as the class's heals and buffs are.
   combos         its talent rules (combos.py says what each kind means).
+  module         its combos' own logic, when rules can't say it all (the Elf's fire chain): made
+                 by the combo engine for a book of that class, and called at fixed points.
 
 A rule here is the bot's own choice: it applies only while the player leaves the skill to the
 bot ("auto" in the profile's skill list). Never, emergency-only and whenever-ready win.
@@ -33,7 +35,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .elf_combos import BLAZING_STORM, ELF_RULES, IGNITION, PYROBLAST
+from .elf_combos import BLAZING_STORM, ELF_RULES, IGNITION, PYROBLAST, ElfChain
 
 Rule = dict[str, Any]
 
@@ -74,6 +76,7 @@ class ClassPlay:
     sounds: Mapping[str, int] = field(default_factory=dict[str, int])
     wants_on_keys: tuple[tuple[str, tuple[str, ...]], ...] = ()
     combos: tuple[Rule, ...] = ()
+    module: type[ElfChain] | None = None
 
     def use(self, skill: str) -> Use:
         return self.uses.get(skill, AUTO)
@@ -107,6 +110,7 @@ ELF = ClassPlay(
     sounds={"Scorch": 12675, "Lava Armor": 12674, "Magic Shield": 12678},
     wants_on_keys=((IGNITION, (PYROBLAST, BLAZING_STORM)),),
     combos=ELF_RULES,
+    module=ElfChain,
 )
 
 PRIEST = ClassPlay(
@@ -177,6 +181,14 @@ def followers() -> set[str]:
 def all_combos() -> list[Rule]:
     """Every class's own combo rules, for a book whose class isn't known."""
     return [r for p in PLAYS.values() for r in p.combos]
+
+
+def module_for(cls: str | None) -> type[ElfChain] | None:
+    """The combo module of a class; a book that couldn't tell its class gets the one there is,
+    as it gets every class's combo rules (combos.rules_for): its skills say whose it is."""
+    if cls in PLAYS:
+        return PLAYS[cls].module
+    return next((p.module for p in PLAYS.values() if p.module is not None), None)
 
 
 def all_sounds() -> dict[str, int]:

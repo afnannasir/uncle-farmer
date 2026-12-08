@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING, Any, TypeGuard
 
 from ..i18n import _
 from . import classplay
-from .elf_combos import FIRE_ELEMENT_CAP, IGNITION, ElfCombos, unpenalized
+from .elf_combos import FIRE_ELEMENT_CAP, ElfChain
 from .elf_combos import RELEASE_AT as RELEASE_AT
 
 if TYPE_CHECKING:
@@ -189,14 +189,17 @@ def damage_bonus(talents: Collection[str], on_keys: Collection[str]) -> dict[str
     return out
 
 
-class Combos(ElfCombos):
-    """The combos for one character, with what our last casts set up."""
+class Combos:
+    """The combos for one character, with what our last casts set up. Every class's rules run
+    here; a class whose combos need more than rules (the Elf's fire chain) gets its module from
+    its class profile (classplay), held as chain and called at fixed points."""
 
-    _reset_window = RESET_WINDOW
+    reset_window = RESET_WINDOW
 
     def __init__(self, book: SkillBook, talents: Collection[str], on_keys: Collection[str], crits: bool) -> None:
         self.book = book
         self.crits = crits                      # the agent reports critical hits
+        self.talents = set(talents)
         cls: str | None = getattr(book, "cls", None)
         self.rules = [r for r in rules_for(talents, on_keys, cls) if crits or r["kind"] not in NEEDS_CRIT]
         self.missing_crit = [r for r in rules_for(talents, on_keys, cls) if not crits and r["kind"] in NEEDS_CRIT]
@@ -204,7 +207,10 @@ class Combos(ElfCombos):
         self.primed: dict[str, float] = {}        # skill -> until: pressed next if it is ready
         self.last: tuple[str, float] | None = None    # (name, time) of our newest cast
         self.fast_until = 0.0
-        super().__init__(talents)
+        self.streak = 0          # critical hits in a row (streak)
+        self.built = 0           # fire elements since the last release, when there is no T-key reading
+        module = classplay.module_for(cls)
+        self.chain: ElfChain | None = module(self) if module is not None else None
 
     def of(self, kind: str) -> list[Rule]:
         return [r for r in self.rules if r["kind"] == kind]
@@ -232,7 +238,7 @@ class Combos(ElfCombos):
             self.primed[b] = t + r.get("window", WINDOW)
         self.primed.pop(name, None)
         attack = info.get("role") not in ("heal", "party_buff", "self_buff", "dispel", "defensive", "mobility")
-        skip_streak = self._update_elf_chain(name, t, attack, crit)
+        skip_streak = self.chain.on_cast(name, t, attack, crit) if self.chain is not None else False
         if crit:
             self._critical(name, t, attack)
         if attack and info.get("role") != "dot" and not skip_streak:
@@ -266,7 +272,18 @@ class Combos(ElfCombos):
     def _streak(self, t: float, crit: bool) -> None:
         """Critical hits in a row: enough of them prime the streak's skills."""
         self.streak = self.streak + 1 if crit else 0
-        self._prime_streak(t + RESET_WINDOW)
+        self.prime_streak(t + RESET_WINDOW)
+
+    def prime_streak(self, until: float) -> None:
+        """Enough critical hits in a row: the streak's skills are primed until then, and the
+        class's module hears of it (Blazing Combo frees the Elf's channels)."""
+        for rule in self.rules:
+            if rule["kind"] == "streak" and self.streak >= rule["streak"][0]:
+                for name in rule["streak"][1]:
+                    self.primed[name] = until
+                if self.chain is not None:
+                    self.chain.streak_primed()
+                self.streak = 0
 
     def is_on(self, skill: str, target: int | None, now: float, lasts: float) -> bool:
         t = self.book.landed.get((skill, target))
@@ -297,14 +314,9 @@ class Combos(ElfCombos):
         return 1.0 + self.bonus.get(s["name"], 0) / 100.0
 
     # ---------------------------------------------------------------- choosing
-    def _release_ready(self, elements: int | None) -> bool:
+    def release_ready(self, elements: int | None) -> bool:
+        """Enough built for a release: the T key's reading, else what our casts built."""
         return (elements if elements is not None else self.built) >= RELEASE_AT
-
-    def ignition_before(self, planned: Skill, elements: int | None) -> bool:
-        """Ignition spends fire elements on the channel the combat picker already chose."""
-        return (unpenalized(planned, self.available_to_channel_without_penalty)
-                and self._release_ready(elements)
-                and any(rule["release"][0] == IGNITION for rule in self.of("release")))
 
     def _primed_pick(self, ok: Callable[[str], Skill | None], now: float) -> Skill | None:
         """Return the highest priority primed skill that is ready, skipping Fire Impact if it critted first."""
@@ -312,7 +324,7 @@ class Combos(ElfCombos):
             if until < now:
                 self.primed.pop(name, None)
             elif ok(name):
-                if self._elf_blocks_primed(name):
+                if self.chain is not None and self.chain.blocks_primed(name):
                     continue
                 return ok(name)
         return None
@@ -321,22 +333,23 @@ class Combos(ElfCombos):
              elements: int | None) -> Skill | None:
         """The skill a combo wants pressed now, from skills (ready, affordable, on our keys), or
         None. target = the monster we fight; elements = fire elements the T key reported."""
-        have = {s["name"]: s for s in skills if s["name"] != IGNITION and in_range(s)}
+        released = {r["release"][0] for r in self.of("release")}     # pressed just before its channel (combat)
+        have = {s["name"]: s for s in skills if s["name"] not in released and in_range(s)}
         tid = target.get("id")
 
         def ok(name: str) -> Skill | None:
             return have.get(name)
 
-        elf_choice = self._elf_pick(ok, now)
-        if elf_choice:
-            return elf_choice
+        own = self.chain.pick(ok, now) if self.chain is not None else None
+        if own:
+            return own
 
         primed = self._primed_pick(ok, now)
         if primed:
             return primed
         for r in self.of("release"):
             skill, _builders = r["release"]
-            if self._release_ready(elements) and ok(skill):
+            if self.release_ready(elements) and ok(skill):
                 return ok(skill)
         for r in self.of("while_on"):
             skill, debuff = r["while_on"]
