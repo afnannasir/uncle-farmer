@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 1.2.4
+
+**Safer shortcuts, cleaner bag sales, faster skill timing, and all nine city squares**
+
+- **Scoped shortcuts (`games`):** Rechecks the live foreground window, process instance, and current
+  shortcut configuration right before running a queued hotkey, stops physically held keys from
+  firing across binding changes until released, and drops held game hotkeys while Keyboard
+  shortcuts is open.
+- **Combat cooldown timing:** Keeps global cooldown learning for rotations such as Corrosion Spell
+  and Mind Whip isolated from travel gaps, target turnover, and slot or chat-box waits.
+- **Selling collection items:** Stops routing demon/boss cores (such as Lesser Demon Core), Grass
+  carp, and uncatalogued non-collection monster drops to gathering buyers before heading outside.
+- **Walking assistant:** Routes all nine city square choices directly to their squares when manual
+  cell coordinates are off.
+- **Updater reliability and dialog polish:** Bundles `certifi` certificates for HTTPS update checks
+  and standardizes dialog spacing and keyboard focus order.
+
 **Construction scanner: send the whole report**
 
 - New checkbox in Tools, Construction scanner: "Send the whole report, up to 1000 characters".
