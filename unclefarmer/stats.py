@@ -1164,13 +1164,14 @@ def _bought(r: Record) -> dict[str, dict[str, int]]:
 
 
 _price_cache: dict[str, int] | None = None
+_price_from = ""          # the data folder they were read from (knowledge's tables: the same rule)
 
 
 def _shop_prices() -> dict[str, int]:
     """shop_prices(), read once rather than once per old record (they are the game's, and fixed)."""
-    global _price_cache
-    if _price_cache is None:
-        _price_cache = shop_prices()
+    global _price_cache, _price_from
+    if _price_cache is None or _price_from != paths.DATA:
+        _price_cache, _price_from = shop_prices(), paths.DATA
     return _price_cache
 
 
