@@ -10435,6 +10435,10 @@ msgstr "el juego dice: {line}"
 msgid "the game seems frozen: nothing in it has moved - it is opened again"
 msgstr ""
 
+msgid ""
+"the game sends no cast report for {skills}: they are only known to be cast with the new agent"
+msgstr ""
+
 msgid "the game shows: {shown}"
 msgstr ""
 

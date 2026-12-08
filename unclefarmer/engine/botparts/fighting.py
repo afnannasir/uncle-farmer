@@ -13,7 +13,7 @@ from typing import Any
 from ... import applog, atlas, jsonio
 from ...settings import TARGET_MODES
 from ...i18n import N_, _
-from .. import assassin, beasts, bosses, combat, fieldnotes, followopts, pets, picking, refusals, teamheal
+from .. import assassin, beasts, bosses, classplay, combat, fieldnotes, followopts, pets, picking, refusals, teamheal
 from .base import (MOVE_SHOT_REACH, STOPPING, LosingFight, Respawned, Stopped, agent_strike, note_failure,
                    skill_things, snap_map)
 from ...link import GameLink
@@ -87,8 +87,8 @@ class FightingMixin(Parts):
     # only put after a free one, never left out.
     RIVAL_STEPS = 15
 
-    POINTS_NAMES = {"Warrior": "rage", "Orc": "rage", "Hunter": "marked targets", "Assassin": "combos",
-                    "Elf": "fire elements"}
+    # what the T key reads, by the class profile's resource (classplay)
+    POINTS_NAMES = {"rage": "rage", "marks": "marked targets", "combos": "combos", "elements": "fire elements"}
 
     CHECK_EVERY = 0.4     # seconds between full readings of the world in a fight
 
@@ -120,6 +120,7 @@ class FightingMixin(Parts):
     MOVE_SHOT_REACH = MOVE_SHOT_REACH   # shooting on the way only for a character that hits from this far
     move_shots: bool = False   # Tools, Dungeons' "shoot while walking", for the visit
     burst_target: tuple[int, float] | None = None   # the fight's monster while a burst presses at it
+    burst_skill: str | None = None                  # ... and the skill it presses
     burst_check: Callable[[], bool] | None = None   # recheck the aim before retrying an unconfirmed press
     _speech: str
     select_refused: str = ""   # agent 41's reason the last `select` was refused ("" when it wasn't)
@@ -164,7 +165,7 @@ class FightingMixin(Parts):
         if now - self.last_points_key < every:
             return
         if not self.last_points_key:
-            self.log(_("reading {what} with the {key} key", what=self.POINTS_NAMES.get(sb.cls or "", _("points")), key=key))
+            self.log(_("reading {what} with the {key} key", what=self.POINTS_NAMES.get(classplay.of(sb.cls).resource or "", _("points")), key=key))
         self.last_points_key = now
         self.key(key, 30)
 
@@ -850,7 +851,10 @@ class FightingMixin(Parts):
         the presses keep a key's pace, and each is followed by a look at the casts: no key is
         held, so the look costs the press nothing. A fight's burst (burst_target: the monster and
         when the fight began) stops the moment a report says that monster died - by our pet,
-        another player, anything - with False."""
+        another player, anything - with False. A fight's burst names its skill (burst_skill): a
+        silent one (no cast report, combat.SkillBook.silent) is cast once its sound on us is heard
+        - a press outside the global cooldown never moves press_confirmed, which alone would stop
+        the burst at once."""
         sb = self.skillbook
         if sb is None:          # only a fight with smart skills bursts (_fight_burst)
             raise RuntimeError("a burst needs the skill book")
@@ -858,6 +862,10 @@ class FightingMixin(Parts):
         if self.slot_command(key) is None:
             self.wait_keys_free()
         start = self.clock.time()
+        name = self.burst_skill
+        silent = getattr(sb, "silent", None)
+        heard = name is not None and callable(silent) and bool(silent(name))
+        since = sb.pending.get(name, start) - combat.SOUND_EARLY if heard and name is not None else start
         n = 0
         while self.clock.time() - start < longest:
             if n and self.burst_check is not None and not self.burst_check():
@@ -876,7 +884,7 @@ class FightingMixin(Parts):
             n += 1
             if slotted or n % 2 == 0:     # a key's cast report is a round trip: every other press
                 sb.read_casts(me_id)
-                if sb.press_confirmed:
+                if (sb.cast_since(name, since) if heard and name is not None else sb.press_confirmed):
                     return True
                 aim = self.burst_target
                 if aim is not None and self.downed(*aim):
@@ -1566,9 +1574,11 @@ class FightingMixin(Parts):
         if skill.get("role") not in combat.CALM_ROLES:
             self.burst_check = lambda: self._fight_can_press(f, skill, retry=True)
         try:
+            self.burst_skill = picked[1]
             cast = self.burst(picked[0], f.snap["self"].get("id"), sb.burst_time(picked[1]))
         finally:
             self.burst_target = None
+            self.burst_skill = None
             self.burst_check = None
         if cast:
             f.refused_run = 0

@@ -10650,6 +10650,11 @@ msgstr "le jeu dit : {line}"
 msgid "the game seems frozen: nothing in it has moved - it is opened again"
 msgstr "le jeu semble figé : rien n'y bouge plus - il est rouvert"
 
+msgid ""
+"the game sends no cast report for {skills}: they are only known to be cast with the new agent"
+msgstr ""
+"le jeu n'envoie aucun avis de lancement pour {skills} : on ne sait qu'ils sont lancés qu'avec le nouvel agent"
+
 msgid "the game shows: {shown}"
 msgstr "le jeu affiche : {shown}"
 

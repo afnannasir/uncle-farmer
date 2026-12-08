@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+**Class profiles: the Elf and the Priest fight by their own rules, and silent skills are counted**
+
+- Each class now has a profile: how close it fights, what the T key reads for it, its talent combos,
+  and the bot's own rule for some of its skills. A rule applies only while a skill is left to the bot
+  (Auto in the skill list); Never, Emergency and Whenever ready still win.
+- Elf: Critical Blaze goes up in every fight when it is ready, not only in hard ones; Lava Armor once a
+  monster strikes at us; Magic Shield when struck and under 70% HP, or with 3 monsters striking (not
+  yet seen in a game). Invisibility is never pressed while farming. Ignition is named when it is
+  learned but on no key while Pyroblast or Blazing Storm is.
+- Priest: Divine Fire and Mind Whip wait for a long fight (a monster with three times our HP), unless
+  the Divine Whip talent wants Mind Whip on every target. Spiral Blast is never pressed while farming.
+- Scorch, Lava Armor and Magic Shield are cast by the game without any cast report. With the new agent
+  (87) their sound on us tells the bot they went off: their cooldown is timed, the bot no longer
+  presses them again for nothing, and the results count them. With an older agent the bot says so once.
+
 **Potions: HP and MP asked for only at the start and in fights, if you wish**
 
 - Character settings, Potions, Checking vitals: "Ask for HP, MP and the pet's vitals only at the start

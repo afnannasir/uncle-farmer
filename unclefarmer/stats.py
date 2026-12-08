@@ -248,6 +248,13 @@ class CombatStats:
             if kind == "crit":
                 row["crits"] += 1
 
+    def note_heard(self, name: str) -> None:
+        """A cast of ours the game sent no report for, known by its sound (combat.read_sounds):
+        counted with the skill's casts, with no hit (it is a buff or a guard on us)."""
+        with self.lock:
+            if self.on:
+                self.skills.setdefault(skill_name(name), _blank_skill())["uses"] += 1
+
     def note_kill(self, name: str | None) -> None:
         with self.lock:
             if not self.on:

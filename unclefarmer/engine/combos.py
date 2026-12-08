@@ -40,7 +40,8 @@ from collections.abc import Callable, Collection, Iterable, Sequence
 from typing import TYPE_CHECKING, Any, TypeGuard
 
 from ..i18n import _
-from .elf_combos import ELF_RULES, FIRE_ELEMENT_CAP, IGNITION, ElfCombos, unpenalized
+from . import classplay
+from .elf_combos import FIRE_ELEMENT_CAP, IGNITION, ElfCombos, unpenalized
 from .elf_combos import RELEASE_AT as RELEASE_AT
 
 if TYPE_CHECKING:
@@ -82,12 +83,7 @@ RULES: list[Rule] = [
     {"talent": "Ice Finger", "reset": ("Ice Orb", "Ice Lance"), "keep_cd": True},
     {"talent": "Freezing Cold", "cd_less": ("Ice Storm", 1.5)},
     {"talent": "Crisp Wisdom", "reset": ("*", "Ice Orb")},
-    *ELF_RULES,
-    # Priest
-    {"talent": None, "reset": ("Divine Nova", "Divine Fire")},
-    {"talent": "Wisdom", "reset": ("*", "Divine Nova")},
-    {"talent": "Divine Whip", "keep": "Mind Whip", "lasts": 15.0},
-    {"talent": "Divine Whip", "while_on": ("Divine Nova", "Mind Whip"), "lasts": 15.0},
+    # (the Elf's and the Priest's are in their class profiles: classplay.py)
     # Witcher
     {"talent": "Enhanced Explosion", "keep": "Corrosion Spell"},
     {"talent": "Enhanced Explosion", "while_on": ("Skeleton Explosion", "Corrosion Spell"), "lasts": 15.0},
@@ -143,14 +139,17 @@ def _on(part: object, on_keys: Collection[str]) -> bool:
     return True
 
 
-assert all(sum(k in r for k in KINDS) == 1 for r in RULES), "one kind per rule"
+assert all(sum(k in r for k in KINDS) == 1 for r in [*RULES, *classplay.all_combos()]), "one kind per rule"
 
 
-def rules_for(talents: Collection[str], on_keys: Collection[str]) -> list[Rule]:
+def rules_for(talents: Collection[str], on_keys: Collection[str], cls: str | None = None) -> list[Rule]:
     """The rules that apply: talent activated (or none needed) and the skills it names on keys
-    (of a list of alternatives - Rapid Arrows, Burst Shot or Marked Shot - one is enough)."""
+    (of a list of alternatives - Rapid Arrows, Burst Shot or Marked Shot - one is enough).
+    cls: the character's class, whose profile adds its own rules; without one, every class's
+    (a skill belongs to one class, so the others' never find their skills on our keys)."""
     out: list[Rule] = []
-    for r in RULES:
+    own = list(classplay.of(cls).combos) if cls in classplay.PLAYS else classplay.all_combos()
+    for r in [*RULES, *own]:
         if r["talent"] and r["talent"] not in talents:
             continue
         kind = next(k for k in KINDS if k in r)
@@ -198,8 +197,9 @@ class Combos(ElfCombos):
     def __init__(self, book: SkillBook, talents: Collection[str], on_keys: Collection[str], crits: bool) -> None:
         self.book = book
         self.crits = crits                      # the agent reports critical hits
-        self.rules = [r for r in rules_for(talents, on_keys) if crits or r["kind"] not in NEEDS_CRIT]
-        self.missing_crit = [r for r in rules_for(talents, on_keys) if not crits and r["kind"] in NEEDS_CRIT]
+        cls: str | None = getattr(book, "cls", None)
+        self.rules = [r for r in rules_for(talents, on_keys, cls) if crits or r["kind"] not in NEEDS_CRIT]
+        self.missing_crit = [r for r in rules_for(talents, on_keys, cls) if not crits and r["kind"] in NEEDS_CRIT]
         self.bonus = damage_bonus(talents, on_keys)
         self.primed: dict[str, float] = {}        # skill -> until: pressed next if it is ready
         self.last: tuple[str, float] | None = None    # (name, time) of our newest cast
@@ -208,6 +208,10 @@ class Combos(ElfCombos):
 
     def of(self, kind: str) -> list[Rule]:
         return [r for r in self.rules if r["kind"] == kind]
+
+    def kept(self) -> set[str]:
+        """Skills an activated talent wants on every target (keep), or cast into another (while_on)."""
+        return {r["keep"] for r in self.of("keep")} | {r["while_on"][0] for r in self.of("while_on")}
 
     def lines(self) -> list[str]:
         return [describe(r) for r in self.rules]

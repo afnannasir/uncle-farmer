@@ -1,0 +1,427 @@
+# pyright: reportPrivateUsage=false
+"""Class profiles (engine/classplay.py): the table itself, the class's own presses, the attacks it
+keeps for long fights, and the skills the game casts silently, confirmed by their sound."""
+
+from __future__ import annotations
+
+import json
+import os
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from conftest import as_kind, as_parts, Bot, Clock, fight, Game, ME, skill_info
+
+from unclefarmer import paths
+from unclefarmer.engine import classplay, combat, combos
+from unclefarmer.engine.combat import SkillBook
+from unclefarmer.stats import CombatStats
+
+import test_fighting
+
+SCORCH, LAVA, SHIELD = 12675, 12674, 12678
+
+
+class WaitEvent:
+    """A stop_event whose wait() moves the clock, never set."""
+
+    def __init__(self, clock: Clock) -> None:
+        self.clock = clock
+
+    def wait(self, timeout: float | None = None) -> bool:
+        self.clock.advance(timeout or 0.0)
+        return False
+
+    def is_set(self) -> bool:
+        return False
+
+    def set(self) -> None:
+        pass
+ELF_KEYS = ["Fireball", "Fire Impact", "Critical Blaze", "Lava Armor", "Magic Shield", "Scorch", "Invisibility"]
+
+
+class SoundGame(Game):
+    """The pretend game with agent 87's `beingsounds`: sounds put on the line by the test."""
+
+    def __init__(self, clock: Clock, skills: list[str], version: int = 87, learned: list[str] | None = None) -> None:
+        super().__init__(clock, skills, version=version)
+        self.heard: list[dict[str, int]] = []
+        self.asked: list[str] = []
+        self.learned = learned or []     # learned, but on no key
+
+    def sound(self, at: float, sound: int, who: int = ME) -> None:
+        self.heard.append({"t": int(at * 1000), "id": who, "sound": sound})
+
+    def json(self, line: str) -> Any:
+        if line.startswith("beingsounds"):
+            self.asked.append(line)
+            since = int(line.split()[1])
+            now = int(self.clock.now * 1000)
+            return {"now": now, "sounds": [s for s in self.heard if since < s["t"] <= now]}
+        r = super().json(line)
+        if line == "mem skills" and self.learned:
+            n = len(r["combat"])
+            r["combat"] += [{"id": n + 1 + i, "name": name} for i, name in enumerate(self.learned)]
+        return r
+
+
+class StruckBot(Bot):
+    """conftest's Bot with monsters striking at us."""
+
+    def __init__(self, game: Game, profile: dict[str, Any] | None = None, striking: int = 0) -> None:
+        super().__init__(game, profile)
+        self.striking = striking
+
+    def attackers(self) -> set[int]:
+        return {-5 - i for i in range(self.striking)}
+
+
+def book(clock: Clock, skills: list[str], profile: dict[str, Any] | None = None, striking: int = 0,
+         version: int = 87, learned: list[str] | None = None) -> tuple[SoundGame, StruckBot, SkillBook]:
+    g = SoundGame(clock, skills, version=version, learned=learned)
+    b = StruckBot(g, profile, striking)
+    return g, b, SkillBook(as_parts(b))
+
+
+def me(hp: int = 100000) -> dict[str, Any]:
+    return {"id": ME, "x": 50, "y": 50, "hp": hp, "maxhp": 100000}
+
+
+# ---------------------------------------------------------------- the table
+def test_every_class_has_a_profile_and_names_only_its_own_skills() -> None:
+    know = combat.knowledge()
+    assert set(know) == set(classplay.PLAYS)
+    for cls, play in classplay.PLAYS.items():
+        own = {s["name"] for s in know[cls]}
+        named = set(play.uses) | set(play.sounds) | {w for w, _needs in play.wants_on_keys}
+        named |= {n for _w, needs in play.wants_on_keys for n in needs}
+        assert named <= own, (cls, named - own)
+        assert play.style in ("melee", "ranged"), cls
+        assert play.resource is None or play.resource in classplay.RESOURCES, cls
+        for use in play.uses.values():
+            assert use.kind in classplay.USE_KINDS, (cls, use)
+            if use.kind == "struck_hurt":
+                assert 0 < use.below <= 100 and use.pack >= 1, (cls, use)
+        assert all(isinstance(n, int) and n > 0 for n in play.sounds.values()), cls
+        for r in play.combos:
+            assert sum(k in r for k in combos.KINDS) == 1, r
+
+
+def test_the_elf_and_the_priest_name_every_skill_they_have() -> None:
+    know = combat.knowledge()
+    for cls in ("Elf", "Priest"):
+        assert set(classplay.of(cls).uses) == {s["name"] for s in know[cls]}, cls
+
+
+def test_the_elf_rules_the_player_agreed_to() -> None:
+    elf = classplay.of("Elf")
+    assert elf.use("Critical Blaze") == classplay.EVERY_FIGHT
+    assert elf.use("Lava Armor") == classplay.STRUCK
+    assert elf.use("Magic Shield") == classplay.struck_hurt(70, 3)
+    assert elf.use("Invisibility") == classplay.NEVER_FARM
+    assert elf.sounds == {"Scorch": SCORCH, "Lava Armor": LAVA, "Magic Shield": SHIELD}
+    priest = classplay.of("Priest")
+    assert priest.use("Divine Fire") == priest.use("Mind Whip") == classplay.LONG_FIGHT_ONLY
+    assert priest.use("Spiral Blast") == classplay.NEVER_FARM
+
+
+def test_melee_followers_and_unknown_classes_are_as_before() -> None:
+    assert combat.MELEE == {"Warrior", "Orc", "Assassin"}
+    assert combat.FOLLOWERS == {"Warrior", "Orc"}
+    for cls in (None, "", "Sorcerer"):
+        play = classplay.of(cls)
+        assert play.style == "" and not play.uses and not play.sounds and not play.combos
+
+
+def test_each_resource_has_a_name_for_the_t_key() -> None:
+    for play in classplay.PLAYS.values():
+        if play.resource:
+            assert play.resource in test_fighting.fighting.FightingMixin.POINTS_NAMES
+
+
+def test_class_combos_come_from_the_profile_and_only_for_that_class() -> None:
+    on = {"Fireball", "Fire Impact", "Pyroblast", "Ignition", "Divine Nova", "Divine Fire"}
+    talents = {"Flame Combo", "Blazing Combo"}
+    elf = combos.rules_for(talents, on, "Elf")
+    assert {r["kind"] for r in elf} == {"release", "reset", "streak"}
+    assert all(r in classplay.of("Elf").combos for r in [dict((k, v) for k, v in r.items() if k != "kind") for r in elf])
+    priest = combos.rules_for(talents, on, "Priest")
+    assert [r["reset"] for r in priest] == [("Divine Nova", "Divine Fire")]
+    # no class (a book that couldn't tell): every class's own rules, as before
+    assert len(combos.rules_for(talents, on)) == len(elf) + len(priest)
+
+
+# ---------------------------------------------------------------- the player's choice wins
+def test_a_never_farm_skill_left_to_the_bot_is_never_pressed(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ELF_KEYS)
+    assert (sb.skill("Invisibility") or {})["use"] == "never"
+    assert "rule" not in (sb.skill("Invisibility") or {})
+
+
+def test_the_players_own_choice_beats_the_class_rule(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ELF_KEYS, {"skill_use": {"Invisibility": "emergency", "Critical Blaze": "never"}})
+    inv, blaze = sb.skill("Invisibility") or {}, sb.skill("Critical Blaze") or {}
+    assert inv["use"] == "emergency" and "rule" not in inv
+    assert blaze["use"] == "never" and "rule" not in blaze
+    assert sb.class_press(me(), clock.now, (False, 1)) is None
+
+
+# ---------------------------------------------------------------- the class's own presses
+def test_critical_blaze_goes_in_every_fight_not_only_hard_ones(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Fireball", "Critical Blaze"])
+    assert sb.support(me(), clock.now) is None                      # between fights: not this rule
+    assert sb.support(me(), clock.now, fight=(False, 1)) == ("u", "Critical Blaze")
+
+
+def test_critical_blaze_waits_while_it_is_still_on_us(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Fireball", "Critical Blaze"])
+    sb.used["Critical Blaze"] = clock.now - 20                  # 30 s buff, 20 s ago... its cooldown runs too
+    assert sb.class_press(me(), clock.now, (False, 1)) is None
+    sb.used["Critical Blaze"] = clock.now - 125
+    assert sb.class_press(me(), clock.now, (False, 1)) == ("u", "Critical Blaze")
+    assert sb.class_press(me(), clock.now + 1, (False, 1)) is None     # BUFF_RETRY: not cast yet, no spam
+
+
+def test_lava_armor_only_once_a_monster_strikes(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Fireball", "Lava Armor"])
+    assert sb.class_press(me(), clock.now, (False, 1)) is None
+    _g, _b, sb = book(clock, ["Fireball", "Lava Armor"], striking=1)
+    assert sb.support(me(), clock.now, fight=(False, 1)) == ("u", "Lava Armor")   # a guard alone still gets here
+
+
+@pytest.mark.parametrize("hp, striking, pressed", [
+    (90000, 0, False),      # nothing striking
+    (90000, 2, False),      # struck, HP fine, a small pack
+    (69000, 1, True),       # struck and under 70%
+    (90000, 3, True),       # three striking at us
+])
+def test_magic_shield_when_struck_and_hurt_or_by_a_pack(clock: Clock, hp: int, striking: int, pressed: bool) -> None:
+    _g, _b, sb = book(clock, ["Fireball", "Magic Shield"], striking=striking)
+    assert (sb.class_press(me(hp), clock.now, (False, 1)) == ("u", "Magic Shield")) is pressed
+
+
+def test_class_presses_keep_the_buff_switches(clock: Clock) -> None:
+    _g, b, sb = book(clock, ["Fireball", "Critical Blaze"], {"use_buffs": False})
+    assert sb.class_press(me(), clock.now, (False, 1)) is None
+    _g, b, sb = book(clock, ["Fireball", "Critical Blaze"])
+    b.following = "Bob"                     # buffs wait for the followed player's message
+    assert sb.class_press(me(), clock.now, (False, 1)) is None
+
+
+# ---------------------------------------------------------------- attacks kept for long fights
+PRIEST = ["Retribution", "Divine Fire", "Mind Whip"]
+
+
+def test_divine_fire_and_mind_whip_wait_for_a_long_fight(clock: Clock) -> None:
+    g, _b, _sb = fight(clock, PRIEST, [], 30, dist=8)
+    assert set(g.log) == {"Retribution"}, g.log
+
+
+def test_a_long_fight_gets_them(clock: Clock) -> None:
+    g, _b, _sb = fight(clock, PRIEST, [], 30, dist=8, mob_hp=400000)
+    assert "Divine Fire" in g.log and "Mind Whip" in g.log, g.log
+
+
+def test_the_player_can_still_want_them_whenever_ready(clock: Clock) -> None:
+    g, _b, _sb = fight(clock, PRIEST, [], 30, dist=8, profile={"skill_use": {"Divine Fire": "ready"}})
+    assert "Divine Fire" in g.log and "Mind Whip" not in g.log, g.log
+
+
+def test_the_divine_whip_talent_keeps_mind_whip_on_every_target(clock: Clock) -> None:
+    g, _b, _sb = fight(clock, PRIEST, ["Divine Whip"], 30, dist=8)
+    assert g.log[0] == "Mind Whip", g.log
+
+
+def test_fallback_takes_a_long_fight_attack_last(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Retribution", "Divine Fire"])
+    press = sb.fallback(clock.now)
+    assert press is not None and press[1] == "Retribution"
+    sb.used["Retribution"] = clock.now
+    sb.slots[0] = [s for s in sb.slots[0] if s["name"] != "Retribution"]
+    press = sb.fallback(clock.now)
+    assert press is not None and press[1] == "Divine Fire"       # nothing else left: better than nothing
+
+
+# ---------------------------------------------------------------- named when learned but on no key
+def test_ignition_is_named_when_a_channel_that_builds_elements_is_on_a_key(clock: Clock) -> None:
+    _g, b, _sb = book(clock, ["Fireball", "Pyroblast"], learned=["Ignition"])
+    assert any("on no skill key" in line and "Ignition" in line for line in b.lines), b.lines
+
+
+def test_ignition_is_not_named_without_such_a_channel_or_when_set_to_never(clock: Clock) -> None:
+    _g, b, _sb = book(clock, ["Fireball", "Fire Impact"], learned=["Ignition"])
+    assert not any("Ignition" in line for line in b.lines), b.lines
+    _g, b, _sb = book(clock, ["Fireball", "Pyroblast"], {"skill_use": {"Ignition": "never"}}, learned=["Ignition"])
+    assert not any("on no skill key" in line for line in b.lines), b.lines
+
+
+# ---------------------------------------------------------------- silent skills, heard
+def press(sb: SkillBook, name: str, now: float) -> None:
+    sb.press_support(dict(sb.skill(name) or {}, page=0), now)
+
+
+def field_casts() -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for name in sorted(os.listdir(paths.LOGS)):
+        if name.startswith("field-"):
+            with open(os.path.join(paths.LOGS, name), encoding="utf-8") as f:
+                rows += [r for r in map(json.loads, f) if r.get("kind") == "cast"]
+    return rows
+
+
+def test_scorch_is_cast_when_its_sound_plays_on_us(clock: Clock) -> None:
+    g, b, sb = book(clock, ELF_KEYS)
+    stats = CombatStats(clock)
+    b.tally = SimpleNamespace(started=clock.now - 60, combat=stats)       # type: ignore[attr-defined]
+    t0 = clock.now
+    press(sb, "Scorch", t0)
+    g.sound(t0 + 0.2, SCORCH)
+    clock.advance(0.3)
+    sb.read_casts(ME)
+    assert sb.used["Scorch"] == pytest.approx(t0 + 0.2) and "Scorch" not in sb.pending
+    assert sb.cast_since("Scorch", t0) and not sb.ready(sb.skill("Scorch") or {}, clock.now)
+    assert stats.skills["Scorch"]["uses"] == 1
+    [rec] = field_casts()
+    assert rec["skill"] == "Scorch" and rec["heard"] is True and rec["hits"] == 0
+
+
+@pytest.mark.parametrize("who, at, sound", [
+    (-75, 0.2, SCORCH),         # on a monster
+    (ME, -0.5, SCORCH),         # before our press
+    (ME, 2.0, SCORCH),          # long after it
+    (ME, 0.2, LAVA),            # another skill's sound
+])
+def test_a_sound_that_isnt_our_cast_confirms_nothing(clock: Clock, who: int, at: float, sound: int) -> None:
+    g, _b, sb = book(clock, ELF_KEYS)
+    t0 = clock.now
+    press(sb, "Scorch", t0)
+    g.sound(t0 + at, sound, who)
+    clock.advance(2.5)
+    sb.read_casts(ME)
+    assert "Scorch" not in sb.used
+
+
+def test_a_plain_sound_with_no_being_counts(clock: Clock) -> None:
+    g, _b, sb = book(clock, ELF_KEYS)
+    t0 = clock.now
+    press(sb, "Scorch", t0)
+    g.sound(t0 + 0.1, SCORCH, who=0)
+    clock.advance(0.2)
+    sb.read_casts(ME)
+    assert sb.cast_since("Scorch", t0)
+
+
+def test_two_silent_skills_each_wait_for_their_own_sound(clock: Clock) -> None:
+    g, _b, sb = book(clock, ELF_KEYS)
+    t0 = clock.now
+    press(sb, "Scorch", t0)
+    press(sb, "Lava Armor", t0 + 0.05)
+    g.sound(t0 + 0.2, LAVA)
+    clock.advance(0.3)
+    sb.read_casts(ME)
+    assert sb.cast_since("Lava Armor", t0) and "Scorch" in sb.pending
+    g.sound(t0 + 0.4, SCORCH)
+    clock.advance(0.2)
+    sb.read_casts(ME)
+    assert sb.cast_since("Scorch", t0) and not sb.pending
+
+
+def test_a_heard_skill_inside_the_global_cooldown_confirms_the_press(clock: Clock) -> None:
+    g, _b, sb = book(clock, ELF_KEYS)
+    t0 = clock.now
+    press(sb, "Lava Armor", t0)
+    assert not sb.press_confirmed
+    g.sound(t0 + 0.15, LAVA)
+    clock.advance(0.2)
+    sb.read_casts(ME)
+    assert sb.press_confirmed and sb.last_cast == pytest.approx(t0 + 0.15)
+
+
+def test_no_sound_is_asked_for_without_a_silent_press_waiting(clock: Clock) -> None:
+    g, _b, sb = book(clock, ELF_KEYS)
+    sb.read_casts(ME)
+    press(sb, "Critical Blaze", clock.now)           # it has a cast report
+    sb.read_casts(ME)
+    assert g.asked == []
+
+
+def test_an_older_agent_keeps_the_old_way_and_says_why(clock: Clock) -> None:
+    g, b, sb = book(clock, ELF_KEYS, version=86)
+    press(sb, "Scorch", clock.now)
+    sb.read_casts(ME)
+    assert g.asked == [] and not sb.silent("Scorch")
+    assert any("no cast report for Lava Armor, Magic Shield, Scorch" in line for line in b.lines), b.lines
+    _g, b, _sb = book(clock, ELF_KEYS)
+    assert not any("no cast report" in line for line in b.lines)
+
+
+def test_combat_stats_count_a_heard_cast_only_while_on(clock: Clock) -> None:
+    stats = CombatStats(clock)
+    stats.note_heard("Level 3 Scorch")
+    stats.on = False
+    stats.note_heard("Scorch")
+    assert stats.skills == {"Scorch": {"uses": 1, "hits": 0, "misses": 0, "crits": 0, "damage": 0, "healed": 0}}
+
+
+# ---------------------------------------------------------------- the burst waits for the sound
+def burst_bot(clock: Clock, version: int = 87) -> tuple[SoundGame, SkillBook, test_fighting.Bot]:
+    g, _b, sb = book(clock, ELF_KEYS, version=version)
+    fb = test_fighting.Bot()
+    fb.skillbook = as_kind(SkillBook, sb)
+    fb.stop_event = WaitEvent(clock)
+    fb.burst_skill = "Scorch"
+    press(sb, "Scorch", clock.now)
+    return g, sb, fb
+
+
+def test_a_silent_burst_ends_when_its_sound_comes(clock: Clock) -> None:
+    g, _sb, fb = burst_bot(clock)
+    g.sound(clock.now + 0.25, SCORCH)
+    assert fb.burst("u", ME, longest=1.2) is True
+    assert len(fb.link.sent) == 6          # a key every 0.05 s, a look every other one: heard at 0.3 s
+
+
+def test_a_silent_burst_with_no_sound_is_not_taken_for_a_cast(clock: Clock) -> None:
+    _g, sb, fb = burst_bot(clock)
+    assert sb.press_confirmed                          # left over from before: a free press never moves it
+    assert fb.burst("u", ME, longest=1.2) is False
+
+
+def test_an_older_agent_bursts_as_before(clock: Clock) -> None:
+    _g, _sb, fb = burst_bot(clock, version=86)
+    assert fb.burst("u", ME, longest=1.2) is True
+    assert len(fb.link.sent) == 2                      # the old way: the first look ends it
+
+
+def test_skill_info_knows_the_silent_skills() -> None:
+    info = skill_info()
+    assert all(name in info for name in classplay.all_sounds())
+
+
+# ---------------------------------------------------------------- found in review
+def test_a_press_whose_sound_never_came_stops_asking(clock: Clock) -> None:
+    g, _b, sb = book(clock, ELF_KEYS)
+    press(sb, "Scorch", clock.now)
+    clock.advance(1.0)
+    sb.read_casts(ME)
+    assert len(g.asked) == 1
+    clock.advance(combat.SOUND_GIVE_UP)
+    sb.read_casts(ME)
+    sb.read_casts(ME)
+    assert len(g.asked) == 1                     # not one more look per pick for a lost press
+
+
+def test_an_older_agent_leaves_silent_skills_out_of_the_class_presses(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Fireball", "Lava Armor", "Critical Blaze"], striking=1, version=86)
+    assert sb.class_press(me(), clock.now, (False, 1)) == ("h", "Critical Blaze")   # it has a cast report
+    sb.buff_tried.clear()
+    sb.used["Critical Blaze"] = clock.now
+    assert sb.class_press(me(), clock.now, (False, 1)) is None     # Lava Armor: no way to know it went off
+
+
+def test_between_fights_a_class_guard_alone_never_makes_support_wait(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Fireball", "Lava Armor"], striking=1)
+    sb.press_confirmed, sb.last_cast = True, clock.now            # the global cooldown runs
+    assert sb.support(me(), clock.now) is None
+    assert sb.support(me(), clock.now, fight=(False, 1)) == "wait"
