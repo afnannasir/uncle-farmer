@@ -1360,6 +1360,10 @@ msgstr "Autant que possible"
 msgid "As much as is worth it:"
 msgstr "Tant que ça vaut la peine :"
 
+msgid "Ask for HP, MP and the pet's vitals only at the start and in &combat"
+msgstr ""
+"Demander les HP, les MP et l'état du familier seulement au début et en &combat"
+
 msgid "At a &clock time"
 msgstr "À une &heure précise"
 
@@ -1686,10 +1690,6 @@ msgstr "Rechercher les membres hors ligne toutes les (minutes) :"
 msgid "Check for offline members only when the run &passes through a town"
 msgstr ""
 "Rechercher les membres hors ligne seulement quand la partie &passe par une ville"
-
-msgid "Check health, mana and pet vitals at start and during &combat only"
-msgstr ""
-"Vérifier santé, mana et état du familier au début et en &combat uniquement"
 
 msgid "Check o&nly"
 msgstr "Co&ntrôler seulement"
@@ -4959,7 +4959,7 @@ msgid "Send respawn crystal, respawn map or respawn city."
 msgstr "Envoyez respawn crystal, respawn map ou respawn city."
 
 msgid "Send the &whole report, up to 1000 characters"
-msgstr ""
+msgstr "Envoyer le rapport &entier, jusqu'à 1000 caractères"
 
 msgid ""
 "Send this to the whole gang as: {where}?\n"
@@ -12871,6 +12871,10 @@ msgstr "{w} sur {h} cases, {n} sorties."
 
 #~ msgid "At the shops' fixed prices:"
 #~ msgstr "Aux prix fixes des boutiques :"
+
+#~ msgid "Check health, mana and pet vitals at start and during &combat only"
+#~ msgstr ""
+#~ "Vérifier santé, mana et état du familier au début et en &combat uniquement"
 
 #~ msgid "Couldn't assign {binding} to {key}."
 #~ msgstr "Impossible d'assigner {binding} à {key}."

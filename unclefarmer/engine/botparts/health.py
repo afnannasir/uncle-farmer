@@ -610,29 +610,10 @@ class HealthMixin(Parts):
             return False
         return self.map_id() == farm
 
-    def _hp_below_limit(self, me: dict[str, Any], top: float, share: float, now: float) -> bool:
-        """True when current HP is already under any configured healing, rest, panic, or potion limit."""
-        p = self.p
-        if getattr(self, "dying_on_purpose", False):
-            return False
-        if share < p.get("rest_below", 60):
-            return True
-        if share < p["panic_below"] and (p.get("stop_on_panic", False) or p.get("flee_on_panic", False)):
-            return True
-        if (not self.walk_only and p.get("heal_with_skill", True) and p.get("smart_skills", True)
-                and share < p.get("heal_below", 85) and self.heal_with_skill(me, share, now)):
-            return True
-        hp_key, hp_name = self.potion("hp")
-        if hp_key or hp_name:
-            below, _gap, _inf = self.potion_plan("hp", top)
-            if getattr(self, "_heals", False):
-                below = min(below, p.get("heal_potion_below", 50))
-            if share < below:
-                return True
-        return False
-
     def _vitals_due(self, now: float) -> tuple[bool, bool]:
-        """Return (startup_or_combat_active, in_startup_check) when health_only_in_combat is enabled."""
+        """(may our HP and MP be asked for now, is the start's reading still under way). Always, unless
+        health_only_in_combat: then at the start, and while fighting, attacked or just hit
+        (combat.vitals_active), the first request of a fight going out at once."""
         if not self.p.get("health_only_in_combat", False):
             return True, False
         init_done = bool(getattr(self, "_init_health_done", False))
@@ -666,10 +647,13 @@ class HealthMixin(Parts):
         return spent > 0.0 and self.mp_seen <= spent
 
     def _mp_check_due(self, p: dict[str, Any]) -> bool:
-        """True when cached MP is already below mp_mark or waiting for a post-support refresh."""
+        """True when the MP last read is already below the blue potion's mark (no blue potion: no mark
+        - a Warrior at half MP asked every 3 s between fights, for nothing to drink), or a support
+        cast since wants it read."""
         if not p.get("mp_use", True):
             return False
-        if self.mp_share is not None and self.mp_share < getattr(self, "mp_mark", 80.0):
+        mp_key, mp_name = self.potion("mp")
+        if (mp_key or mp_name) and self.mp_share is not None and self.mp_share < getattr(self, "mp_mark", 80.0):
             return True
         return self._mp_refresh_due()
 
@@ -724,22 +708,21 @@ class HealthMixin(Parts):
             self._attack_vitals_until = now + 4.0
         self.hp_seen = me.get("hp")
 
-        base_active, in_startup = self._vitals_due(now)
-        hp_active = base_active or self._hp_below_limit(me, top, share, now)
-        if hp_active:
-            # Keep HP near full: drink as soon as one potion's worth is missing (potion_plan), as
-            # often as the potion's cooldown allows.
-            healer = self.heal_with_skill(me, share, now)
-            self._hp_potion(hp, top, share, now, healer)
+        # Keep HP near full: drink as soon as one potion's worth is missing (potion_plan), as
+        # often as the potion's cooldown allows.
+        healer = self.heal_with_skill(me, share, now)
         self.support_between_fights(me, now)
+        self._hp_potion(hp, top, share, now, healer)
+        self._mp_potion(me, now)
+        # Asking the game for our HP and MP (check_mp): with health_only_in_combat, at the start and in
+        # fights only - and between fights while a debuff waits for our dispel, MP is below the blue
+        # potion's mark or a support skill was just cast. What is decided from what was read already
+        # (HP is in the game's memory, MP the last reading) asks nothing, and runs as always.
+        asking, in_startup = self._vitals_due(now)
         dispel_due = self._dispel_vitals_due(me)
-        mp_active = base_active or dispel_due or self._mp_check_due(p)
-        if mp_active:
-            self._mp_potion(me, now)
-            if p.get("mp_use", True) or dispel_due:
-                self.check_mp(now, me)
-        if hp_active or mp_active:
-            self.watch_potions(now)
+        if (p.get("mp_use", True) or dispel_due) and (asking or dispel_due or self._mp_check_due(p)):
+            self.check_mp(now, me)
+        self.watch_potions(now)
         if in_startup:
             self._finish_startup_vitals(me, now)
 

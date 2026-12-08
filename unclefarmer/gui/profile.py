@@ -431,7 +431,7 @@ class ProfileDialog(Dialog):
                                    p.get("stop_when_out_of_potions", True))
         f = group(panel, box, _("Checking vitals"))
         self.health_only_in_combat = f.check(
-            _("Check health, mana and pet vitals at start and during &combat only"),
+            _("Ask for HP, MP and the pet's vitals only at the start and in &combat"),
             p.get("health_only_in_combat", False),
         )
 

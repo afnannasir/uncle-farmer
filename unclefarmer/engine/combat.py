@@ -121,8 +121,10 @@ REACH_MARGIN = 0.5
 
 
 def vitals_active(b: Any, now: float) -> bool:
-    """True when HP/MP/pet vitals checks and potions may run (always unless health_only_in_combat
-    is enabled, in which case only while fighting, under attack, or right after taking HP damage)."""
+    """May our HP and MP, and the pet's, be asked of the game now? Always, unless health_only_in_combat:
+    then while fighting, under attack, or right after taking HP damage (HealthMixin._vitals_due and
+    pets._pet_vitals_gate add the start and a few cases between fights). Potions and heals don't
+    wait for it: they go by what was read already."""
     p: dict[str, Any] = getattr(b, "p", None) or {}
     if not p.get("health_only_in_combat", False):
         return True

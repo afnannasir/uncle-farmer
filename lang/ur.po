@@ -1352,6 +1352,9 @@ msgstr "Jitne ban sakein"
 msgid "As much as is worth it:"
 msgstr "Jitna faida ho:"
 
+msgid "Ask for HP, MP and the pet's vitals only at the start and in &combat"
+msgstr "HP, MP aur pet ke vitals sirf shuru mein aur &combat mein maangein"
+
 msgid "At a &clock time"
 msgstr "&Ghadi ke waqt par"
 
@@ -1676,9 +1679,6 @@ msgstr "Offline members ko har itne minute baad check karein:"
 
 msgid "Check for offline members only when the run &passes through a town"
 msgstr "Offline members ko sirf tab check karein jab run kisi shehar se &guzre"
-
-msgid "Check health, mana and pet vitals at start and during &combat only"
-msgstr "Health, mana aur pet ke vitals sirf shuru aur &combat mein check karein"
 
 msgid "Check o&nly"
 msgstr "Sirf che&ck"
@@ -12787,6 +12787,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 
 #~ msgid "At the shops' fixed prices:"
 #~ msgstr "Dukaanon ki muqarrar qeematon par:"
+
+#~ msgid "Check health, mana and pet vitals at start and during &combat only"
+#~ msgstr "Health, mana aur pet ke vitals sirf shuru aur &combat mein check karein"
 
 #~ msgid "Couldn't assign {binding} to {key}."
 #~ msgstr "{binding} ko {key} par nahi laga sake."
