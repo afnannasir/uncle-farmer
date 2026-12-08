@@ -455,14 +455,14 @@ class SkillBook:
         one has no channel to break."""
         if not s.get("cast") or s.get("role") in NEVER:
             return False
-        if s["name"] in elf_combos.CHANNEL_SKILLS and self.cls == "Elf":
+        if s["name"] in self.class_play.combo_channels:
             return False
         if elf_combos.unpenalized(s, self.available_to_channel_without_penalty):
             return False
         return not self.channel_safe(s, now)
 
     def _channeling_restricted(self, s: Skill) -> bool:
-        if self.cls == "Elf" and s["name"] in elf_combos.CHANNEL_SKILLS:
+        if s["name"] in self.class_play.combo_channels:
             return not self.available_to_channel_without_penalty
         chain = self.chain
         return chain is not None and chain.channeling_restricted(s)
@@ -650,7 +650,7 @@ class SkillBook:
         return max(0.0, (s.get("cd") or 0) - (combos.cd_less(s["name"]) if combos else 0))
 
     def ready(self, s: Skill, now: float) -> bool:
-        if self.cls == "Elf" and elf_combos.unpenalized(s, self.available_to_channel_without_penalty):
+        if s["name"] in self.class_play.combo_channels and self.available_to_channel_without_penalty:
             return True
         refused: dict[str, float] = getattr(self, "refused", {})     # a book a test made without __init__
         if refused.get(s["name"], 0) > now:
@@ -668,7 +668,7 @@ class SkillBook:
         x = self.skill(name)
         if x is None or x.get("use") == "never":
             return False
-        if self.cls == "Elf" and elf_combos.unpenalized(x, self.available_to_channel_without_penalty):
+        if x["name"] in self.class_play.combo_channels and self.available_to_channel_without_penalty:
             return True
         return at - self.used.get(self.cd_group(x), 0) >= self._cooldown(x) + 0.3
 
@@ -1347,6 +1347,8 @@ class SkillBook:
         hurt = hp_pct(me) < FREE_GUARD_BELOW
         for x in self.support_skills():
             name = x["name"]
+            if x.get("rule") is not None:
+                continue          # its class profile says when (class_press)
             if not (self.free_buff(x) or (self.free_guard(x) and hurt)):
                 continue
             if (not self.ready(x, now) or now - self.buff_tried.get(name, 0) < BUFF_RETRY
@@ -1467,12 +1469,15 @@ class SkillBook:
         rule: classplay.Use | None = x.get("rule")
         return rule is not None and rule.kind in classplay.PRESSED
 
-    def class_press(self, me: dict[str, Any], now: float, fight: tuple[bool, int] | None) -> Press | None:
+    def class_press(self, me: dict[str, Any], now: float, fight: tuple[bool, int] | None,
+                    free: bool = False) -> Press | None:
         """In a fight, the class profile's own presses for us (classplay): every_fight whenever it is
         ready, struck once a monster strikes at us, struck_hurt only under its HP mark or with its
-        pack striking. Not while it is still on us (its text's time), and like every buff: ready,
-        affordable, not again within BUFF_RETRY of a press the game didn't cast, use_buffs on, and
-        not while following someone (buffs then wait for their message)."""
+        pack striking, last_resort only under its HP mark. Not while it is still on us (its text's
+        time), and like every buff: ready, affordable, not again within BUFF_RETRY of a press the
+        game didn't cast, use_buffs on, and not while following someone (buffs then wait for their
+        message). free: the global cooldown's wait, for the skills outside it (Scorch, Concentrated
+        Will: they cost no attack); else the others, between two attacks."""
         if fight is None or self.on_the_move or not self.b.p.get("use_buffs", True):
             return None           # (a shot on the way: the fight itself puts them up)
         if getattr(self.b, "following", None) and not getattr(self.b, "follow_buffs", False):
@@ -1482,12 +1487,17 @@ class SkillBook:
             if not self.class_pressed(x):
                 continue
             name, rule = x["name"], x["rule"]
-            if name in self.class_play.sounds and not self.silent(name):
-                continue          # an older agent can't hear it go off: each press would be a lost burst
+            if bool(x.get("no_gcd")) != free:
+                continue          # (each in its own window)
+            if name in self.class_play.sounds and not self.silent(name) and not free:
+                continue          # its sound can't be heard: each press would be a lost burst
             if (not self.ready(x, now) or now - self.buff_tried.get(name, 0) < BUFF_RETRY
                     or not self.affordable(x, now) or now - self.used.get(name, 0) < (self.duration(x) or 0)):
                 continue
-            if rule.kind != "every_fight":
+            if rule.kind == "last_resort":
+                if hp_pct(me) >= rule.below:
+                    continue
+            elif rule.kind != "every_fight":
                 if striking is None:
                     striking = len(self.b.attackers())
                 if not striking or (rule.kind == "struck_hurt" and hp_pct(me) >= rule.below
@@ -1517,7 +1527,7 @@ class SkillBook:
         if not self.confirm:
             return 0.0
         pending_wait = 0.0
-        if self.cls == "Elf" and self.available_to_channel_without_penalty:
+        if self.class_play.combo_channels and self.available_to_channel_without_penalty:
             gcd = self.gcd() * (self.combos.gcd_factor(now) if self.combos else 1.0)
             pending_wait = max((t + gcd - now for name, t in self.pending.items()
                                 if name != elf_combos.IGNITION and not (self.skill(name) or {}).get("no_gcd")),
@@ -1543,7 +1553,7 @@ class SkillBook:
         return self.ready_in(now) > 0
 
     def pressed(self, choice: Skill, now: float) -> None:
-        if self.cls == "Elf" and choice["name"] in elf_combos.CHANNEL_SKILLS:
+        if choice["name"] in self.class_play.combo_channels:
             self.available_to_channel_without_penalty = False
             if self.combos:
                 for channel in elf_combos.CHANNEL_SKILLS:
@@ -1605,21 +1615,25 @@ class SkillBook:
             # A panic button outside the global cooldown (Concentrated Will, Summon Spirit) still
             # goes now: emergency() lets only those through while the cooldown runs. So do the
             # free presses (free_press): the wait after every cast is their moment.
-            return self.emergency(me, now) or self.free_press(me, now) or "wait"
+            return (self.emergency(me, now) or self.class_press(me, now, (False, 0), free=True)
+                    or self.free_press(me, now) or "wait")
         # 0. ourselves first: a heal while HP is down, a dispel when a debuff is on us, buffs
         tgt_big = (target.get("maxhp") or target.get("hp") or 0) >= LONG_FIGHT_HP * max(1, me["maxhp"])
         near_target = sum(1 for e in snap["entities"] if is_foe(e)
                           and math.hypot(e["x"] - target["x"], e["y"] - target["y"]) <= PACK_RADIUS)
         up = self.page()
         skills, wanted = self._usable(up, self.low_hp(me), now)
-        self._last_big = tgt_big
-        skills = [s for s in skills if not self.held_back(s, tgt_big)]
+        from . import bosses
+        long_fight = tgt_big or bosses.is_boss(target)      # a boss is one, whatever its HP
+        self._last_big = long_fight
+        skills = [s for s in skills if not self.held_back(s, long_fight)]
         ignition = next((s for s in skills if s["name"] == elf_combos.IGNITION), None)
         if ignition is not None:
             skills.remove(ignition)
         if not skills and not wanted:
             return self.support(me, now, fight=(tgt_big, near_target))
         v = _PickView(self, snap, target, skills, up, now)
+        v.big = long_fight
         self._last_pack_size = v.pack
         chain = self.chain
         if chain is not None and self.available_to_channel_without_penalty:

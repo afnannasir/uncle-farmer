@@ -17,6 +17,9 @@ A profile holds what the skill texts alone can't say:
   combos         its talent rules (combos.py says what each kind means).
   module         its combos' own logic, when rules can't say it all (the Elf's fire chain): made
                  by the combo engine for a book of that class, and called at fixed points.
+  combo_channels channels a combo of the class can free of their channel (the Elf's Blazing Combo
+                 for Pyroblast and Blazing Storm): no check of the monsters' swings, no press burst,
+                 ready and pressed past their range once freed - combos on or off, as before.
 
 A rule here is the bot's own choice: it applies only while the player leaves the skill to the
 bot ("auto" in the profile's skill list). Never, emergency-only and whenever-ready win.
@@ -25,6 +28,9 @@ Rules (each skill gets at most one):
   every_fight      pressed in every fight whenever it is ready and not still on us.
   struck           pressed in a fight once a monster is striking at us.
   struck_hurt      the same, but only under `below` % HP or with `pack` monsters striking.
+  last_resort      pressed in a fight only under `below` % HP (a guard that stops us fighting).
+A skill outside the global cooldown (Scorch, Concentrated Will) is pressed while that cooldown runs,
+so it never takes an attack's place; the others between two attacks.
   long_fight_only  an attack kept for a long fight (a target with LONG_FIGHT_HP times our HP).
   never_farm       never pressed while farming (it pushes the monster away, or does nothing alone).
 """
@@ -35,7 +41,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .elf_combos import BLAZING_STORM, ELF_RULES, IGNITION, PYROBLAST, ElfChain
+from .elf_combos import BLAZING_STORM, CHANNEL_SKILLS, ELF_RULES, IGNITION, PYROBLAST, ElfChain
 
 Rule = dict[str, Any]
 
@@ -60,9 +66,13 @@ def struck_hurt(below: int, pack: int) -> Use:
     return Use("struck_hurt", below=below, pack=pack)
 
 
-USE_KINDS = ("auto", "every_fight", "struck", "struck_hurt", "long_fight_only", "never_farm")
+def last_resort(below: int) -> Use:
+    return Use("last_resort", below=below)
+
+
+USE_KINDS = ("auto", "every_fight", "struck", "struck_hurt", "last_resort", "long_fight_only", "never_farm")
 # rules pressed on their own, for us (SkillBook.class_press), and those that shape the attack choice
-PRESSED = ("every_fight", "struck", "struck_hurt")
+PRESSED = ("every_fight", "struck", "struck_hurt", "last_resort")
 RESOURCES = ("rage", "marks", "combos", "elements")
 
 
@@ -77,6 +87,7 @@ class ClassPlay:
     wants_on_keys: tuple[tuple[str, tuple[str, ...]], ...] = ()
     combos: tuple[Rule, ...] = ()
     module: type[ElfChain] | None = None
+    combo_channels: tuple[str, ...] = ()
 
     def use(self, skill: str) -> Use:
         return self.uses.get(skill, AUTO)
@@ -96,11 +107,11 @@ ELF = ClassPlay(
         "Magma": AUTO,                 # control: never chosen to attack (combat.py)
         "Dragon's Breath": AUTO,       # control: the same
         # for ourselves
-        "Scorch": AUTO,                # +50% critical hit, outside the global cooldown: every fight (free_press)
+        "Scorch": EVERY_FIGHT,         # +50% critical hit for 10 s, outside the global cooldown: costs no attack
         "Critical Blaze": EVERY_FIGHT,  # +50% magic critical hit for 30 s; only hard fights before
         "Lava Armor": STRUCK,          # +15% critical hit and -30% physical damage for 10 s
         "Magic Shield": struck_hurt(70, 3),  # absorbs all damage 10 s; 1 minute cooldown
-        "Elven Ascension": AUTO,       # removes a stun: nothing tells the bot it is stunned yet
+        "Elven Ascension": NEVER_FARM,  # removes a stun: nothing tells the bot it is stunned yet
         "Purification": AUTO,          # our dispel (dispel_now)
         "Invisibility": NEVER_FARM,    # any action ends it: no use while farming
         "Elven Teleportation": AUTO,   # teleports are never pressed in a fight
@@ -111,6 +122,7 @@ ELF = ClassPlay(
     wants_on_keys=((IGNITION, (PYROBLAST, BLAZING_STORM)),),
     combos=ELF_RULES,
     module=ElfChain,
+    combo_channels=CHANNEL_SKILLS,
 )
 
 PRIEST = ClassPlay(
@@ -139,9 +151,11 @@ PRIEST = ClassPlay(
         "Requiem": AUTO,               # a 2-minute buff, kept up all the time (buff_now)
         "Holy Light": AUTO,            # our dispel (dispel_now)
         "Group Dispel": AUTO,
-        "Concentrated Will": AUTO,     # -20% damage outside the global cooldown, when struck and hurt (free_press)
-        "Divine Protection": AUTO,     # removes a root: nothing tells the bot it is rooted yet
-        "Soul of Redemption": AUTO,    # cannot move or attack: the last thing in an emergency
+        # -20% damage for 15 s, outside the global cooldown (costs no attack), 40 s cooldown: a fight's
+        # monster dies in ~3.5 s, so it goes up at the first strike, not once HP is already down
+        "Concentrated Will": STRUCK,
+        "Divine Protection": NEVER_FARM,   # removes a root: nothing tells the bot it is rooted yet
+        "Soul of Redemption": last_resort(25),   # cannot move or attack for 10 s: the very last thing
     },
     combos=(
         {"talent": None, "reset": ("Divine Nova", "Divine Fire")},

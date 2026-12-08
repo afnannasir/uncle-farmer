@@ -525,3 +525,56 @@ def test_no_class_press_on_a_shot_on_the_way(clock: Clock) -> None:
     _g, _b, sb = book(clock, ["Fireball", "Critical Blaze"])
     sb.on_the_move = True
     assert sb.class_press(me(), clock.now, (False, 1)) is None
+
+
+# ---------------------------------------------------------------- every class rule in the profile (2nd pass)
+def test_rules_outside_the_global_cooldown_go_in_its_wait_and_cost_no_attack(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Fireball", "Scorch"])
+    assert (sb.skill("Scorch") or {}).get("rule") == classplay.EVERY_FIGHT
+    assert sb.class_press(me(), clock.now, (False, 1)) is None              # not between two attacks
+    assert sb.class_press(me(), clock.now, (False, 1), free=True) == ("u", "Scorch")
+    assert sb.free_press(me(), clock.now) is None                           # the general rule leaves it to the profile
+
+
+def test_scorch_still_goes_up_when_its_sound_cant_be_heard(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Fireball", "Scorch"], hears=False)
+    assert sb.class_press(me(), clock.now, (False, 1), free=True) == ("u", "Scorch")   # as the old free buff did
+
+
+def test_concentrated_will_at_the_first_strike(clock: Clock) -> None:
+    keys = ["Retribution", "Concentrated Will"]
+    _g, _b, sb = book(clock, keys)
+    assert sb.class_press(me(), clock.now, (False, 1), free=True) is None    # nothing striking
+    _g, _b, sb = book(clock, keys, striking=1)
+    assert sb.class_press(me(), clock.now, (False, 1), free=True) == ("u", "Concentrated Will")   # full HP
+
+
+def test_soul_of_redemption_only_as_the_last_resort(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Retribution", "Soul of Redemption"], striking=3)
+    assert sb.class_press(me(30000), clock.now, (False, 1)) is None
+    assert sb.class_press(me(24000), clock.now, (False, 1)) == ("u", "Soul of Redemption")
+
+
+def test_skills_nothing_can_call_for_are_never_pressed_farming(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Retribution", "Divine Protection"])
+    assert (sb.skill("Divine Protection") or {})["use"] == "never"
+    _g, _b, sb = book(clock, ["Fireball", "Elven Ascension"])
+    assert (sb.skill("Elven Ascension") or {})["use"] == "never"
+
+
+def test_a_boss_is_a_long_fight_whatever_its_hp(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import bosses
+    monkeypatch.setattr(bosses, "names", lambda: {"queen of tests": 80})
+    _g, _b, sb = book(clock, PRIEST)
+    boss = {"id": -5, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Queen of Tests", "kind": "monster",
+            "side": 1}
+    snap = {"self": me(), "entities": [me(), boss]}
+    picked = sb.pick(snap, boss)
+    assert isinstance(picked, tuple) and picked[1] in ("Divine Fire", "Mind Whip"), picked
+    assert sb._last_big
+
+
+def test_only_the_elf_has_combo_channels() -> None:
+    assert classplay.of("Elf").combo_channels == ("Blazing Storm", "Pyroblast")
+    assert all(not p.combo_channels for n, p in classplay.PLAYS.items() if n != "Elf")
+    assert classplay.of(None).combo_channels == ()

@@ -7,12 +7,15 @@
 - Each class now has a profile: how close it fights, what the T key reads for it, its talent combos,
   and the bot's own rule for some of its skills. A rule applies only while a skill is left to the bot
   (Auto in the skill list); Never, Emergency and Whenever ready still win.
-- Elf: Critical Blaze goes up in every fight when it is ready, not only in hard ones; Lava Armor once a
-  monster strikes at us; Magic Shield when struck and under 70% HP, or with 3 monsters striking (not
-  yet seen in a game). Invisibility is never pressed while farming. Ignition is named when it is
+- Elf: Critical Blaze goes up in every fight when it is ready, not only in hard ones; Scorch in every
+  fight too, while the global cooldown runs (it costs no attack); Lava Armor once a monster strikes at
+  us; Magic Shield when struck and under 70% HP, or with 3 monsters striking (not yet seen in a game).
+  Invisibility and Elven Ascension are never pressed while farming. Ignition is named when it is
   learned but on no key while Pyroblast or Blazing Storm is.
-- Priest: Divine Fire and Mind Whip wait for a long fight (a monster with three times our HP), unless
-  the Divine Whip talent wants Mind Whip on every target. Spiral Blast is never pressed while farming.
+- Priest: Divine Fire and Mind Whip wait for a long fight (a monster with three times our HP, or a
+  boss), unless the Divine Whip talent wants Mind Whip on every target. Concentrated Will goes up at
+  the first strike, while the global cooldown runs; Soul of Redemption only under 25% HP. Spiral
+  Blast and Divine Protection are never pressed while farming.
 - Some skills are cast by the game without any cast report: the Elf's Scorch, Lava Armor and Magic
   Shield, the Priest's Concentrated Will, Divine Protection and Soul of Redemption. The sound the game
   plays for them now tells the bot they went off: their cooldown is timed, the bot no longer presses
