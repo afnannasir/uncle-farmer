@@ -126,6 +126,10 @@ final class World {
                 combat(m);
             } else if (op == 42) {
                 hpSet(m);
+            } else if (op == 45) {
+                BeingSounds.onBeing(m);
+            } else if (op == 44) {
+                BeingSounds.onPlain(m);
             } else if (op == 62) {
                 if (Sheet.inbound(m)) return true;
                 MenuLog.inbound(m);

@@ -46,6 +46,7 @@ public final class AgentTests {
         theServersOwnNamesAreKept();
         onlyPlayersAreLearntForPrivateMessages();
         whoSaysSomethingIsLearnt();
+        soundsOnABeingAreKeptWithIt();
         aNameBelongsToTheLastPlayerSeenWithIt();
         anotherServersNamesAreForgotten();
         aChannelThatRefusesTheTapIsTriedLessOften();
@@ -256,6 +257,30 @@ public final class AgentTests {
     private static long learntSoFar() {
         String s = PrivateChat.players(Long.MAX_VALUE);
         return Long.parseLong(s.substring(s.indexOf("\"last\":") + 7, s.indexOf(",\"server\"")));
+    }
+
+    /** IN op=45 [int id][short sound][byte, optional] and the two-byte op=44 [short sound] (game.N.N, N.M). */
+    private static void soundsOnABeingAreKeptWithIt() {
+        BeingSounds.clear();
+        World.inbound(new byte[] {45, 0, 0, 0x0C, 0x40, 0x31, (byte) 0x83});                 // our 3136, Scorch's 12675
+        World.inbound(new byte[] {45, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xB5, 0x31, (byte) 0x82, 2});  // -75, 12674, a mode byte
+        World.inbound(new byte[] {44, 0x30, 0x0C});                                   // a plain sound: 12300, no being
+        World.inbound(new byte[] {44, 0x30, 0x0C, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3});   // at a place: not one of these
+        World.inbound(new byte[] {45, 0, 0, 0x0C, 0x40, 0x31});                       // cut short: nothing
+        String all = BeingSounds.since(0);
+        check(all.contains("\"id\":3136,\"sound\":12675}"), "a sound on our character, with our id: " + all);
+        check(all.contains("\"id\":-75,\"sound\":12674}"), "a monster's id is negative, the mode byte read past: " + all);
+        check(all.contains("\"id\":0,\"sound\":12300}"), "a plain sound has id 0: " + all);
+        check(all.split("\"sound\"").length - 1 == 3, "the placed sound and the cut one are not kept: " + all);
+        long later = System.currentTimeMillis() + 60000;
+        check(BeingSounds.since(later).endsWith("\"sounds\":[]}"), "none after a time to come");
+        for (int i = 0; i < 300; i++) {
+            World.inbound(new byte[] {45, 0, 0, 0, 1, (byte) (i >> 8), (byte) i});
+        }
+        String ring = BeingSounds.since(0);
+        check(ring.split("\"sound\"").length - 1 == 256, "the newest 256 are kept");
+        check(ring.contains("\"sound\":299}") && !ring.contains("\"sound\":43}"), "the oldest went first");
+        BeingSounds.clear();
     }
 
     private static void whoSaysSomethingIsLearnt() {
