@@ -1334,6 +1334,9 @@ msgstr "Yapabildiğim kadar"
 msgid "As much as is worth it:"
 msgstr ""
 
+msgid "Ask for HP, MP and the pet's vitals only at the start and in &combat"
+msgstr ""
+
 msgid "At a &clock time"
 msgstr "Belirli bir saatte (&C)"
 
@@ -1654,9 +1657,6 @@ msgid "Check for offline members every (minutes):"
 msgstr ""
 
 msgid "Check for offline members only when the run &passes through a town"
-msgstr ""
-
-msgid "Check health, mana and pet vitals at start and during &combat only"
 msgstr ""
 
 msgid "Check o&nly"

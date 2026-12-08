@@ -283,7 +283,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     # below its min (and then everything short is topped up). Storehouse first (free), then the shop.
     "restock": [],
     "restock_check_every": 30,   # seconds between bag checks while farming
-    "health_only_in_combat": False,  # True: check HP/MP/pet vitals once at start, then only while fighting or under attack
+    "health_only_in_combat": False,  # True: ask for our HP/MP and the pet's at the start and in fights only (potions don't wait)
     "login_email": "",          # the saved Mist World account this character was last seen on
 }
 

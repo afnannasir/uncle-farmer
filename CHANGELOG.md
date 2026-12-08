@@ -2,7 +2,22 @@
 
 ## Unreleased
 
-- **Check vitals only in combat:** Added a "Check health, mana and pet vitals at start and during combat only" setting under **Checking vitals** on the **Potions** tab (off by default). When enabled, the bot reads HP, MP, and pet vitals once at startup (and after switching pets) and polls them while fighting, under attack, below configured limits, when refreshing dispels or post-cast MP between fights, or while checking pet amiability, Pet Rice Roll feeding, and pet descriptions.
+**Potions: HP and MP asked for only at the start and in fights, if you wish**
+
+- Character settings, Potions, Checking vitals: "Ask for HP, MP and the pet's vitals only at the start
+  and in combat" (off by default). Ticked, the bot asks the game for our HP and MP at the start, while
+  fighting, attacked or just hit. Between fights it asks only while a debuff waits for our dispel,
+  while MP is below the blue potion's mark, and once after a support skill.
+- For the pet, ticked: its HP and MP are asked for once when it comes out, in fights, when it was just
+  hit, and while its MP is below its potion's mark. Its amiability is still read between fights, for
+  its Rice Rolls.
+- Nothing else waits for a fight. Our HP and the pet's are in the game's memory, so red potions, heals,
+  resting, the low-HP stop, the pet's potions and Rice Rolls and the potion stock go on between fights
+  as always. The character sheet is read as before.
+- For everyone, ticked or not: once a support skill is cast between fights, and while a debuff is left
+  that "Remove debuffs with the class's dispel" can try, HP and MP are asked for more often until a new
+  reading comes. The dispel and the blue potion follow sooner. A character that uses no blue potions
+  asks too while such a debuff is left, so its dispel works between fights.
 
 ## 1.2.4
 

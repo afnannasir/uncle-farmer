@@ -1354,6 +1354,9 @@ msgstr "O máximo possível"
 msgid "As much as is worth it:"
 msgstr "O quanto valer a pena:"
 
+msgid "Ask for HP, MP and the pet's vitals only at the start and in &combat"
+msgstr ""
+
 msgid "At a &clock time"
 msgstr "Em um &horário específico"
 
@@ -1679,9 +1682,6 @@ msgstr "Verificar membros offline a cada (minutos):"
 msgid "Check for offline members only when the run &passes through a town"
 msgstr ""
 "Verificar membros offline só quando a execução passar por uma &vila ou cidade"
-
-msgid "Check health, mana and pet vitals at start and during &combat only"
-msgstr ""
 
 msgid "Check o&nly"
 msgstr ""

@@ -446,3 +446,32 @@ def test_pets_look_after_combat_only_still_checks_amiability_feeds_and_describes
     pets.look_after(as_bot(b), snap)
     assert b.used == ["Pet Rice Roll"]
     assert panels == [3, 0] and "shift+r" not in b.keys
+
+
+def test_pets_combat_only_asks_for_the_pet_s_vitals_only_at_the_start_and_after_a_hit(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ticked, the pet's HP and MP are asked for (the pet HP key here) when it comes out and when it was
+    just hit, not between fights while it is well; its potion goes by its HP all the same."""
+    clock = Clock(800.0)
+    monkeypatch.setattr(CLOCK, "time", clock)
+    monkeypatch.setattr(pets.potions, "info", stand_in(pets.potions.info, lambda name: None))
+    b = Bot([])
+    b.p.update(health_only_in_combat=True, vitals_key="r", pets=[{"name": "Cat", "use": True}],
+               pet_hp_below=80, pet_hp_cooldown=5, points_key="")
+    b._potion = ("9", "Pet Large Red Potion")
+    b.attackers = lambda: set()                            # type: ignore[attr-defined]
+    pet_entity: dict[str, Any] = {
+        "id": 77, "kind": "player", "name": "Cat Fluffy belongs to Hero", "hp": 1000, "maxhp": 1000, "x": 10, "y": 10,
+    }
+    snap: dict[str, Any] = {"self": {"name": "Hero"}, "entities": [pet_entity]}
+    pets.look_after(as_bot(b), snap)
+    assert b.keys == ["shift+r"]                           # it came out: read once
+    for _ in range(3):
+        clock.advance(20.0)
+        b.keys.clear()
+        pets.look_after(as_bot(b), snap)
+        assert b.keys == []                                # well, between fights: nothing asked
+    clock.advance(20.0)
+    pet_entity["hp"] = 700                                 # hit: under its mark
+    pets.look_after(as_bot(b), snap)
+    assert b.keys == ["shift+r", "9"]                      # asked for, and its potion drunk

@@ -605,9 +605,10 @@ def test_a_fall_in_our_hp_counts_as_an_attack_for_the_fusion_beast(clock: Clock)
 
 
 def test_health_only_in_combat_respects_configured_limits_and_waits_for_attack(clock: Clock) -> None:
-    h = low_red(H({"health_only_in_combat": True, "hp_below": 60, "hp_cooldown": 5, "rest_below": 60,
+    h = low_red(H({"health_only_in_combat": True, "rest_below": 60,
                    "vitals_key": "r", "mp_use": True, "mp_key": "6", "mp_below": 80, "mp_cooldown": 5}),
                 hp=90000)
+    h.p.update(hp_below=60, hp_cooldown=5)                 # (after low_red, which sets its own)
     h._me = {"hp": 90000, "maxhp": 100000, "vitals": {"hp": 90000, "mp": 900, "age_ms": 0},
              "sheet": {"mp": 900, "maxmp": 1000, "age": 0}}
     h.look_after()
@@ -811,3 +812,45 @@ def test_health_only_in_combat_keeps_dispels_and_refreshes_post_support_mp(
     clock.advance(10.0)
     h.look_after()
     assert sent == []                                      # MP refreshed above mp_mark: silent again
+
+
+def test_health_only_in_combat_asks_nothing_between_fights_yet_still_watches_the_potions(clock: Clock) -> None:
+    """Ticked, what is asked of the game waits for a fight; what is decided from what was read already
+    doesn't: running out of red potions between fights still ends the run, as it always did."""
+    h = low_red(H({"health_only_in_combat": True, "vitals_key": "r"}), hp=100000)
+    h._me = {"hp": 100000, "maxhp": 100000}
+    h.look_after()
+    assert h.keys_pressed == ["r"]                         # the start: read once
+    clock.advance(30.0)
+    h.keys_pressed.clear()
+    h.look_after()
+    assert h.keys_pressed == []                            # between fights, all well: nothing asked
+    h.potion_slots = (clock.now, {}, {}, {"large red potion": 0})
+    h._potions_had["hp"] = True
+    h.look_after()                                         # first sight: looked at again a moment later
+    clock.advance(4.0)
+    h.potion_slots = (clock.now, {}, {}, {"large red potion": 0})
+    with pytest.raises(Stopped, match="out of red potions"):
+        h.look_after()
+    assert h.keys_pressed == []                            # (and still nothing asked)
+
+
+@pytest.mark.parametrize("blue_potion, asked", [(False, []), (True, ["r"])])
+def test_health_only_in_combat_low_mp_asks_only_with_a_blue_potion_to_drink(
+        clock: Clock, blue_potion: bool, asked: list[str]) -> None:
+    """Between fights, MP below the mark asks for a reading only when a blue potion waits for it: with
+    none, a Warrior at half MP was asked for every 3 seconds, for nothing."""
+    profile: dict[str, Any] = {"health_only_in_combat": True, "vitals_key": "r", "mp_use": True}
+    if blue_potion:
+        profile.update(mp_key="6", mp_potion="Large Blue Potion", mp_below=80, mp_cooldown=30)
+    h = H(profile)
+    h._me = {"hp": 1000, "maxhp": 1000, "vitals": {"hp": 1000, "mp": 500, "age_ms": 0},
+             "sheet": {"mp": 500, "maxmp": 1000, "age": 0}}
+    h.look_after()                                         # the start: read once (and a potion drunk)
+    for _ in range(3):
+        clock.advance(40.0)                                # between fights, MP still at half
+        h.keys_pressed.clear()
+        h._me = {"hp": 1000, "maxhp": 1000, "vitals": {"hp": 1000, "mp": 500, "age_ms": 0},
+                 "sheet": {"mp": 500, "maxmp": 1000, "age": 0}}
+        h.look_after()
+        assert [k for k in h.keys_pressed if k == "r"] == asked
