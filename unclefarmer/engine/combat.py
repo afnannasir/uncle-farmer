@@ -17,7 +17,7 @@ same-kind buffs replace each other; repeated control of one type makes the targe
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, TYPE_CHECKING
 import functools
 import math
@@ -322,6 +322,9 @@ class SkillBook:
     combos: combo_rules.Combos | None = None     # see __init__
     play: assassin.Play | None = None            # the Assassin's own order (load)
     last_gcd_cast: tuple[str, float] | None = None
+    last_gcd_target: int | None = None
+    paced_gaps: list[float] | None = None  # None until this book starts issuing attacks
+    burst_sent_at: float | None = None
     target_id: int | None = None
     on_the_move = False      # picking for a shot on the way: instant skills only (move_shot)
     cls: str | None = None                       # the character's class, from its learned skills
@@ -740,7 +743,8 @@ class SkillBook:
         """The game's global cooldown as we see it: the shortest gaps between our own consecutive
         casts (pauses and our own waiting only make gaps longer, never shorter, so the low end is
         the game's real limit; the 2nd shortest guards against one odd reading)."""
-        g = sorted(x for x in self.gaps if 0.3 < x < 5)
+        samples = self.gaps if self.paced_gaps is None else self.paced_gaps
+        g = sorted(x for x in samples if 0.3 < x < 5)
         return g[1] if len(g) >= 4 else 1.0
 
     def read_casts(self, me_id: int | None) -> None:
@@ -863,6 +867,8 @@ class SkillBook:
     def forget_target(self, mid: int) -> None:
         """The monster is dead: a press at it the game never cast is no longer on its way, so the
         skill is free for the next one at once (pending holds a pressed skill back 1.5 s)."""
+        if self.last_gcd_target == mid:
+            self.last_gcd_target = None
         for name in [n for n, t in self.pending_target.items() if t == mid]:
             self.pending.pop(name, None)
             self.pending_target.pop(name, None)
@@ -873,6 +879,8 @@ class SkillBook:
     def forget_the_map(self) -> None:
         """We are on another map: target ids mean other monsters here. What was noted against
         them goes - who is down, presses on their way to one, where our casts landed."""
+        self.last_gcd_target = None
+        self.burst_sent_at = None
         for note in self.MAP_NOTES:
             held: dict[Any, Any] | None = self.__dict__.get(note)
             if held:
@@ -893,7 +901,7 @@ class SkillBook:
         if raw and not direct:
             return
         info: Skill = next((x for pg in self.slots.values() for x in pg if x["name"] == name), {"name": name})
-        self._time_cast(name, t, info)
+        self._time_cast(name, t, info, direct)
         self.pending.pop(name, None)
         target = self.pending_target.pop(name, None)
         # hit results (agent v28): [target, result, amount]; result & 7 == 5 is a critical hit
@@ -943,25 +951,49 @@ class SkillBook:
         """A new T-key reading (rage, marks, combos) to the field log (kind "points")."""
         applog.field({"kind": "points", "who": getattr(self.b, "character", None), "ms": int(at * 1000), "n": n})
 
-    def _time_cast(self, name: str, t: float, info: Skill) -> None:
+    def _time_cast(self, name: str, t: float, info: Skill, direct: Sequence[Sequence[int]] = ()) -> None:
         """The global cooldown measured from the gaps between our casts, and the press confirmed."""
         if name == elf_combos.IGNITION or info.get("no_gcd"):
             # Ignition, Cold Winter, Summon Spirit...: outside the global cooldown, so their
             # report can neither confirm another attack's press nor time the cooldown.
             return
         prev = self.last_gcd_cast
-        if not info.get("no_gcd"):
-            # a skill outside the global cooldown (Ignition) neither starts nor measures it
-            if prev and not (self.combos and self.combos.odd_gap(*prev)):
-                self.gaps = (self.gaps + [t - prev[1]])[-30:]
-            self.last_gcd_cast = (name, t)
-            self.last_cast = t
+        aimed = self.pending_target.get(name)
+        hit = aimed if aimed is not None and any(row[0] == aimed for row in direct) else None
+        # a skill outside the global cooldown (Ignition) neither starts nor measures it
+        if prev and not (self.combos and self.combos.odd_gap(*prev)):
+            self.gaps = (self.gaps + [t - prev[1]])[-30:]
+            self._note_paced_gap(name, t, info, prev[1], hit)
+        self.last_gcd_target = hit
+        self.last_gcd_cast = (name, t)
+        self.last_cast = t
         if t >= self.last_press - 0.05:
             if not self.press_confirmed and t - self.last_press < 1.0:
                 # press to cast report: a trip there and back, so the next press can go early by it
                 trips: list[float] = getattr(self, "trips", [])
                 self.trips = (trips + [t - self.last_press])[-15:]
             self.press_confirmed = True
+
+    def _note_paced_gap(self, name: str, t: float, info: Skill, prior: float, target: int | None) -> None:
+        """Use a timely attempt on the same target to estimate an active rotation's cadence."""
+        if self.paced_gaps is None or target is None or target != self.last_gcd_target or info.get("cast"):
+            return
+        sent = self.pending.get(name)
+        if sent is None:
+            return
+        if sent == self.last_press and self.burst_sent_at is not None:
+            sent = max(sent, self.burst_sent_at)
+        if not prior <= sent <= t or t - sent > BURST_MAX:
+            return
+        factor = self.combos.gcd_factor(sent) if self.combos else 1.0
+        if sent > prior + self.gcd() * factor + SLOT_GAP:
+            return  # the bot itself waited before it started trying; this gap cannot train it
+        self.paced_gaps = (self.paced_gaps + [t - prior])[-30:]
+
+    def note_first_burst_send(self, now: float) -> None:
+        """Record an upper bound on the first key dispatch, after input readiness and slot switching."""
+        if not self.press_confirmed:
+            self.burst_sent_at = now
 
     def _count_points(self, name: str, t: float, info: Skill, touched: int | None, crit: bool = False) -> None:
         """Rage, marks, fire elements or combos the cast spent or made since the last reading."""
@@ -1369,7 +1401,10 @@ class SkillBook:
         if choice["name"] != elf_combos.IGNITION and not choice.get("no_gcd"):
             # (a press outside the global cooldown leaves the attack's press timing alone)
             self.last_press = now
+            self.burst_sent_at = None
             self.press_confirmed = False
+            if self.confirm and self.paced_gaps is None:
+                self.paced_gaps = []  # passive observations must not gate an active rotation
         if self.confirm:
             self.pending[choice["name"]] = now      # counted as used when the game says it cast
             self.pending_target[choice["name"]] = self.target_id
@@ -1689,5 +1724,5 @@ class SkillBook:
             choice = ignition
         if self._channeling_restricted(choice):
             return None
-        self.pressed(choice, now)
+        self.pressed(choice, clock_for(self.b).time())
         return choice["key"], choice["name"]

@@ -7,6 +7,7 @@ hand-edited profile, a locked file or a Ctrl+letter press goes through."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
@@ -16,9 +17,10 @@ if TYPE_CHECKING:
 
 wx = pytest.importorskip("wx")
 
+from unclefarmer import atlas, travel  # noqa: E402
 from unclefarmer.gui import common, walk  # noqa: E402
 from unclefarmer.gui.mainparts import base as main, editing  # noqa: E402  (the helpers moved here from gui/main.py)
-from conftest import as_kind, stand_in
+from conftest import as_kind, returning, stand_in
 
 
 def test_pick_uses_the_index_of_the_value() -> None:
@@ -157,3 +159,53 @@ def test_profile_import_uses_existing_case_insensitive_destination_name() -> Non
     names, suggested = editing.import_destinations("Atomix", ["atomix", "Baker"])
     assert names == ["atomix", "Baker"]
     assert suggested == "atomix"
+
+
+def _walk_stub(mid: int | None, *, cell_on: bool = False, cx: int = 20, cy: int = 30,
+               dungeon: bool = False) -> walk.WalkDialog:
+    return as_kind(walk.WalkDialog, SimpleNamespace(
+        on_dungeon_page=lambda: dungeon,
+        map_choice=lambda: mid,
+        cell_on=SimpleNamespace(GetValue=lambda: cell_on),
+        cx=SimpleNamespace(GetValue=lambda: cx),
+        cy=SimpleNamespace(GetValue=lambda: cy),
+        talk=SimpleNamespace(GetValue=lambda: True),
+        goal=lambda: walk.WalkDialog.goal(as_kind(walk.WalkDialog, SimpleNamespace(
+            on_dungeon_page=lambda: dungeon,
+            map_choice=lambda: mid,
+            cell_on=SimpleNamespace(GetValue=lambda: cell_on),
+            cx=SimpleNamespace(GetValue=lambda: cx),
+            cy=SimpleNamespace(GetValue=lambda: cy),
+        ))),
+        EndModal=returning(None),
+        script="",
+        title="",
+    ))
+
+
+def test_walk_dialog_routes_all_nine_square_cities_to_their_squares() -> None:
+    assert len(travel.SQUARES) == 9
+    for _square_name, (mid, x, y) in travel.SQUARES.items():
+        assert mid in travel.open_maps()
+        model = atlas.model(mid)
+        assert model.ok(x, y)
+        start = next(p for p in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)) if model.ok(*p))
+        legs = travel.plan(mid, start, mid, (x, y), items=False)
+        assert legs and legs[-1] == {"do": "walk", "map": mid, "cell": [x, y]}
+
+        dlg = _walk_stub(mid, cell_on=False)
+        assert walk.WalkDialog.goal(dlg) == (mid, (x, y), None, atlas.label(mid))
+        walk.WalkDialog.on_ok(dlg, wx.CommandEvent())
+        assert dlg.script == f"go {mid} at {x},{y}\n"
+
+
+def test_walk_dialog_keeps_explicit_cell_and_leaves_non_city_maps_open() -> None:
+    explicit = _walk_stub(1081, cell_on=True, cx=20, cy=30)
+    assert walk.WalkDialog.goal(explicit) == (1081, (20, 30), None, atlas.label(1081))
+
+    wolf_prairie = atlas.resolve("Wolf Prairie")
+    assert wolf_prairie is not None
+    non_city = _walk_stub(wolf_prairie, cell_on=False)
+    assert walk.WalkDialog.goal(non_city) == (wolf_prairie, None, None, atlas.label(wolf_prairie))
+    walk.WalkDialog.on_ok(non_city, wx.CommandEvent())
+    assert non_city.script == f"go {wolf_prairie}\n"

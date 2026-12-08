@@ -93,3 +93,22 @@ def test_a_missing_file_gives_the_empty_shape(tmp_path: Path, monkeypatch: pytes
     assert knowledge.item("anything") is None
     assert knowledge.cities() == []
     assert knowledge.traders("anything", "buy") == []
+
+
+def test_a_table_read_from_another_data_folder_is_read_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Read for the first time while a test pointed the data folder at an empty one, the shop lists,
+    the knowledge and the shops' exceptions stayed empty for every test after it in the same worker
+    (CI, 2026-12-04: eight shop tests failed at once, "KeyError: 'potions'")."""
+    from unclefarmer import stats
+    with monkeypatch.context() as m:
+        m.setattr(knowledge, "_lists", None)
+        m.setattr(knowledge, "_lacks", None)
+        m.setattr(stats, "_price_cache", None)
+        m.setattr(paths, "DATA", str(tmp_path))                 # nothing there
+        assert knowledge.shop_lists() == {} and knowledge.data()["npcs"] == []
+        assert not knowledge.listed_lacks(1021, "Pharmacist Dani", "Large Red Potion")
+        assert stats._shop_prices() == {}
+    # the real folder again: the real tables, not the empty ones read meanwhile
+    assert "potions" in knowledge.shop_lists() and knowledge.data()["npcs"]
+    assert knowledge.listed_lacks(1021, "Pharmacist Dani", "Large Red Potion")
+    assert stats._shop_prices()

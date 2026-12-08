@@ -943,17 +943,22 @@ def test_handshake_files_survive_a_reader_holding_them_open(app: Path, monkeypat
 
 def test_a_real_reader_does_not_break_the_handshake(app: Path) -> None:
     import threading
+    import time
     target = app / "update" / "busy.json"
     target.parent.mkdir()
     updater.json.save(str(target), {"n": 0})
     stop = threading.Event()
     def poll() -> None:
+        # as another copy of the app reads it: again and again, but with a moment between reads.
+        # A loop with none held the file open nearly all the time, and on a loaded CI runner the
+        # writer could find it open for 5 s on end (WinError 5, 2026-12-07)
         while not stop.is_set():
             try:
                 with open(target, encoding="utf-8") as f:
                     f.read()
             except OSError:
                 pass
+            time.sleep(0.001)
     reader = threading.Thread(target=poll)
     reader.start()
     try:
