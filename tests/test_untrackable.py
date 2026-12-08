@@ -11,6 +11,7 @@ the spot is a fresh try at once."""
 from __future__ import annotations
 
 import math
+import random
 from collections.abc import Callable
 from typing import Any
 
@@ -48,7 +49,12 @@ def rock_spot(world: simgame.World, near: tuple[float, float]) -> tuple[int, int
 @pytest.mark.slow
 def test_skull_cave_a_monster_in_the_rock_is_not_walked_back_to_every_ten_seconds(
         sim_env: Callable[..., simgame.SimGame]) -> None:
-    game = sim_env(map_id=5322, monsters=8)
+    # The same run every time. The bot patrols to random cells (Python's random, which pytest-randomly
+    # seeds anew on every test run) and the pretend game's clock started at the real time: together
+    # they made 4 to 14 kills in these 15 minutes, and 1 run in 10 or so failed the 5 asked for
+    # (CI, 2026-11-24 and 2026-12-08). With both fixed this run makes 8, every time.
+    random.seed(42)
+    game = sim_env(map_id=5322, monsters=8, start=1796745600.0)      # 2026-12-08 16:00 GMT
     w = game.world
     w.walls_block_select = True
     x, y = rock_spot(w, (w.x, w.y))
@@ -62,7 +68,8 @@ def test_skull_cave_a_monster_in_the_rock_is_not_walked_back_to_every_ten_second
     tries = [line for line in s.lines if "select Rock Wraith" in line]
     assert 1 <= len(tries) <= 6, tries                     # 10, 30, 90, 270, 300 s waits: a handful
     assert w.truth["kills"] >= 5, w.truth                  # the others were farmed meanwhile (a big,
-                                                           # sparse cave: 7-10 in 15 minutes)
+                                                           # sparse cave: 4-14 in 15 minutes, by the
+                                                           # patrol's luck; 8 in this run)
     assert rock.hp == rock.maxhp                           # (it never could be hit)
 
 

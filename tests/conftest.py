@@ -226,8 +226,11 @@ def sim_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Callab
         return None if int(mid) in sim_maps else real_kept(mid)
     monkeypatch.setattr(dungeonhold, "kept", kept)
 
-    def new_game(seed: int = 7, map_id: int = 1503, monsters: int = 12) -> simgame.SimGame:
-        g = simgame.SimGame(paths.AGENT_RUN, map_id=map_id, seed=seed, monsters=monsters)
+    def new_game(seed: int = 7, map_id: int = 1503, monsters: int = 12, start: float | None = None) -> simgame.SimGame:
+        """start: the game clock's start (epoch seconds); none given, now. A test whose numbers must
+        come out the same every time gives one (with random.seed: the bot's own random patrol)."""
+        clock = simgame.SimClock(start) if start is not None else None
+        g = simgame.SimGame(paths.AGENT_RUN, map_id=map_id, clock=clock, seed=seed, monsters=monsters)
         sim_maps.add(int(map_id))
         games.append(g)
         return g
