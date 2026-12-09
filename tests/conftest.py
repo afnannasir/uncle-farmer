@@ -176,6 +176,16 @@ def allow_ignored_failures(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def silent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test speaks through the screen reader: a real window's line (test_shortcuts_real_window's bad
+    shortcut) was read aloud by NVDA during the suite. The speech module finds no NVDA DLL; a test of
+    speech itself puts its own fake one in place (its monkeypatch runs after this one)."""
+    from unclefarmer import speech
+    monkeypatch.setattr(speech, "_tried", True)
+    monkeypatch.setattr(speech, "_dll", None)
+
+
+@pytest.fixture(autouse=True)
 def user_dirs(_user_base: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every folder the app writes to, inside this test's own temp folder.
 
