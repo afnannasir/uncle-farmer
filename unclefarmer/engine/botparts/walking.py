@@ -11,7 +11,7 @@ import random
 from collections.abc import Callable
 from typing import Any
 
-from ... import atlas
+from ... import atlas, jsonio
 from ...i18n import _
 from .. import beasts, combat, fieldnotes, followopts
 from ...nearby import OWNER
@@ -339,80 +339,71 @@ class WalkingMixin(Parts):
             self.log(_("{skill} for a long walk", skill=press[1]))
             self.key(press[0])
 
-    # A jump toward (dx, dy) goes away from where we face: the key that turns us, and the facing
-    # (agent 77 "compass", game.ak.C) it must give before the jump is pressed.
-    JUMP_TURN: dict[tuple[int, int], tuple[str, int]] = {
-        (1, 0): ("left", 1), (-1, 0): ("right", 4), (0, 1): ("up", 2), (0, -1): ("down", 8)}
     JUMP_GAIN = 10.0      # the landing must be this far along the planned way, ...
     JUMP_OFF_WAY = 1.5    # ... and within this of it
-    JUMP_TAP_MS = 100     # how long the turning key is held (the player's taps: a median 0.10 s)
+    JUMP_SEEN = 0.5       # seconds a jump has to move us half its length; else the game didn't take it...
+    JUMP_REFUSED = 5.0    # ... and no other jump is tried on a walk for this long
 
     def _jump_ahead(self, hops: list[tuple[int, int]], solid: frozenset[tuple[int, int]] = frozenset()) -> bool:
-        """On a long walk on foot, outside fights: face away from the way ahead and jump backward
-        (the Hunter's Escape: 12 tiles, free of the global cooldown, every 20 s) instead of walking
-        those tiles (Phase 1b item 6; measured on the player's own jumps: about 0.9 s for 12 tiles
-        against 2.9 s on foot). Only when the 12 tiles along x or y are all walkable and the
-        landing is on the planned way, at least JUMP_GAIN steps on; only when the agent shows the
-        turn took (an older agent can't: no jump). True when we jumped."""
+        """On a long walk on foot, outside fights: jump backward (the Hunter's Escape: 12 tiles, free
+        of the global cooldown, every 20 s) instead of walking those tiles (Phase 1b item 6; about
+        0.9 s for 12 tiles against 2.9 s on foot). The game takes the jump only with a target
+        selected, and jumps us straight away from it whatever way we face (seen in game
+        2026-12-09): so only with a living monster selected that stands so that the landing,
+        12 tiles away from it, lies on the planned way at least JUMP_GAIN steps on, the line there
+        walkable. Turning to face away did nothing: 5,654 presses of a week's walks gave 424
+        jumps. True when we jumped."""
         sb = getattr(self, "skillbook", None)
         if sb is None or not sb.ok or self.in_fight or self.walk_only or not hops:
             return False
         now = self.clock.time()
+        if now < self.__dict__.get("jump_refused_until", 0.0):
+            return False
         jump = sb.jump_back_for(now)
         if jump is None:
             return False
-        me = self.me()
-        if "compass" not in me:
-            return False          # an agent before 77: the turn can't be checked
+        snap = self.snap()
+        me = snap["self"]
         here = (float(me["x"]), float(me["y"]))
-        way = self._jump_way(here, hops, solid)
-        if way is None:
+        if self.hops_length((int(here[0]), int(here[1])), hops) < combat.JUMP_BACK + 3:
             return False
-        step = way[0]
+        target = self._selected(snap)
+        if target is None:
+            return False          # nothing selected: the game wouldn't jump
+        landing = combat.jump_landing(atlas.model(self.map_id()), me, target, solid=solid)
+        if landing is None or self._along_way(here, hops, landing) is None:
+            return False          # a wall on the line, or the jump would go off the way
         if any(r.get("active") for r in beasts.owned(as_bot(self))) or self.dialog().get("open"):
             return False
-        turn, facing = self.JUMP_TURN[step]
-        self.key(self.move_key(turn), self.JUMP_TAP_MS)
-        self.sleep(0.2)           # (past me()'s 0.15 s reuse: a fresh reading)
-        if self.me().get("compass") != facing:
-            return False          # the turn didn't take (a cast turned us, a window held the key)
         press = sb.press_support(jump, now)
         if press is None:
             return False
         self.log(_("{skill} to jump ahead", skill=press[1]))
         self.key(press[0])
-        start = here
-        end = self.clock.time() + 1.0
+        end = self.clock.time() + self.JUMP_SEEN
         while self.clock.time() < end:
             self.sleep(0.1)
             at = self.me()
-            if math.hypot(float(at["x"]) - start[0], float(at["y"]) - start[1]) >= combat.JUMP_BACK / 2:
+            if math.hypot(float(at["x"]) - here[0], float(at["y"]) - here[1]) >= combat.JUMP_BACK / 2:
                 return True
+        self.__dict__["jump_refused_until"] = self.clock.time() + self.JUMP_REFUSED
         return True               # pressed: whatever happened, the walk plans again from here
 
-    def _jump_way(self, here: tuple[float, float], hops: list[tuple[int, int]],
-                  solid: frozenset[tuple[int, int]] = frozenset()
-                  ) -> tuple[tuple[int, int], tuple[float, float]] | None:
-        """The straight jump that follows the planned way: (step, landing), else None. The jump
-        runs along x or y only (the game sends one of the four straight facings)."""
-        if self.hops_length((int(here[0]), int(here[1])), hops) < combat.JUMP_BACK + 3:
+    def _selected(self, snap: dict[str, Any]) -> dict[str, Any] | None:
+        """The living monster the game has selected (agent `mem ui` target), in this snapshot; None
+        with nothing selected, a dead or unseen one, a player or an NPC."""
+        try:
+            ui: object = self.a.json("mem ui")
+        except (OSError, ValueError):     # (a lost agent goes on up: the walk stops for it)
             return None
-        first = hops[0]
-        dx, dy = first[0] - here[0], first[1] - here[1]
-        if max(abs(dx), abs(dy)) < 1:
-            first = hops[1] if len(hops) > 1 else first
-            dx, dy = first[0] - here[0], first[1] - here[1]
-        step = (1 if dx > 0 else -1, 0) if abs(dx) >= abs(dy) else (0, 1 if dy > 0 else -1)
-        n = int(combat.JUMP_BACK)
-        landing = (here[0] + step[0] * n, here[1] + step[1] * n)
-        m = atlas.model(self.map_id())
-        cx, cy = int(here[0] + 0.5), int(here[1] + 0.5)
-        cells = ((cx + step[0] * k, cy + step[1] * k) for k in range(1, n + 1))
-        if not all(c not in solid and m.ok(*c) for c in cells):
-            return None           # a wall (or the map's edge) in the way: the jump would stop short
-        if self._along_way(here, hops, landing) is None:
+        tid: object = ui.get("target") if jsonio.is_object(ui) else None
+        if not isinstance(tid, int) or tid >= 0:
             return None
-        return step, landing
+        entities: list[dict[str, Any]] = snap.get("entities") or []
+        e = next((x for x in entities if x.get("id") == tid), None)
+        if e is None or e.get("kind") != "monster" or (e.get("hp") or 0) <= 0:
+            return None
+        return e
 
     def _along_way(self, here: tuple[float, float], hops: list[tuple[int, int]],
                    point: tuple[float, float]) -> float | None:

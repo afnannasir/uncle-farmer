@@ -39,6 +39,9 @@ class Struck:
     def __init__(self) -> None:
         self.seen: dict[tuple[Any, Any, Any], None] = {}
         self.last: tuple[float, str, str | None] | None = None   # (game time in s, skill, caster's name)
+        # a field boss's last hit that landed on us: (game time in s, its name, the map). Kept across a
+        # map change (forget): a death takes us to town, and bosses.after_death asks who killed us there.
+        self.last_boss: tuple[float, str, int | None] | None = None
 
     def note(self, casts: Iterable[dict[str, Any]], me: dict[str, Any] | None, pets: set[int],
              entities: Sequence[dict[str, Any]] | None, who: str | None, map_id: int | None) -> None:
@@ -98,6 +101,10 @@ class Struck:
         if on == "me" and isinstance(t, (int, float)) and skill and (landed or not hits):
             if self.last is None or t / 1000.0 >= self.last[0]:
                 self.last = (t / 1000.0, skill, name)
+        if on == "me" and landed and isinstance(t, (int, float)) and e is not None:
+            from . import bosses          # (bosses imports the bot's parts, which import this)
+            if bosses.is_boss(e) and (self.last_boss is None or t / 1000.0 >= self.last_boss[0]):
+                self.last_boss = (t / 1000.0, str(name), map_id)
 
     def stuck(self, now: float, who: str | None, map_id: int | None, at: dict[str, Any], cell: Sequence[int],
               n: int, fighting: bool) -> None:

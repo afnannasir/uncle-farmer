@@ -213,7 +213,7 @@ class FarmingMixin(Parts):
 
         def sighted(_me: dict[str, Any]) -> bool:
             snap = self.snap()
-            return teamhunt.interrupt_patrol(as_bot(self), snap) or bool(
+            return teamhunt.interrupt_patrol(as_bot(self), snap) or self._boss_stops_walk(snap) or bool(
                 self.targets(snap, area, only, skip, avoid, limit=chase))
 
         last_supply_check = self.clock.time()
@@ -291,19 +291,15 @@ class FarmingMixin(Parts):
                 self.explain_left_out(map_id)
                 seen = self.sight_note()      # before the walk's own looks replace it
                 me = snap["self"]
-                mine = list(getattr(self, "spot_no_go", ()))   # the player's no-go circles: never walked into
-                no_go = bosses.no_go(as_bot(self), snap) + mine   # and the bosses and elites, in sight or just seen
-                if loop:
-                    if loop_i is None:
-                        loop_i = min(range(len(loop)), key=lambda i: math.hypot(loop[i][0] - me["x"], loop[i][1] - me["y"]))
-                    cell, loop_i = _next_clear(loop, loop_i, no_go)
-                else:
-                    cell = (self.random_cell(map_id, area, me, clear_of=no_go, keep_out=avoid)
-                            or (self.random_cell(map_id, area, me, clear_of=mine) if mine
-                                else self.random_cell(map_id, area, me)))
+                cell, loop_i, left = self._patrol_cell(snap, map_id, area, avoid, loop, loop_i, done)
+                if left:
+                    continue          # no cell clear of a boss: we left it behind instead of walking at random
                 if cell is None:
                     self.sleep(1.0)
                     continue
+                boss = bosses.nearest(snap)
+                if boss is not None:
+                    seen["boss"] = round(boss[1], 1)   # (the field record: how far the nearest boss stood)
                 started = self.clock.time()
                 with self.timed("search"):
                     result = self.walk_to(cell, near=sighted)
@@ -618,6 +614,41 @@ class FarmingMixin(Parts):
                 return
             self.sleep(1.0)
 
+    def _patrol_cell(self, snap: dict[str, Any], map_id: int, area: Sequence[float] | None,
+                     avoid: list[tuple[float, float, float, float]], loop: list[tuple[int, int]] | None,
+                     loop_i: int | None, done: Callable[[], bool]) -> tuple[tuple[int, int] | None, int | None, bool]:
+        """The patrol's next cell (the loop's next one, or one at random), clear of the player's no-go
+        circles and of the bosses and elites in sight or just seen: (cell, the loop's next index, left).
+        With every cell in a boss's circle the walk used to go anywhere, next to the boss too: the boss
+        is left behind for a while instead (bosses.boxed_in), and left is True. None: no cell turned up."""
+        me = snap["self"]
+        mine = list(getattr(self, "spot_no_go", ()))   # the player's no-go circles: never walked into
+        no_go = bosses.no_go(as_bot(self), snap) + mine   # and the bosses and elites, in sight or just seen
+        boxed = len(no_go) > len(mine)                    # (a boss or an elite kept away from)
+        if loop:
+            if loop_i is None:
+                loop_i = min(range(len(loop)), key=lambda i: math.hypot(loop[i][0] - me["x"], loop[i][1] - me["y"]))
+            if boxed and not any(bosses.clear_of(c, no_go) for c in loop) and bosses.boxed_in(
+                    as_bot(self), snap, map_id, done):
+                return None, None, True
+            cell, loop_i = _next_clear(loop, loop_i, no_go)
+            return cell, loop_i, False
+        cell = self.random_cell(map_id, area, me, clear_of=no_go, keep_out=avoid)
+        if cell is None and boxed and bosses.boxed_in(as_bot(self), snap, map_id, done):
+            return None, loop_i, True
+        cell = cell or (self.random_cell(map_id, area, me, clear_of=mine) if mine
+                        else self.random_cell(map_id, area, me))
+        return cell, loop_i, False
+
+    def _boss_stops_walk(self, snap: dict[str, Any]) -> bool:
+        """A patrol walk stops when a boss comes within boss_distance (bosses.coming), so the farm
+        loop walks off from it (keep_away) instead of walking on for seconds while it closes in."""
+        got = bosses.coming(as_bot(self), snap)
+        if got is None:
+            return False
+        bosses.note(as_bot(self), "walk", got[0], got[1])
+        return True
+
     def _set_back(self, map_id: int, setback: Exception) -> bool:
         """A death (Respawned) or a lost fight (LosingFight) broke into the farm loop. True: stop."""
         if isinstance(setback, LosingFight):
@@ -633,6 +664,7 @@ class FarmingMixin(Parts):
                 self.log(_("died and came back outside {map}", map=atlas.label(map_id)), speak=True)
                 return True
             return False
+        bosses.after_death(as_bot(self), map_id)     # a boss killed us there: a wait in town first
         self.log(_("going back to {map}", map=atlas.label(map_id)))
         try:
             with self.timed("town"):

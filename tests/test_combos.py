@@ -62,13 +62,23 @@ def test_warrior_next_skill_sooner_after_leap_slash(clock: Clock) -> None:
 
 
 def test_hunter_rapid_arrows_after_an_arcane_shot_crit(clock: Clock) -> None:
+    # (two monsters: the Hunter's profile keeps Rapid Arrows for packs - test below)
     crit: Callable[[str, int], bool] = lambda name, n: name == "Arcane Shot" and n % 4 == 0
     g, _b, _sb = fight(clock, HUNTER, ["Aspect of the Wild", "Call of the Wilderness"], 60, dist=12, crit=crit,
-                     resets={"Arcane Shot": ("Call of the Wilderness", "Rapid Arrows")})
+                       pack=2, resets={"Arcane Shot": ("Call of the Wilderness", "Rapid Arrows")})
     crits = [i for i, n in enumerate(g.log[:-1]) if n == "Arcane Shot*"]
     after = [g.log[i + 1] for i in crits]
     assert len(crits) >= 3 and after.count("Rapid Arrows") >= len(crits) - 1, g.log
     assert g.log.count("Rapid Arrows") >= 4          # more than its 30 s cooldown allows
+
+
+def test_the_reset_doesnt_send_rapid_arrows_at_a_single_monster(clock: Clock) -> None:
+    """Call of the Wilderness readies Rapid Arrows; on one monster the pick still leaves it (5,000 mana
+    for less than Aimed Shot does): a simulated hour gave 12 on a single monster before."""
+    crit: Callable[[str, int], bool] = lambda name, n: name == "Arcane Shot" and n % 4 == 0
+    g, _b, _sb = fight(clock, HUNTER, ["Aspect of the Wild", "Call of the Wilderness"], 60, dist=12, crit=crit,
+                       resets={"Arcane Shot": ("Call of the Wilderness", "Rapid Arrows")})
+    assert "Arcane Shot*" in g.log and "Rapid Arrows" not in g.log, g.log
 
 
 def test_crit_combos_wait_for_agent_28(clock: Clock) -> None:

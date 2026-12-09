@@ -1343,3 +1343,27 @@ def test_farm_in_a_dungeon_neither_restocks_nor_travels_and_sets_the_pack(monkey
     assert seen == {"instance": True, "pack": 2}
     assert b.travels == []
     assert (b.in_instance, b.pack_min) == (False, 3)        # back to farming's own afterwards
+
+
+def test_the_search_record_says_how_far_the_nearest_boss_stood() -> None:
+    """A week of deaths by a boss could not say where the boss had been: the patrol's field record now
+    carries the nearest boss's distance (and nothing without one in sight)."""
+    b = Farm()
+    b.p["boss_distance"] = 10
+    records: list[dict[str, Any]] = []
+
+    def note_search(map_id: int, me: dict[str, Any], cell: tuple[float, float], start: float, result: str,
+                    seen: dict[str, Any] | None = None) -> None:
+        records.append(dict(seen or {}))
+
+    def random_cell(map_id: int, area: Sequence[float] | None, me: dict[str, Any], radius: int = 40,
+                    **_kw: Any) -> tuple[int, int] | None:
+        return (7, 7)
+    b.note_search = note_search
+    b.random_cell = random_cell
+    b.sn["entities"] = [b.sn["self"], {"id": -1, "kind": "monster", "name": "Death Worm", "x": 35, "y": 5,
+                                       "hp": 900000, "maxhp": 900000}]
+    run_loop(b)
+    b.sn["entities"] = [b.sn["self"]]
+    run_loop(b)
+    assert records == [{"boss": 30.0}, {}]

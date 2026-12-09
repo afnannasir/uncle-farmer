@@ -11734,8 +11734,15 @@ msgstr "{bonus} % d'expérience en plus, {m} min {s} s restantes"
 msgid "{boss} (a boss) is {n} steps away - keeping {keep} steps from it"
 msgstr "{boss} (un boss) est à {n} pas - maintien à {keep} pas"
 
+msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
+msgstr "{boss} (un boss) est à {n} pas - abandon du combat contre {name}"
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr "{boss} (un boss) revient sans cesse - départ vers {map} pour {n} s"
+
+msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
+msgstr ""
+"{boss} (un boss) nous a tués sur {map} - attente de {n} s avant d'y retourner"
 
 msgid "{buffer} ({n} new)"
 msgstr "{buffer} ({n} nouveaux)"

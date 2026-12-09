@@ -2439,7 +2439,7 @@
    },
    {
     "text": "Trap the target with a hooked hunting net, deal continuous damage and reduce the target's movement speed by 25% for 8 seconds, 60 seconds CD. Increase 4000 points of physical attack, 20% attack bonus, cost 400 mana",
-    "range": null,
+    "range": 15.0,
     "cd": 60.0,
     "cast": null,
     "targets": null,

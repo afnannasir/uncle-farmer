@@ -204,3 +204,15 @@ def test_cast_rows_read_every_hp_line_and_the_hit_section() -> None:
     caster, hp, hits = pickreplay.cast_rows(b"\x29" + b"-5,2,Bite\n-5,900\n-6,0\r\nx\r\n\r\n\r\n42,3,40\n43,2,0")
     assert caster == -5 and (-6, 0) in hp and (-5, 900) in hp
     assert hits == [(42, 3), (43, 2)]
+
+
+def test_one_striking_from_an_avoided_zone_is_fought_the_others_left() -> None:
+    """The map's elite and boss zones: one that strikes at us (or our pet) from inside is fought, as
+    from an elite's or the player's no-go circle; a Hunter took 226,000 in a minute from such monsters
+    and never shot back."""
+    s = snap(mob(-1, 58), mob(-2, 58.5, y=52))
+    rules = picking.Rules(avoid_rects=((57.5, 40, 59, 60),))
+    c = choose(s, rules)
+    assert ids(c) == [] and c.left == {"avoid": 2}
+    c = choose(s, rules, picking.Notes(now=100.0, hitting=frozenset({-1})))
+    assert ids(c) == [-1] and c.left == {"avoid": 1}

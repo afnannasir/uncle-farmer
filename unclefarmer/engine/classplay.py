@@ -22,6 +22,9 @@ A profile holds what the skill texts alone can't say:
   combo_channels channels a combo of the class can free of their channel (the Elf's Blazing Combo
                  for Pyroblast and Blazing Storm): no check of the monsters' swings, no press burst,
                  ready and pressed past their range once freed - combos on or off, as before.
+  mark_shots     skills that hit every marked target and take the marks away (the Hunter's Marked
+                 Shot and Burst Shot): worth a press only for marks the game showed after the last
+                 monster died, and weighed by how many there are.
 
 A rule here is the bot's own choice: it applies only while the player leaves the skill to the
 bot ("auto" in the profile's skill list). Never, emergency-only and whenever-ready win.
@@ -33,7 +36,12 @@ Rules (each skill gets at most one):
   last_resort      pressed in a fight only under `below` % HP (a guard that stops us fighting).
 A skill outside the global cooldown (Scorch, Concentrated Will) is pressed while that cooldown runs,
 so it never takes an attack's place; the others between two attacks.
+  struck_near      pressed in a fight under `below` % HP once a monster striking at us (or our pet)
+                   stands within the skill's own range of us: a trap put down at our feet.
   long_fight_only  an attack kept for a long fight (a target with LONG_FIGHT_HP times our HP).
+  pack_only        an area attack pressed only when it would hit two monsters or more, or on a long
+                   fight: on one monster it costs far more mana than a single-target attack for
+                   no more damage.
   never_farm       never pressed while farming (it pushes the monster away, or does nothing alone).
 """
 
@@ -62,21 +70,28 @@ AUTO = Use("auto")
 EVERY_FIGHT = Use("every_fight")
 STRUCK = Use("struck")
 LONG_FIGHT_ONLY = Use("long_fight_only")
+PACK_ONLY = Use("pack_only")
 NEVER_FARM = Use("never_farm")
+PACK_HITS = 2            # pack_only: the monsters an area attack must be about to hit
 
 
 def struck_hurt(below: int, pack: int) -> Use:
     return Use("struck_hurt", below=below, pack=pack)
 
 
+def struck_near(below: int) -> Use:
+    return Use("struck_near", below=below)
+
+
 def last_resort(below: int) -> Use:
     return Use("last_resort", below=below)
 
 
-USE_KINDS = ("auto", "every_fight", "struck", "struck_hurt", "last_resort", "long_fight_only", "never_farm")
+USE_KINDS = ("auto", "every_fight", "struck", "struck_hurt", "struck_near", "last_resort", "long_fight_only",
+             "pack_only", "never_farm")
 # rules pressed on their own, for us (SkillBook.class_press), the most urgent first when several are due
 # (Magic Shield's struck_hurt before Lava Armor's struck), and those that shape the attack choice
-PRESSED = ("last_resort", "struck_hurt", "struck", "every_fight")
+PRESSED = ("last_resort", "struck_hurt", "struck_near", "struck", "every_fight")
 RESOURCES = ("rage", "marks", "combos", "elements")
 
 
@@ -93,6 +108,7 @@ class ClassPlay:
     module: type[ElfChain] | None = None
     combo_channels: tuple[str, ...] = ()
     play: type[AssassinPlay] | None = None
+    mark_shots: tuple[str, ...] = ()
 
     def use(self, skill: str) -> Use:
         return self.uses.get(skill, AUTO)
@@ -222,13 +238,56 @@ WITCHER = ClassPlay(        # the game's Sorceress (study: reponses 2026-12-08-e
     ),
 )
 
+HUNTER = ClassPlay(         # study: reponses 2026-12-09-etude-hunter (7 nights of a level 100 Hunter, game tests)
+    "Hunter", "ranged", resource="marks",
+    uses={
+        # attacks: Arcane Shot ~44% of a night's damage, Aimed Shot ~30%
+        "Arcane Shot": AUTO,           # base attack
+        "Aimed Shot": AUTO,
+        # area attacks that cost 3,000 and 5,000 mana: on one monster (76% and 83% of their casts) Multi
+        # Shot hit as hard as Arcane Shot (400 mana) and Rapid Arrows less than Aimed Shot (280)
+        "Multi Shot": PACK_ONLY,
+        "Rapid Arrows": PACK_ONLY,
+        # hit every marked target (mark_shots): only on marks shown after the last monster died, by how many
+        "Marked Shot": AUTO,
+        "Burst Shot": AUTO,
+        # control
+        "Concussive Shot": NEVER_FARM,     # stuns beasts only, and costs an attack's global cooldown
+        "Throw Hunting Net": NEVER_FARM,   # a slowed monster takes longer to come to us
+        "Tar Trap": NEVER_FARM,            # slows the first 3 that come: the same
+        # the first monster to come near can't strike for 6 s; put down at our feet (seen in game), so
+        # only once one striking at us stands within its 3 yards, and we are hurt
+        "Vine Trap": struck_near(80),
+        # for ourselves
+        "Bull's Eye": AUTO,            # +100 accuracy 10 s: a hard fight's buff; hardly a miss in a night
+        "Turtle Guardian": AUTO,       # -30% damage 8 s but no attacks: the general emergency under 30% HP
+        "Escape": AUTO,                # a jump away from the target, only with one selected (seen in game)
+        "Strong-Arm Aura": AUTO,       # 2-minute party buffs, kept up all the time
+        "Tranquility Aura": AUTO,
+        # debuffs for a long fight (one cooldown for the three)
+        "Viper Sting": AUTO,
+        "Adder Sting": AUTO,
+        "Scorpion Sting": AUTO,
+    },
+    # Measured 2026-12-09 (a Hunter in Margit Rainforest, one press each): no cast report, the game plays this
+    # at no place ~0.17 s after the press; a trap then shows as our own entity at our feet. Escape, the net and
+    # the attacks have cast reports.
+    sounds={"Vine Trap": 12277, "Tar Trap": 12275, "Bull's Eye": 12268, "Turtle Guardian": 12279},
+    combos=(
+        {"talent": "Call of the Wilderness", "reset": ("Arcane Shot", "Rapid Arrows")},
+        {"talent": "Steady Hands", "before": ("Aimed Shot", ("Rapid Arrows", "Burst Shot", "Marked Shot"))},
+    ),
+    mark_shots=("Marked Shot", "Burst Shot"),
+)
+
 # The other classes: how they fight and what they gather. Their skills keep the general rules,
-# and their combos stay in combos.RULES until each is studied like the Elf, the Priest and the Witcher.
+# and their combos stay in combos.RULES until each is studied like the Elf, the Priest, the Witcher
+# and the Hunter.
 PLAYS: dict[str, ClassPlay] = {p.name: p for p in (
     ClassPlay("Warrior", "melee", follows=True, resource="rage"),
     ClassPlay("Orc", "melee", follows=True, resource="rage"),
     ClassPlay("Assassin", "melee", resource="combos", play=AssassinPlay),
-    ClassPlay("Hunter", "ranged", resource="marks"),
+    HUNTER,
     ClassPlay("Mage", "ranged"),
     ELF,
     PRIEST,

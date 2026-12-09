@@ -11399,9 +11399,15 @@ msgstr "%{bonus} fazla deneyim, {m} dk {s} sn kaldı"
 msgid "{boss} (a boss) is {n} steps away - keeping {keep} steps from it"
 msgstr "{boss} (patron) {n} adım uzakta - ondan {keep} adım uzak duruluyor"
 
+msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
+msgstr ""
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr ""
 "{boss} (patron) geri gelip duruyor - {n} sn için {map} haritasına gidiliyor"
+
+msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
+msgstr ""
 
 msgid "{buffer} ({n} new)"
 msgstr "{buffer} ({n} yeni)"
