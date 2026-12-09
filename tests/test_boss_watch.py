@@ -38,6 +38,8 @@ class Farmer(Walker):
         self.character = "Hero"
         self.struck_notes = fieldnotes.Struck()
         self.ended_why: list[str] = []
+        self.field_record: dict[str, Any] | None = {}      # (a fight the farm loop picked)
+        self.traveling = False
         self.spot_no_go: list[tuple[float, float, float]] = []
         self.a: Any = None
 
@@ -267,7 +269,7 @@ def test_going_straight_back_as_before(case: str) -> None:
 
 def test_the_farm_asks_after_every_death_before_going_back(monkeypatch: pytest.MonkeyPatch) -> None:
     asked: list[int] = []
-    def after_death(bot: Any, map_id: int) -> bool:
+    def after_death(bot: Any, map_id: int, done: Any = None) -> bool:
         asked.append(map_id)
         return False
     monkeypatch.setattr(farming.bosses, "after_death", after_death)
@@ -275,3 +277,156 @@ def test_the_farm_asks_after_every_death_before_going_back(monkeypatch: pytest.M
     f.travel = lambda dst: f.trips.append(dst)            # type: ignore[method-assign]
     assert farming.FarmingMixin._respawned(f, 5121) is False   # type: ignore[arg-type]
     assert asked == [5121] and f.trips == [5121]
+
+
+def test_the_way_out_failing_walks_on_as_before(monkeypatch: pytest.MonkeyPatch) -> None:
+    f = Farmer(worm_snap())
+    f.spot_no_go = []
+    def not_boxed(bot: Any, s: dict[str, Any], map_id: int, done: Any = None) -> bool:
+        return False
+    monkeypatch.setattr(farming.bosses, "boxed_in", not_boxed)
+
+    def random_cell(map_id: int, area: Any, me: dict[str, Any], radius: int = 40, **kw: Any) -> tuple[int, int] | None:
+        return None if kw.get("clear_of") else (40, 100)          # no cell clear of the boss; one without
+    f.random_cell = random_cell                                    # type: ignore[method-assign]
+    got = farming.FarmingMixin._patrol_cell(f, f.s, 5121, None, [], None, None, lambda: False)   # type: ignore[arg-type]
+    assert got == ((40, 100), None, False)
+    loop = [(101, 100), (110, 100)]                                # every loop cell in the circle
+    got = farming.FarmingMixin._patrol_cell(f, f.s, 5121, None, [], loop, 0, lambda: False)      # type: ignore[arg-type]
+    assert got == ((101, 100), 1, False)                          # the loop's next one anyway, as before
+
+
+class News:
+    """`chat <n>`: the boss's death said on the news channel once the clock passes `at`."""
+
+    def __init__(self, f: Farmer, at: float) -> None:
+        self.f, self.at = f, at
+
+    def json(self, line: str) -> dict[str, Any]:
+        said = self.f.clock.time() >= self.at
+        line = ("A loud noise has echoed from the undergrounds of Takama Desert. It turns out that Bob has "
+                "destroyed the terrible Death Worm.")                  # (its own line in data/bosses.json)
+        chat = [{"channel": bosses.DEATH_CHANNEL, "name": "", "text": line}] if said else []
+        return {"last": 2 if said else 1, "chat": chat}
+
+
+def test_the_news_of_its_death_ends_the_wait_after_a_death(field: list[dict[str, Any]]) -> None:
+    f = dead_farmer(20.0)
+    f.a = News(f, f.clock.time() + 10)
+    start = f.clock.time()
+    assert bosses.after_death(as_bot(f), 5121)
+    assert f.clock.time() - start < 20
+    assert f.lines[0].startswith("Death Worm (a boss) killed us on ") and "waiting 60 s" in f.lines[0]
+    assert f.lines[-1] == "the game says Death Worm is dead: back to the farm without waiting any longer"
+
+
+def test_the_boss_is_said_again_a_minute_later(field: list[dict[str, Any]]) -> None:
+    f = Farmer(worm_snap())
+    fighting.FightingMixin._boss_coming(f, FightStub(f.s))       # type: ignore[arg-type]
+    f.clock.advance(fighting.FightingMixin.BOSS_SAID_EVERY)
+    fighting.FightingMixin._boss_coming(f, FightStub(f.s))       # type: ignore[arg-type]
+    assert len(f.lines) == 2
+
+
+def test_the_real_fight_loop_stops_at_its_first_look_when_a_boss_comes(monkeypatch: pytest.MonkeyPatch) -> None:
+    from test_fighting import Clock as FightClock, monster, profile, until_bot
+    from unclefarmer.clock import CLOCK
+    clock = FightClock()
+    monkeypatch.setattr(CLOCK, "time", clock.time)
+    b = until_bot(profile(attack_range=10.0, no_damage_timeout=999, no_damage_casts=999, fight_timeout=5.0))
+    b.farming_on = 5121
+    b.field_record = {"id": -1}                                  # (a fight the farm loop picked)
+    bursts: list[str] = []
+    def burst(key: str, me_id: Any, longest: float = 1.0) -> bool:
+        bursts.append(key)
+        clock.advance(0.5)                                         # (each press takes time: the fight ends)
+        return True
+    b.burst = burst                                               # type: ignore[method-assign]
+    b.ui = lambda: {"target": -1}                                            # type: ignore[method-assign]
+    mob_ = monster(-1, x=105.0)
+    worm = {"id": -2, "kind": "monster", "side": -2, "name": WORM, "x": 110.0, "y": 100.0, "hp": 900000,
+            "maxhp": 900000}
+    b.snap = lambda: {"map": {"id": 5121}, "self": dict(b.self_), "entities": [dict(mob_), dict(worm)]}   # type: ignore[method-assign]
+    b._hit_until_down(mob_)
+    assert bursts == []                                           # not one press: the farm loop walks off first
+    assert any("Death Worm (a boss) is" in line and "leaving the fight with" in line for line in b.lines)
+
+
+# ------------------------------------------------------------------ the reviews' cases
+def test_fighting_back_on_a_walk_is_never_broken_off_for_a_boss(field: list[dict[str, Any]]) -> None:
+    f = Farmer(worm_snap())
+    f.field_record = None                     # fight_back on the walk off, or to a door: no farm record
+    assert not fighting.FightingMixin._boss_coming(f, FightStub(f.s))       # type: ignore[arg-type]
+    assert f.ended_why == [] and field == []
+
+
+def test_no_boss_is_coming_while_travelling_or_on_another_map() -> None:
+    f = Farmer(worm_snap())
+    f.traveling = True
+    assert bosses.coming(as_bot(f), f.s) is None
+    f.traveling = False
+    away = dict(f.s, map={"id": 1041})        # the wait away, a trip to town: farming_on is still the farm's
+    assert bosses.coming(as_bot(f), away) is None
+    assert bosses.coming(as_bot(f), f.s) is not None
+
+
+def test_an_old_boss_hit_before_another_monster_killed_us_is_no_boss_death() -> None:
+    f = dead_farmer(100.0)
+    f.struck_notes.last_landed = f.clock.time() - 5        # a monster's hit, 95 s after the boss's
+    assert not bosses.after_death(as_bot(f), 5121) and f.lines == []
+    f = dead_farmer(20.0)
+    f.struck_notes.last_landed = f.clock.time() - 10       # the boss's hit, then one 10 s later: still it
+    assert bosses.after_death(as_bot(f), 5121)
+
+
+@pytest.mark.parametrize("case", ["on the map", "distance off"])
+def test_no_wait_when_back_on_the_farm_map_or_keeping_no_distance(case: str) -> None:
+    f = dead_farmer(20.0)
+    if case == "on the map":
+        f.where = 5121                                     # a map or crystal respawn: keep_away deals with it
+    else:
+        f.p["boss_distance"] = 0
+    assert not bosses.after_death(as_bot(f), 5121) and f.lines == []
+
+
+def test_the_farms_end_ends_the_wait_after_a_death() -> None:
+    f = dead_farmer(20.0)
+    start = f.clock.time()
+    assert bosses.after_death(as_bot(f), 5121, done=lambda: f.clock.time() - start >= 5)
+    assert f.clock.time() - start < 10
+
+
+def test_a_setback_during_the_wait_ends_it_and_the_farm_goes_on() -> None:
+    from unclefarmer.engine.botparts.base import Respawned
+    f = dead_farmer(20.0)
+    f.hitting = {-9}
+
+    def fight_back() -> None:
+        raise Respawned()
+    f.fight_back = fight_back                              # type: ignore[method-assign]
+    assert bosses.after_death(as_bot(f), 5121)             # no exception out of the farm's set-back
+
+
+def test_boxed_in_leaves_only_for_a_boss_near_enough_and_lately_seen(field: list[dict[str, Any]]) -> None:
+    f = Farmer(worm_snap(100.0 + 40 + bosses.BOXED_REACH + 5))      # a boss far off: elites alone boxed us in
+    assert not bosses.boxed_in(as_bot(f), f.s, 5121) and f.trips == []
+    f = Farmer(worm_snap())
+    bosses.no_go(as_bot(f), f.s)
+    f.clock.advance(bosses.BOXED_SEEN + 1)                            # gone from sight a while: maybe dead
+    gone: dict[str, Any] = {"map": f.s["map"], "self": f.s["self"], "entities": []}
+    assert not bosses.boxed_in(as_bot(f), gone, 5121) and f.trips == []
+
+
+def test_boxed_in_with_no_way_out_waits_before_trying_again(field: list[dict[str, Any]],
+                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    tries: list[int] = []
+    def no_way_out(bot: Any, map_id: int, boss: dict[str, Any], keep: float, done: Any = None) -> bool:
+        tries.append(1)
+        return False
+    monkeypatch.setattr(bosses, "leave_for_a_while", no_way_out)
+    f = Farmer(worm_snap())
+    assert not bosses.boxed_in(as_bot(f), f.s, 5121)
+    assert not bosses.boxed_in(as_bot(f), f.s, 5121)
+    assert tries == [1] and len(field) == 1
+    f.clock.advance(bosses.STUCK_FOR + 1)
+    assert not bosses.boxed_in(as_bot(f), f.s, 5121) and tries == [1, 1]

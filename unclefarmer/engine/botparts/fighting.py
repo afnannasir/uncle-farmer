@@ -1291,7 +1291,12 @@ class FightingMixin(Parts):
 
     def _boss_coming(self, f: "_Fight") -> bool:
         """A boss came within boss_distance while we fight (bosses.coming): end this fight, and the
-        farm loop walks off from it (keep_away) before it picks again. Said once a minute a boss."""
+        farm loop walks off from it (keep_away) before it picks again. Said once a minute a boss.
+        Only a fight the farm loop picked (it has a field record): fighting back on a walk - the walk
+        off from the boss itself, the walk to a door - ended at once and came back for the same
+        attacker, never hitting it."""
+        if getattr(self, "field_record", None) is None:
+            return False
         got = bosses.coming(as_bot(self), f.snap)
         if got is None:
             return False

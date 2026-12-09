@@ -196,3 +196,38 @@ def test_a_jump_the_game_ignored_pauses_the_next_tries(grid: Map) -> None:
 def test_a_jump_makes_the_walk_plan_again() -> None:
     b = JumpBot()
     assert b._pad_outcome(Map(), [(40, 10)], (10, 10), (40, 10), "leapt") == "jumped"
+
+
+def test_a_jump_that_went_pauses_nothing(grid: Map) -> None:
+    b = JumpBot()
+    assert b._jump_ahead([(40, 10)])
+    assert "jump_refused_until" not in b.__dict__                 # it went: the next one may go at once
+    b.monster = (b.pos[0] - 2.0, 10.0)                            # a monster behind us again
+    assert b._jump_ahead([(60, 10)]) and len(b.keys) == 2
+
+
+@pytest.mark.parametrize("who", ["npc", "player"])
+def test_no_press_with_an_npc_or_a_player_selected(grid: Map, who: str) -> None:
+    b = JumpBot()
+    real = b.snap
+
+    def snap() -> dict[str, Any]:
+        s = real()
+        for e in s["entities"]:
+            if e["id"] == -7:
+                e["kind"] = who
+        if who == "player":
+            s["entities"][-1]["id"] = 77
+            b.selected = 77
+        return s
+    b.snap = snap                                                  # type: ignore[method-assign]
+    assert not b._jump_ahead([(40, 10)]) and b.keys == []
+
+
+def test_no_press_when_the_selection_cant_be_read(grid: Map) -> None:
+    b = JumpBot()
+
+    def broken(line: str) -> dict[str, Any]:
+        raise OSError("the agent didn't answer")
+    b.a.json = broken                                              # type: ignore[method-assign]
+    assert not b._jump_ahead([(40, 10)]) and b.keys == []

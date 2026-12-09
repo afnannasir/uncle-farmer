@@ -306,7 +306,7 @@ class FarmingMixin(Parts):
                 self.note_search(map_id, me, cell, started, result, seen)
             except (Respawned, LosingFight) as setback:
                 loop_i = None
-                if self._set_back(map_id, setback):
+                if self._set_back(map_id, setback, done):
                     break
 
     def _farm_fight(self, snap: dict[str, Any], mobs: list[dict[str, Any]]) -> bool:
@@ -649,14 +649,14 @@ class FarmingMixin(Parts):
         bosses.note(as_bot(self), "walk", got[0], got[1])
         return True
 
-    def _set_back(self, map_id: int, setback: Exception) -> bool:
+    def _set_back(self, map_id: int, setback: Exception, done: Callable[[], bool] | None = None) -> bool:
         """A death (Respawned) or a lost fight (LosingFight) broke into the farm loop. True: stop."""
         if isinstance(setback, LosingFight):
             self._flee(map_id)
             return False
-        return self._respawned(map_id)
+        return self._respawned(map_id, done)
 
-    def _respawned(self, map_id: int) -> bool:
+    def _respawned(self, map_id: int, done: Callable[[], bool] | None = None) -> bool:
         """After a death: back to the map. In a dungeon there is no going back once outside (True:
         stop); back on its spawn point inside, it goes on."""
         if self.in_instance:
@@ -664,7 +664,7 @@ class FarmingMixin(Parts):
                 self.log(_("died and came back outside {map}", map=atlas.label(map_id)), speak=True)
                 return True
             return False
-        bosses.after_death(as_bot(self), map_id)     # a boss killed us there: a wait in town first
+        bosses.after_death(as_bot(self), map_id, done)    # a boss killed us there: a wait in town first
         self.log(_("going back to {map}", map=atlas.label(map_id)))
         try:
             with self.timed("town"):

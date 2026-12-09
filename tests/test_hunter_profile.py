@@ -40,9 +40,11 @@ def name_of(x: dict[str, Any] | None) -> str:
 
 def view(sb: SkillBook, mobs: list[dict[str, Any]], hp: int = 100000, big: bool = False) -> combat._PickView:
     snap = {"self": me(hp), "entities": [me(hp)] + mobs}
-    sb.last_look, sb.last_target, sb.last_look_at = snap, mobs[0], 1000.0     # (a look of this moment: clock.now)
+    now = combat.clock_for(sb.b).time()                  # (a look of this very moment)
+    sb.last_look, sb.last_target, sb.last_look_at = snap, mobs[0], now
+    sb.target_id = mobs[0]["id"]                         # (the game aims at it: pick's _switch_target)
     up = sb.page()
-    v = combat._PickView(sb, snap, mobs[0], sb._usable(up, False, 1000.0)[0], up, 1000.0)
+    v = combat._PickView(sb, snap, mobs[0], sb._usable(up, False, now)[0], up, now)
     v.big = big
     return v
 
@@ -120,10 +122,13 @@ def test_the_count_behind_an_area_pick_goes_to_its_cast_record(clock: Clock, mon
     written: list[dict[str, Any]] = []
     monkeypatch.setattr(combat.applog, "field", written.append)
     sb.born = 0.0
-    sb.predicted["Multi Shot"] = 2
-    sb._record_cast("Multi Shot", clock.now, [[-5, 3, 100]], False)
-    sb._record_cast("Multi Shot", clock.now, [[-5, 3, 100]], False)
+    sb.predicted["Multi Shot"] = (2, clock.now)
+    sb._record_cast("Multi Shot", clock.now + 0.4, [[-5, 3, 100]], False)
+    sb._record_cast("Multi Shot", clock.now + 0.4, [[-5, 3, 100]], False)
     assert written[0]["predicted"] == 2 and "predicted" not in written[1]   # one count, one cast
+    sb.predicted["Multi Shot"] = (2, clock.now)
+    sb._record_cast("Multi Shot", clock.now + combat.PREDICTED_FOR + 1, [[-5, 3, 100]], False)
+    assert "predicted" not in written[2]                                    # an old count: another press's
 
 
 # ---------------------------------------------------------------- P2: the marked targets
@@ -138,10 +143,13 @@ def test_a_mark_read_before_the_last_death_is_not_sure(clock: Clock) -> None:
     assert sb.sure_marks(clock.now + 1) == 2
 
 
-def test_a_monster_downed_by_any_cast_of_ours_counts_as_a_death(clock: Clock) -> None:
+def test_a_monster_we_hit_dying_counts_as_a_death_another_ones_doesnt(clock: Clock) -> None:
     _g, _b, sb = book(clock)
     sb.pts, sb.pts_at, sb.pts_delta = 1, clock.now - 1, 0
-    sb._note_downed([[-9, 0]], clock.now)                            # an area kill, not our target
+    sb._note_downed([[-8, 0]], clock.now)                            # another player's kill in sight
+    assert sb.sure_marks(clock.now) == 1                              # no mark of ours went with it
+    sb.hit_by_us[-9] = clock.now - 2                                  # an area shot of ours hit this one
+    sb._note_downed([[-9, 0]], clock.now)
     assert sb.sure_marks(clock.now) == 0
 
 
@@ -217,6 +225,8 @@ def test_vine_trap_is_heard_and_not_pressed_again_on_its_cooldown(clock: Clock) 
     sb.read_sounds()
     assert sb.used.get("Vine Trap") == pytest.approx(clock.now - 0.13)
     clock.advance(10)
+    view(sb, [mob(0, 2.0)], hp=70000)                                 # a fresh look: only the cooldown stops it
+    assert sb.strikers_within(3.5)
     assert sb.class_press(me(70000), clock.now, (False, 1)) is None   # 60 s cooldown
 
 
@@ -288,3 +298,92 @@ def test_an_old_look_puts_no_trap_down_between_fights(clock: Clock) -> None:
     view(sb, [mob(0, 2.0)], hp=70000)
     sb.last_look_at = clock.now - combat.LOOK_FRESH - 0.5
     assert sb.class_press(me(70000), clock.now, (False, 1)) is None
+
+
+def test_a_trap_whose_sound_never_came_is_tried_again_after_buff_retry(clock: Clock) -> None:
+    _g, _b, sb = book(clock, striking=1)
+    view(sb, [mob(0, 2.0)], hp=70000)
+    t0 = clock.now
+    assert sb.class_press(me(70000), clock.now, (False, 1)) == ("i", "Vine Trap")
+    clock.advance(combat.BUFF_RETRY - 1)                             # no sound: not cast
+    view(sb, [mob(0, 2.0)], hp=70000)
+    assert sb.class_press(me(70000), clock.now, (False, 1)) is None
+    clock.advance(2)
+    view(sb, [mob(0, 2.0)], hp=70000)
+    assert clock.now - t0 > combat.BUFF_RETRY
+    assert sb.class_press(me(70000), clock.now, (False, 1)) == ("i", "Vine Trap")
+
+
+def test_past_the_mark_shots_reach_no_long_shot(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Arcane Shot", "Marked Shot"])
+    sb.pts, sb.pts_at, sb.pts_delta = 1, clock.now, 0
+    assert (sb._attack_choice(view(sb, [mob(0, 31)]), 1) or {}).get("name") != "Marked Shot"   # it reaches 30
+
+
+def test_three_sure_marks_beat_every_single_attack(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Arcane Shot", "Aimed Shot", "Marked Shot"])
+    sb.pts, sb.pts_at, sb.pts_delta = 3, clock.now, 0
+    v = view(sb, [mob(0, 10)])
+    assert name_of(sb._damage_choice(v, 3, marks=3)) == "Marked Shot" and v.counted["Marked Shot"] == 3
+
+
+def test_whenever_ready_rapid_arrows_goes_on_a_single_monster(clock: Clock) -> None:
+    _g, _b, sb = book(clock, profile={"skill_use": {"Rapid Arrows": "ready"}})
+    assert name_of(sb._damage_choice(view(sb, [mob(0, 10)]), 3)) == "Rapid Arrows"   # the player's choice
+
+
+def test_the_pick_keeps_pack_attacks_for_packs_and_long_fights(clock: Clock) -> None:
+    _g, _b, sb = book(clock)
+    one = view(sb, [mob(0, 10)])
+    sb._keep_for_packs(one)
+    assert not {"Multi Shot", "Rapid Arrows"} & {s["name"] for s in one.skills}
+    two = view(sb, [mob(0, 10), mob(1, 10, dy=1)])
+    sb._keep_for_packs(two)
+    assert {"Multi Shot", "Rapid Arrows"} <= {s["name"] for s in two.skills}
+    big = view(sb, [mob(0, 10)], big=True)
+    sb._keep_for_packs(big)
+    assert {"Multi Shot", "Rapid Arrows"} <= {s["name"] for s in big.skills}
+
+
+def test_vine_trap_goes_down_with_no_buff_on_the_keys(clock: Clock) -> None:
+    """support() only went on to the class's own presses when a buff or dispel was on the keys: a
+    Hunter with neither never put its trap down."""
+    _g, _b, sb = book(clock, ["Arcane Shot", "Aimed Shot", "Vine Trap"], striking=1)
+    view(sb, [mob(0, 2.0)], hp=70000)
+    assert sb.support(me(70000), clock.now, fight=(False, 1)) == ("h", "Vine Trap")
+    assert sb.support(me(70000), clock.now) is None                   # between fights: nothing
+
+
+def test_our_casts_note_whom_they_hit(clock: Clock) -> None:
+    _g, _b, sb = book(clock)
+    sb.confirm = True
+    sb._fold_cast({"t": int(clock.now * 1000), "caster": 1, "skill": "Multi Shot",
+                   "hits": [[-5, 3, 100], [-6, 2, 0], [-7, 3, 100]]}, 1)
+    assert set(sb.hit_by_us) == {-5, -7}                               # the dodge (2) marked nothing
+
+
+def test_no_emergency_control_at_a_dead_or_another_target(clock: Clock) -> None:
+    def ready() -> SkillBook:
+        _g, _b, sb = book(clock, profile={"skill_use": {"Concussive Shot": "emergency"}, "emergency_below": 50},
+                          striking=1)
+        view(sb, [mob(0, 15.0)], hp=30000)
+        return sb
+    sb = ready()
+    sb.forget_target(-5)                                               # it died
+    assert sb.emergency(me(30000), clock.now) is None
+    sb = ready()
+    sb.target_id = -99                                                 # the game aims at another one now
+    assert sb.emergency(me(30000), clock.now) is None
+    sb = ready()
+    sb._note_downed([[-5, 0]], clock.now)                              # reported dead this moment
+    assert sb.emergency(me(30000), clock.now) is None
+    sb = ready()
+    sb.forget_the_map()
+    assert sb.emergency(me(30000), clock.now) is None
+
+
+def test_an_emergency_trap_whose_sound_cant_be_heard_is_never_pressed(clock: Clock) -> None:
+    _g, _b, sb = book(clock, profile={"skill_use": {"Tar Trap": "emergency"}, "emergency_below": 50}, striking=1)
+    view(sb, [mob(0, 2.0)], hp=30000)
+    sb.hearing = False                                                 # an agent with no sound hook
+    assert sb.emergency(me(30000), clock.now) is None                  # never confirmed: it would come every 20 s

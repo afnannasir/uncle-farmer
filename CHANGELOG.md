@@ -5,11 +5,12 @@
 **The Hunter's profile, and bosses watched during fights and walks**
 
 - Hunter: Multi Shot and Rapid Arrows go only when they would hit two monsters or more, or on a long fight.
-  On one monster they hit no harder than Arcane Shot and Aimed Shot for ten times the mana or more (a
-  week of a Hunter's nights: three casts in four on a single monster, three quarters of the mana spent).
+  On one monster they hit no harder than Arcane Shot and Aimed Shot for seven to eighteen times the mana
+  (a week of a Hunter's nights: three casts in four on a single monster, over half of the attacks' mana).
 - Hunter: Marked Shot and Burst Shot go only on marks the game showed after the last monster died (a mark
-  dies with its monster: a quarter of the Burst Shots hit nothing), weighed by how many marks there are.
-  Their names and the base attack's reach now come from the Hunter's profile.
+  dies with its monster: 24 of 64 Burst Shots hit nothing), weighed by how many marks there are. Their
+  names now come from the Hunter's profile, and the reach past which the longer shot is worth it from the
+  base attack on the keys.
 - Hunter: Vine Trap goes down at our feet when a monster striking at us stands within it and HP is under
   80%. Concussive Shot, Throw Hunting Net and Tar Trap are never pressed while farming (left to the bot).
   Throw Hunting Net's range (15 yards) is in the skill data.
@@ -24,11 +25,13 @@
 - Every class: a monster striking at us or our pet from inside one of the map's elite or boss zones is
   fought, as from an elite's or a no-go circle (one Hunter died never shooting back); and the pet's
   attacker is judged by the farm's own rules, which ends a loop of hundreds of "fighting ..." lines.
-- Every class: a boss within the steps kept from it now stops a fight or a patrol walk under way, and the
-  bot walks off at once (it looked only between two fights). With no patrol spot clear of a boss, the boss
-  is left behind for a while instead of walking anywhere. After a death in which a boss struck us, the bot
-  waits in town before going back, as a wait away from a boss (a Hunter died six times in a night to the
-  same boss). The field log says where the boss stood.
+- Every class: while farming, a boss within the steps kept from it now stops the fight under way or the
+  patrol walk, and the bot walks off at once (it looked only between two fights); fighting back on a walk
+  goes on as before. With no patrol spot clear of a boss near us, the boss is left behind for a while
+  instead of walking anywhere. After a death in which a boss's hit was among the last ones (within 15 s),
+  the bot waits in town before going back, as a wait away from a boss (a Hunter died six times in a night
+  to the same boss); not when the game brings it back on that map itself. The field log says where the
+  boss stood.
 
 **Class profiles: the Elf and the Priest fight by their own rules, and silent skills are counted**
 

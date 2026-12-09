@@ -362,11 +362,12 @@ class WalkingMixin(Parts):
         jump = sb.jump_back_for(now)
         if jump is None:
             return False
+        at = self.me()           # (the cheap look first: most hops are too short for a jump)
+        if self.hops_length((int(at["x"]), int(at["y"])), hops) < combat.JUMP_BACK + 3:
+            return False
         snap = self.snap()
         me = snap["self"]
         here = (float(me["x"]), float(me["y"]))
-        if self.hops_length((int(here[0]), int(here[1])), hops) < combat.JUMP_BACK + 3:
-            return False
         target = self._selected(snap)
         if target is None:
             return False          # nothing selected: the game wouldn't jump

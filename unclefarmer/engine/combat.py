@@ -109,6 +109,7 @@ KITE_BELOW = 90          # % HP under which a monster on top is worth a jump
 KITE_ON_TOP = 3.0        # tiles: a monster this close is on top of us
 NEAR_SLACK = 0.5         # tiles past a trap's radius a monster still counts as in it: positions are a moment old
 LOOK_FRESH = 1.0         # seconds the last pick's look stays good for a trap or an emergency control (pick is per press)
+PREDICTED_FOR = 3.0      # seconds a press's count of monsters stays its cast's (a later cast is another press)
 CHANNEL_START = 0.15     # a press now starts the channel about this much later (the press's trip)
 # How close each class fights, and the melee classes whose "auto" attack style is the game's follow
 # attack (the base attack walks us in): their class profiles (classplay.py).
@@ -421,10 +422,11 @@ class SkillBook:
         self.pts_at = 0.0        # when the game answered it (clock_for(self.b).time())
         self.pts_delta = 0       # what our casts since then added (rage) or took away
         self.death_seen = 0.0    # when a target of ours was last seen dead (forget_target): its marks went with it
+        self.hit_by_us: dict[int, float] = {}    # monster id -> when a cast of ours last hit it (last_death)
         self.last_look: dict[str, Any] | None = None     # the last pick's snapshot (strikers_within)
         self.last_target: dict[str, Any] | None = None   # ... and its target (emergency's control skills)
         self.last_look_at = 0.0                          # ... and when (LOOK_FRESH)
-        self.predicted: dict[str, int] = {}   # area skill -> the monsters the pick counted it would hit (field log)
+        self.predicted: dict[str, tuple[int, float]] = {}   # area skill -> (monsters counted to hit, press time)
         # The agent keeps our last 256 casts and a new book reads them all once: the field log
         # takes only the casts from its making on, so no cast goes there twice.
         self.born = clock_for(self.b).time()
@@ -770,10 +772,13 @@ class SkillBook:
         return max(0, self.pts + self.pts_delta)
 
     def last_death(self) -> float:
-        """When a monster was last seen dead: one of our casts left it at 0 HP (downed), or our target
-        was gone dead (forget_target). 0 before any."""
+        """When a monster our casts had hit (and so maybe marked) was last seen dead (downed), or our
+        target was gone dead (forget_target). Other deaths in sight - another player's kills on a busy
+        map - take no mark of ours with them. 0 before any."""
         downed: dict[int, float] = self.__dict__.get("downed") or {}
-        return max(max(downed.values(), default=0.0), float(self.__dict__.get("death_seen", 0.0)))
+        hit: dict[int, float] = self.__dict__.get("hit_by_us") or {}
+        ours = max((t for mid, t in downed.items() if mid in hit), default=0.0)
+        return max(ours, float(self.__dict__.get("death_seen", 0.0)))
 
     def sure_marks(self, now: float | None = None) -> int:
         """Marked targets the game showed AFTER the last monster died, 0 otherwise. A mark sits on a
@@ -1044,6 +1049,9 @@ class SkillBook:
         skill is free for the next one at once (pending holds a pressed skill back 1.5 s). Its marks
         went with it (sure_marks)."""
         self.death_seen = clock_for(self.b).time()
+        last: dict[str, Any] | None = self.__dict__.get("last_target")
+        if last is not None and last.get("id") == mid:
+            self.last_look = self.last_target = None    # (a control kept for emergencies aims at no dead one)
         if self.last_gcd_target == mid:
             self.last_gcd_target = None
         for name in [n for n, t in self.pending_target.items() if t == mid]:
@@ -1051,13 +1059,14 @@ class SkillBook:
             self.pending_target.pop(name, None)
 
     # Notes by monster id (or target id) that a map change clears (tests/test_fight_memory.py).
-    MAP_NOTES = ("downed", "swings", "frozen", "landed")
+    MAP_NOTES = ("downed", "swings", "frozen", "landed", "hit_by_us")
 
     def forget_the_map(self) -> None:
         """We are on another map: target ids mean other monsters here. What was noted against
         them goes - who is down, presses on their way to one, where our casts landed."""
         self.last_gcd_target = None
         self.burst_sent_at = None
+        self.last_look = self.last_target = None    # (the old map's monsters: no trap or control at them)
         for note in self.MAP_NOTES:
             held: dict[Any, Any] | None = self.__dict__.get(note)
             if held:
@@ -1085,6 +1094,12 @@ class SkillBook:
         hits = [h for h in direct if h[0] != me_id]
         crit = any(h[1] & 7 == combo_rules.CRIT for h in hits)
         touched = sum(1 for h in hits if h[1] & 7 != 2) if "hits" in c else None   # 2 = dodged
+        hit_by_us: dict[int, float] = self.__dict__.setdefault("hit_by_us", {})   # (last_death: whose marks die)
+        for h in hits:
+            if h[1] & 7 != 2:
+                hit_by_us[h[0]] = t
+        if len(hit_by_us) > 200:
+            self.__dict__["hit_by_us"] = dict(sorted(hit_by_us.items(), key=lambda kv: kv[1])[-100:])
         if target is None and hits:
             target = hits[0][0]
         if target is not None:
@@ -1123,10 +1138,11 @@ class SkillBook:
         }
         if self.play is not None:
             rec.update(boost=self.play.in_window(t), shriek=self.play.shriek_up(t), streak=self.play.streaking(t))
-        predicted: dict[str, int] = self.__dict__.get("predicted") or {}
-        if name in predicted:
+        predicted: dict[str, tuple[int, float]] = self.__dict__.get("predicted") or {}
+        counted = predicted.pop(name, None)
+        if counted is not None and 0 <= t - counted[1] <= PREDICTED_FOR:
             # an area skill: how many monsters the pick counted it would hit, beside how many it did
-            rec["predicted"] = predicted.pop(name)
+            rec["predicted"] = counted[0]
         if heard is not None:
             # no cast report: the sound the game played for it said it went off; where it was played
             # (0, 0 or None: no place - ours were so when measured; another player's would have one)
@@ -1320,12 +1336,16 @@ class SkillBook:
                 name = x["name"]
                 if (not self.ready(x, now) or not self.affordable(x, now)
                         or now - self.buff_tried.get(name, 0) < BUFF_RETRY
-                        or (not x.get("no_gcd") and self.gcd_wait(now))):
+                        or (not x.get("no_gcd") and self.gcd_wait(now))
+                        or (name in self.class_play.sounds and not self.silent(name))   # never confirmed: no spam
+                        or (x.get("cast") and (self.on_the_move or not self.channel_safe(x, now)))
+                        or self._swing_breaks(x, now)):
                     continue
                 if self.trap(x):
                     if not self.strikers_within(float(x.get("range") or 0) + NEAR_SLACK):
                         continue
-                elif target is None or not self.reaches(x, math.hypot(target["x"] - me["x"], target["y"] - me["y"])):
+                elif target is None or not self._aim_alive(target, look, now) or not self.reaches(
+                        x, math.hypot(target["x"] - me["x"], target["y"] - me["y"])):
                     continue
                 if self.page() != pg and not self.flip_to(pg):
                     continue
@@ -1573,8 +1593,11 @@ class SkillBook:
         heal = self.heal_now(me, now)
         if heal:
             return heal
-        if not any(x.get("role") in ("dispel", "party_buff", "self_buff") or (fight and self.class_pressed(x))
-                   for x in self.support_skills()):
+        if not (any(x.get("role") in ("dispel", "party_buff", "self_buff") or (fight and self.class_pressed(x))
+                    for x in self.support_skills())
+                # a skill the class profile presses itself may be no support skill (the Hunter's Vine Trap,
+                # a control skill): without a buff on the keys, it never got this far
+                or (fight and any(self.class_pressed(x) and self.allowed(x) for row in self.slots.values() for x in row))):
             return None
         if self.gcd_wait(now):
             return "wait"
@@ -1632,6 +1655,16 @@ class SkillBook:
             self.buff_tried[name] = now
             return self.press_support(x, now)
         return None
+
+    def _aim_alive(self, target: dict[str, Any] | None, look: dict[str, Any], now: float) -> bool:
+        """The fight's target is still the one the game aims at (target_id), alive in the look and
+        not reported dead since: a control pressed now goes to it, not to whatever comes next."""
+        if target is None or target.get("id") != self.target_id:
+            return False
+        seen = next((e for e in look.get("entities", ()) if e.get("id") == target.get("id")), None)
+        downed: dict[int, float] = self.__dict__.get("downed") or {}
+        # (a death reported lately: the game gives a dead monster's id to the next one, so not an old one)
+        return seen is not None and (seen.get("hp") or 0) > 0 and downed.get(target["id"], -math.inf) < now - LOOK_FRESH
 
     def fresh_look(self, now: float) -> dict[str, Any] | None:
         """The last pick's snapshot while it is fresh (LOOK_FRESH: pick runs at every press of a
@@ -1823,8 +1856,9 @@ class SkillBook:
         choice = self._adjust_pyroblast_target(choice, target, v)
         if not choice:
             return None
-        self._note_counted(choice, v)
-        return self._press_pick(choice, skills, up, now, v.in_range, ignition=ignition, target_check=target_check)
+        press = self._press_pick(choice, skills, up, now, v.in_range, ignition=ignition, target_check=target_check)
+        self._note_counted(choice, v, press, now)
+        return press
 
     def held_back(self, s: Skill, big: bool) -> bool:
         """An attack its class profile keeps for a long fight (long_fight_only), and this isn't one.
@@ -2034,12 +2068,16 @@ class SkillBook:
         self.__dict__.setdefault("predicted", {}).pop(best["name"], None)   # (no count of monsters behind this press)
         return self._press_pick(best, cands, up, now, in_range, target_check=target_check)
 
-    def _note_counted(self, choice: Skill, v: _PickView) -> None:
-        """An area skill picked by how many monsters it would hit: keep that count for its cast's
-        field record ("predicted", beside the hits it made)."""
+    def _note_counted(self, choice: Skill, v: _PickView, press: Press | None, now: float) -> None:
+        """An area skill picked by how many monsters it would hit, and pressed as picked (not swapped
+        for another one on a page that wouldn't turn): keep that count, with when, for its cast's field
+        record ("predicted", beside the hits it made). Any other press of it drops an older count."""
+        held: dict[str, tuple[int, float]] = self.__dict__.setdefault("predicted", {})
         n = v.counted.get(choice["name"])
-        if n is not None:
-            self.__dict__.setdefault("predicted", {})[choice["name"]] = n
+        if press is not None and press[1] == choice["name"] and n is not None:
+            held[choice["name"]] = (n, now)
+        elif press is not None:
+            held.pop(press[1], None)
 
     def _keep_for_packs(self, v: _PickView) -> None:
         """Take out of this pick, whatever would choose them, the area attacks the class keeps for
