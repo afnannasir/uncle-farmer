@@ -179,6 +179,16 @@ def test_npc_cells_are_the_cells_around_town_npcs() -> None:
     assert (29, 29) in cells and (31, 31) in cells        # high tooltip HP and a negative id: an NPC
 
 
+def test_a_town_guard_is_as_solid_as_an_npc() -> None:
+    """Guards come as kind "other" with an NPC's 20,000,000 HP (119 in the December town surveys):
+    walked round, never through."""
+    b = CellBot([{"kind": "other", "id": -9, "x": 30.0, "y": 30.0, "maxhp": NPC_HP, "name": "Guard"},
+                 {"kind": "other", "id": -10, "x": 40.0, "y": 40.0, "maxhp": 100, "name": "Trap"}])
+    solid, cells = b._walk_obstacle_cells((50, 50))
+    assert solid == {(30, 30)}
+    assert (29, 29) in cells and (39, 39) not in cells
+
+
 def test_npc_clearance_leaves_space_to_approach_the_npc() -> None:
     b = CellBot([{"kind": "npc", "id": 7, "x": 10.0, "y": 10.0, "maxhp": 100}])
     assert b._walk_obstacle_cells((10, 10)) == ({(10, 10)}, set())

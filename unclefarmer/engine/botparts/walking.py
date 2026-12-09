@@ -71,7 +71,9 @@ class WalkingMixin(Parts):
         ents: list[dict[str, Any]] = snap.get("entities") or []
         for e in ents:
             kind = e.get("kind")
-            npc = kind == "npc" or (not kind and e.get("id", 0) < 0 and (e.get("maxhp") or 0) >= NPC_HP)
+            # town guards come as kind "other" with an NPC's 20,000,000 HP: as solid as any NPC
+            npc = kind == "npc" or (kind in (None, "", "other") and e.get("id", 0) < 0
+                                    and (e.get("maxhp") or 0) >= NPC_HP)
             player = (kind == "player" and e.get("id") != me.get("id")
                       and OWNER not in str(e.get("name") or ""))
             if not (npc or player) or not isinstance(e.get("x"), (int, float)) or not isinstance(e.get("y"), (int, float)):
