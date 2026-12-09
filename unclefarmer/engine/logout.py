@@ -25,8 +25,8 @@ from typing import TYPE_CHECKING, Any
 
 from .. import gamekeys, settings
 from ..i18n import _
-from . import restarts
-from .botparts.base import Stopped
+from . import restarts, takeback
+from .botparts.base import GameLost, Stopped
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -162,6 +162,11 @@ def _back_in(bot: Bot, who: tuple[str, int, str]) -> None:
         why = log_in(bot, who)
         if why is None:
             return
+        if why == takeback.ILLEGAL_LOGIN_STATUS:
+            name = bot.character or _("the character")
+            why = takeback.refused(takeback.ILLEGAL_LOGIN)
+            raise GameLost(_("Sign-in failed for {name}: {why}", name=name, why=why),
+                           connection=True, refused=takeback.ILLEGAL_LOGIN)
         now = bot.clock.time()
         if restarts.undecided(why) and now - back_at < restarts.UNDER_WAY_MOST:
             if restarts.sit(10.0, lambda s: bot.clock.wait(bot.stop_event, s), bot.a):

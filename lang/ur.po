@@ -3027,6 +3027,10 @@ msgid "If none of them is in the room, share with &anyone there"
 msgstr ""
 "Agar in mein se koi kamre mein na ho, to wahan &kisi ke saath bhi share karein"
 
+msgid ""
+"Illegal login: the server refused this sign-in. Check the account in Mist World before retrying."
+msgstr ""
+
 msgid "Import character settings"
 msgstr "Character settings import karein"
 
@@ -5029,6 +5033,9 @@ msgstr "Shutdown warning (second, aap isay mansookh kar sakte hain):"
 
 msgid "Shutting down"
 msgstr "Shutdown ho raha hai"
+
+msgid "Sign-in failed for {name}: {why}"
+msgstr ""
 
 msgid "Skill"
 msgstr "Skill"

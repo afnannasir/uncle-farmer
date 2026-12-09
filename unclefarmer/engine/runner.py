@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from .. import applog, atlas, daily, gameinstall, phrases, scan, settings, stats, trust
+from .. import applog, atlas, daily, gameinstall, jsonio, phrases, scan, settings, stats, trust
 from ..clock import CLOCK, Clock, clock_for
 from ..errors import carry_on
 from ..i18n import _
@@ -394,14 +394,23 @@ class Run(threading.Thread):
             if state.get("status") == "ready":
                 self.log(_("automatic login finished"))
                 return
-            if agent >= takeback.AGENT_KICKED:
-                code = link.json("kicked").get("code")
-                no = takeback.refused(code) if isinstance(code, int) else None
-                if no is not None:
-                    self.login_refused = int(code)
-                    raise Stopped(_("the server ended the connection: {why}", why=no))
+            code = self._login_code(link, agent, state.get("status"))
+            no = takeback.refused(code)
+            if no is not None:
+                self.login_refused = code
+                raise Stopped(_("Sign-in failed for {name}: {why}", name=settings.profile_display(character), why=no))
             raise Stopped(str(state.get("status") or _("automatic login stopped")))
         raise Stopped(_("stopped by you"))
+
+    @staticmethod
+    def _login_code(link: AgentLink, agent: int, status: object) -> int:
+        if status == takeback.ILLEGAL_LOGIN_STATUS:
+            return takeback.ILLEGAL_LOGIN
+        if agent >= takeback.AGENT_KICKED:
+            reply = link.json("kicked")
+            if jsonio.is_object(reply) and isinstance(code := reply.get("code"), int):
+                return code
+        return 0
 
     def _note_unknown_server(self, link: AgentLink, observed: str) -> None:
         """Say in the log that the game's server wasn't recognised, with what the agent answered (a
@@ -529,6 +538,11 @@ class Run(threading.Thread):
                 if state.get("status") != "ready":
                     # why this try failed (the connection refused again, the character never
                     # loaded...): what the next lost connection is understood from
+                    if looks > 0 and self._login_code(link, agent, state.get("status")) == takeback.ILLEGAL_LOGIN:
+                        why = takeback.refused(takeback.ILLEGAL_LOGIN)
+                        who = settings.profile_display(self.profile or self.character or "")
+                        raise GameLost(_("Sign-in failed for {name}: {why}", name=who, why=why),
+                                       connection=True, refused=takeback.ILLEGAL_LOGIN)
                     self.log(_("logging back in didn't work: {why}", why=restarts.in_words(str(state.get("status") or "?"))))
                     why = str(state.get("status"))
                     self._note_server(bot, looks <= 0 or restarts.no_server(why), why)
@@ -537,6 +551,8 @@ class Run(threading.Thread):
                 self._rearm(bot, agent)
                 self.log(_("automatic reconnection finished"), speak=True)
                 return True
+        except GameLost:
+            raise
         except (AgentError, OSError, Stopped) as e:
             # (a try that failed with no word of it left six minutes of a run unexplained)
             if not self.stop_event.is_set():

@@ -1441,6 +1441,19 @@ public final class AgentTests {
         check(Kicked.reason(false) == -12, "the newest reason counts");
         World.inbound(new byte[] {1, 'b', 'y', 'e'});
         check(Kicked.reason(false) == 0, "a text of the server's is no reason");
+        World.inbound(new byte[] {1, -4});
+        check(Kicked.reason(false) == -4, "the server refused this login");
+        World.inbound("\001Illegal login".getBytes(Protocol.UTF8));
+        check(Kicked.reason(false) == -4, "the exact English refusal has the same meaning");
+        World.inbound("\001\u975e\u6cd5\u767b\u5f55;\u9000\u51fa\u6e38\u620f".getBytes(java.nio.charset.Charset.forName("GBK")));
+        check(Kicked.reason(false) == -4, "the exact Chinese refusal has the same meaning");
+        Kicked.forget();
+        check(Kicked.reason(false) == 0, "a new login will not inherit the refusal");
+        Kicked.inbound(new byte[0]);
+        Kicked.inbound(new byte[] {1});
+        check(Kicked.at() == 0L, "truncated refusals must not block a new login");
+        World.inbound("\001Illegal login checks will resume after maintenance".getBytes(Protocol.UTF8));
+        check(Kicked.reason(false) == 0, "other server notices are not illegal-login refusals");
         World.inbound(new byte[] {1, -11});
         World.inbound(new byte[] {6, 0, 1, 0, 1, 1, 1, 'M', 'a', 'p'});
         check(Kicked.reason(false) == 0, "in a world again: forgotten");
@@ -1522,7 +1535,7 @@ public final class AgentTests {
         eq(ChannelHunter.closeForgotten(lines, mine), 1, "only the connection the game forgot");
         check(mine.up && !forgotten.up, "never the one in use");
         eq(AutomaticLogin.serverNumbered("s2") * 10 + AutomaticLogin.serverNumbered(""), 20, "the server by its name");
-        eq(Kicked.text("\001Server  is\r\nrestarting".getBytes("GBK")), "\"Server is restarting\"", "its own words");
+        eq(Kicked.text("\001Server  is\r\nrestarting".getBytes("GBK")), "Server is restarting", "its own words");
         check(Memory.notices().contains("error"), "no game: an error, never a throw");
     }
 

@@ -2992,6 +2992,10 @@ msgstr ""
 msgid "If none of them is in the room, share with &anyone there"
 msgstr "Hiçbiri od&ada değilse, oradaki herhangi biriyle paylaş"
 
+msgid ""
+"Illegal login: the server refused this sign-in. Check the account in Mist World before retrying."
+msgstr ""
+
 msgid "Import character settings"
 msgstr "Karakter ayarlarını içe aktar"
 
@@ -4958,6 +4962,9 @@ msgstr "Kapatma uyarısı (saniye, iptal edebilirsin):"
 
 msgid "Shutting down"
 msgstr "Kapatılıyor"
+
+msgid "Sign-in failed for {name}: {why}"
+msgstr ""
 
 msgid "Skill"
 msgstr "Beceri"

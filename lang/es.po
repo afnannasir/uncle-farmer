@@ -3007,6 +3007,10 @@ msgstr ""
 msgid "If none of them is in the room, share with &anyone there"
 msgstr "Si ninguno está en la sala, compartir con cualquiera que esté &allí"
 
+msgid ""
+"Illegal login: the server refused this sign-in. Check the account in Mist World before retrying."
+msgstr ""
+
 msgid "Import character settings"
 msgstr "Importar ajustes del personaje"
 
@@ -4983,6 +4987,9 @@ msgstr "Aviso de apagado (segundos, puedes cancelarlo):"
 
 msgid "Shutting down"
 msgstr "Apagando"
+
+msgid "Sign-in failed for {name}: {why}"
+msgstr ""
 
 msgid "Skill"
 msgstr "Habilidad"

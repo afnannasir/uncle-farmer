@@ -12,7 +12,7 @@ import pytest
 
 from unclefarmer import messages
 from unclefarmer.engine import logout
-from unclefarmer.engine.botparts.base import Stopped
+from unclefarmer.engine.botparts.base import GameLost, Stopped
 from unclefarmer.engine.runner import Run as RealRun
 from conftest import Clock, HostStub, as_bot, as_kind, returning
 
@@ -50,6 +50,7 @@ class Link:
 class Bot:
     def __init__(self, link: Link, menu: tuple[str, ...] = ("setting menu", "switch account", "quit")) -> None:
         self.a = link
+        self.character = "Hero"
         self.clock = Clock()
         self.stop_event = threading.Event()
         self.profile_key = "Hero--S1--4242"
@@ -142,6 +143,21 @@ def test_a_login_that_keeps_failing_ends_the_run() -> None:
     with pytest.raises(Stopped, match="Could not log back in"):
         logout.wait_out(as_bot(bot), 1, "Bob", lambda text: None)
     assert sum(1 for x in link.sent if x.startswith("autologin ")) == logout.TRIES
+
+
+def test_illegal_login_after_a_wait_stops_after_one_attempt() -> None:
+    class Refused(Link):
+        def json(self, line: str) -> dict[str, Any]:
+            if line == "autologinstatus":
+                return {"ok": True, "running": False, "status": "the server ended the login (reason -4)"}
+            return super().json(line)
+
+    link = Refused()
+    bot = Bot(link)
+    with pytest.raises(GameLost, match="Hero.*Illegal login") as error:
+        logout.wait_out(as_bot(bot), 1, "Bob", lambda text: None)
+    assert error.value.refused == -4
+    assert sum(1 for line in link.sent if line.startswith("autologin ")) == 1
 
 
 def test_a_server_away_when_the_wait_is_over_is_waited_for() -> None:

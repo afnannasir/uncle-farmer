@@ -3044,6 +3044,10 @@ msgstr "Si mon équipe porte un autre nom, la &dissoudre et la recréer"
 msgid "If none of them is in the room, share with &anyone there"
 msgstr "Si aucun d'eux n'est dans la salle, partager avec &quiconque s'y trouve"
 
+msgid ""
+"Illegal login: the server refused this sign-in. Check the account in Mist World before retrying."
+msgstr ""
+
 msgid "Import character settings"
 msgstr "Importer les réglages du personnage"
 
@@ -5066,6 +5070,9 @@ msgstr "Avertissement avant extinction (secondes, annulable) :"
 
 msgid "Shutting down"
 msgstr "Arrêt de l'ordinateur"
+
+msgid "Sign-in failed for {name}: {why}"
+msgstr ""
 
 msgid "Skill"
 msgstr "Sort"

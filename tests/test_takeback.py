@@ -72,9 +72,9 @@ def test_kept_for_ten_minutes_it_is_a_new_story() -> None:
 
 
 def test_only_reasons_no_try_gets_past_are_refusals() -> None:
-    for code in (-2, -3, -5, -6, -7, -8, -9, -12):
+    for code in (-2, -3, -4, -5, -6, -7, -8, -9, -12):
         assert takeback.refused(code)
-    for code in (0, -1, -4, -10, takeback.ELSEWHERE, -13, 7):
+    for code in (0, -1, -10, takeback.ELSEWHERE, -13, 7):
         assert takeback.refused(code) is None
 
 

@@ -334,6 +334,23 @@ def test_saved_login_refuses_to_start_without_a_confirmed_world(monkeypatch: pyt
         run._login_saved_character(as_kind(R.AgentLink, link), R.AGENT_LOGIN)
 
 
+@pytest.mark.parametrize(("status", "kick_code"), [("failed", -4), ("the server ended the login (reason -4)", 0)])
+def test_illegal_login_is_terminal_for_the_affected_run(monkeypatch: pytest.MonkeyPatch, status: str, kick_code: int) -> None:
+    profile = settings.character_profile("Fourth", 7, "S1")
+    run = R.Run("", "", 4, lambda line, speak, run: None, lambda reason, run: None)
+    run.profile, run.stop_event = profile, NeverStops()  # type: ignore[assignment]
+    monkeypatch.setattr(settings, "load_profile", saved_login_profile)
+    link = LoginLink([{"ok": True, "running": False, "status": status}])
+    link.snap = {"ok": True, "code": kick_code}
+    link.reply["arm"] = "armed"
+
+    with pytest.raises(R.Stopped, match="Fourth.*Illegal login"):
+        run._login_saved_character(as_kind(R.AgentLink, link), R.takeback.AGENT_KICKED)
+
+    assert run.login_refused == -4
+    assert link.asked.count("autologinstatus") == 1
+
+
 # ---------------------------------------------------------------- logging
 def test_log_writes_to_the_daily_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     run, _, logs, _ = make(monkeypatch, tmp_path)
@@ -621,9 +638,10 @@ def test_guard_swallows_a_second_defend_failure(allow_ignored_failures: None) ->
 class ReconnectLink:
     """The agent's reconnect: started (or refused with `refusal`), then its status."""
 
-    def __init__(self, status: str = "ready", refusal: str | None = None) -> None:
+    def __init__(self, status: str = "ready", refusal: str | None = None, kick_code: int = 0) -> None:
         self.status = status
         self.refusal = refusal
+        self.kick_code = kick_code
 
     def send(self, line: str) -> str:
         return "armed" if line == "arm" else "ok"
@@ -633,6 +651,8 @@ class ReconnectLink:
             return {"ok": False, "error": self.refusal} if self.refusal else {"ok": True}
         if line == "autologinstatus":
             return {"running": False, "status": self.status}
+        if line == "kicked":
+            return {"ok": True, "code": self.kick_code}
         return {}
 
 
@@ -657,6 +677,15 @@ def test_a_failed_login_try_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
     run, lines = reconnecting(monkeypatch, ReconnectLink(status="timed out loading character"))
     assert run._reconnect_saved_character(as_bot(types.SimpleNamespace()), R.AGENT_RECONNECT) is False  # pyright: ignore[reportPrivateUsage]
     assert any("didn't work: timed out loading character" in line for line in lines)
+
+
+@pytest.mark.parametrize(("status", "kick_code"), [("failed", -4), ("the server ended the login (reason -4)", 0)])
+def test_illegal_login_ends_reconnect_without_another_attempt(monkeypatch: pytest.MonkeyPatch,
+                                                            status: str, kick_code: int) -> None:
+    run, _lines = reconnecting(monkeypatch, ReconnectLink(status=status, kick_code=kick_code))
+    with pytest.raises(R.GameLost, match="Hero.*Illegal login") as error:
+        run._reconnect_saved_character(as_bot(types.SimpleNamespace()), R.takeback.AGENT_KICKED)
+    assert error.value.refused == -4
 
 
 def test_a_refused_start_says_why_unless_the_game_is_still_connected(monkeypatch: pytest.MonkeyPatch) -> None:

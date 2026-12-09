@@ -7,7 +7,7 @@ package unclefarmer.agent;
  * reason, or a text of the server's own. -11: the account was logged in somewhere else and took the
  * character's place ("Account is logging in elsewhere, you have been replaced offline."); -12: the
  * account is banned; -2, -3, -5: the game is too old, the PC's clock is wrong, this PC is refused;
- * -6, -7, -8, -9: no such account, a wrong password, an expired saved one, a login refused; -10: a
+ * -4: illegal login; -6, -7, -8, -9: no such account, a wrong password, an expired saved one, a login refused; -10: a
  * server error. A dropped line (no internet) sends nothing at all.
  *
  * The reason is the number, so it is the same in every language of the game.
@@ -16,25 +16,35 @@ final class Kicked {
 
     /** A connection still up this long after the server's word is a later one: the word is forgotten. */
     static final long OVER_MS = 3000L;
+    private static final int ILLEGAL_LOGIN = -4;
 
     private static volatile int code;
     private static volatile long at;
 
     private Kicked() { }
 
-    /** An op=1 message: its reason, or 0 for a text. */
+    /** An op=1 message: its reason, or 0 for text without a known refusal. */
     static void inbound(byte[] m) {
-        code = m.length == 2 ? m[1] : 0;
+        if (m == null || m.length < 2) return;
+        String words = m.length == 2 ? null : text(m);
+        code = words == null ? m[1] : illegalLogin(words) ? ILLEGAL_LOGIN : 0;
         at = System.currentTimeMillis();
-        Log.info("the server ended the connection, reason " + (m.length == 2 ? String.valueOf(code) : text(m)));
+        Log.info("the server ended the connection, reason " + (code == 0 && words != null ? "server text" : code));
+    }
+
+    /** The shipped sign-in catalogs' exact refusal, with or without their exit suffix. */
+    private static boolean illegalLogin(String words) {
+        return "Illegal login".equalsIgnoreCase(words) || "Illegal login; exiting game".equalsIgnoreCase(words)
+                || "\u975e\u6cd5\u767b\u5f55".equals(words)
+                || "\u975e\u6cd5\u767b\u5f55;\u9000\u51fa\u6e38\u620f".equals(words);
     }
 
     /** The server's own words, when it gives some instead of a number (a restart's, it may be). */
     static String text(byte[] m) {
         try {
-            return "\"" + new String(m, 1, Math.min(m.length - 1, 300), "GBK").replaceAll("\\s+", " ").trim() + "\"";
+            return new String(m, 1, Math.min(m.length - 1, 300), "GBK").replaceAll("\\s+", " ").trim();
         } catch (java.io.UnsupportedEncodingException e) {
-            return (m.length - 1) + " bytes of text";
+            return "";
         }
     }
 

@@ -2942,6 +2942,10 @@ msgstr ""
 msgid "If none of them is in the room, share with &anyone there"
 msgstr ""
 
+msgid ""
+"Illegal login: the server refused this sign-in. Check the account in Mist World before retrying."
+msgstr ""
+
 msgid "Import character settings"
 msgstr ""
 
@@ -4851,6 +4855,9 @@ msgid "Shutdown warning (seconds, you can cancel it):"
 msgstr ""
 
 msgid "Shutting down"
+msgstr ""
+
+msgid "Sign-in failed for {name}: {why}"
 msgstr ""
 
 msgid "Skill"

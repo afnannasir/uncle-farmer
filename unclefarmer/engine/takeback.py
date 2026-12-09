@@ -24,6 +24,8 @@ from ..i18n import _
 AGENT_KICKED = 83        # from here `kicked` tells why the server ended the connection
 ELSEWHERE = -11          # the account was logged in somewhere else
 TOO_OLD = -2             # the game's version: it updates itself as it starts
+ILLEGAL_LOGIN = -4      # the server refused the sign-in without giving its policy
+ILLEGAL_LOGIN_STATUS = "the server ended the login (reason -4)"  # autologinstatus, even if the socket is still open
 BANNED = (-9, -12)       # the account itself: carrying the run on later is no use either
 AT_ONCE = 3              # times in a row the character is taken back at once ...
 LATER = 300.0            # ... then this many seconds before each next try
@@ -40,6 +42,8 @@ def refused(code: int) -> str | None:
         return _("the game is too old: update Mist World")
     if code == -3:
         return _("the PC's clock is wrong: set it, then start again")
+    if code == ILLEGAL_LOGIN:
+        return _("Illegal login: the server refused this sign-in. Check the account in Mist World before retrying.")
     if code == -5:
         return _("the server refuses this PC")
     return None
