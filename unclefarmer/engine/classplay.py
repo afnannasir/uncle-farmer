@@ -129,7 +129,8 @@ ELF = ClassPlay(
         "Elven Teleportation Portal": AUTO,
     },
     # Measured 2026-12-08 (one press each, Underwater World): no cast report, the game plays this sound.
-    sounds={"Scorch": 12675, "Lava Armor": 12674, "Magic Shield": 12678},
+    # Ignition measured 2026-12-09 (3 fire elements, page 2): no cast report either, 12677 at no place.
+    sounds={"Scorch": 12675, "Lava Armor": 12674, "Magic Shield": 12678, IGNITION: 12677},
     wants_on_keys=((IGNITION, (PYROBLAST, BLAZING_STORM)),),
     combos=ELF_RULES,
     module=ElfChain,

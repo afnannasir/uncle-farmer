@@ -21,12 +21,13 @@
   while the global cooldown runs; Undying Resolve when struck and under 70% HP, or with 3 monsters
   striking. Undead Grip, Break the Chain and Undead Ensnare (until its sound is measured) are never
   pressed while farming.
-- Some skills are cast by the game without any cast report: the Elf's Scorch, Lava Armor and Magic
-  Shield, the Priest's Concentrated Will, Divine Protection and Soul of Redemption, the Sorceress's
-  Summon Spirit, Undying Resolve, Break the Chain and her three totems. The sound the game plays for
-  them on us (another player's, played where they stand, doesn't count) now tells the bot they went off: their cooldown is timed, the bot no longer presses
-  them again for nothing, and the results count them. If the game's sounds can't be heard, the bot says
-  so when it reads the skills and works as before.
+- Some skills are cast by the game without any cast report: the Elf's Scorch, Lava Armor, Magic Shield
+  and Ignition, the Priest's Concentrated Will, Divine Protection and Soul of Redemption, the
+  Sorceress's Summon Spirit, Undying Resolve, Break the Chain and her three totems. The sound the game
+  plays for them on us (another player's, played where they stand, doesn't count) now tells the bot
+  they went off: their cooldown is timed, the bot no longer presses them again for nothing, and the
+  results count them. If the game's sounds can't be heard, the bot says so when it reads the skills
+  and works as before.
 - A boss counts as a long fight for every class, whatever its HP: its debuffs, damage over time and short
   fight buffs go on it, as on a monster with three times our HP.
 

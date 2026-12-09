@@ -877,6 +877,9 @@ class SkillBook:
         self.used[name] = t
         self.used[self.cd_group(info)] = t
         self._record_cast(name, t, [], False, heard=at)
+        # what it spent, as for a reported cast (Ignition: the fire elements are gone until the next
+        # T-key reading; without it the bot still counted 3 and could press Ignition again for nothing)
+        self._count_points(name, t, info, None)
         tally = getattr(self.b, "tally", None)
         if tally is not None and t >= getattr(tally, "started", 0.0):
             tally.combat.note_heard(name)

@@ -131,7 +131,7 @@ def test_the_elf_rules_the_player_agreed_to() -> None:
     assert elf.use("Lava Armor") == classplay.STRUCK
     assert elf.use("Magic Shield") == classplay.struck_hurt(70, 3)
     assert elf.use("Invisibility") == classplay.NEVER_FARM
-    assert elf.sounds == {"Scorch": SCORCH, "Lava Armor": LAVA, "Magic Shield": SHIELD}
+    assert elf.sounds == {"Scorch": SCORCH, "Lava Armor": LAVA, "Magic Shield": SHIELD, "Ignition": 12677}
     priest = classplay.of("Priest")
     assert priest.use("Divine Fire") == priest.use("Mind Whip") == classplay.LONG_FIGHT_ONLY
     assert priest.use("Spiral Blast") == classplay.NEVER_FARM
@@ -732,3 +732,18 @@ def test_our_sound_a_moment_off_while_walking_still_counts_and_ensnare_waits(clo
     sb.read_casts(ME)
     assert sb.cast_since("Scorch", t0)
     assert classplay.of("Witcher").use("Undead Ensnare") == classplay.NEVER_FARM     # until its sound is measured
+
+
+# ---------------------------------------------------------------- Ignition, silent too (measured 2026-12-09)
+def test_ignition_is_heard_and_its_fire_elements_are_spent(clock: Clock) -> None:
+    g, _b, sb = book(clock, ["Fireball", "Pyroblast", "Ignition"])
+    assert "12677" in g.listening
+    sb.pts, sb.pts_at, sb.pts_delta = 3, clock.now - 1, 0        # the T key read 3 fire elements
+    t0 = clock.now
+    press(sb, "Ignition", t0)
+    g.sound(t0 + 0.18, 12677)
+    clock.advance(0.3)
+    sb.read_casts(ME)
+    assert sb.cast_since("Ignition", t0)
+    assert sb.points(clock.now) == 0                              # spent: not pressed again for nothing
+    assert sb.press_confirmed                                     # outside the global cooldown: left alone
