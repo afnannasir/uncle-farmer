@@ -2,6 +2,7 @@
 """picking.choose: the target choice as one pure function, and the replay that feeds it a night."""
 from __future__ import annotations
 
+import io
 import json
 import math
 from pathlib import Path
@@ -14,6 +15,16 @@ from unclefarmer import pickreplay
 from unclefarmer.engine import picking
 
 ME = 4242
+
+
+def test_malformed_replay_data_closes_the_field_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    with io.StringIO("{bad JSON}\n") as field:
+        def opened(path: str, encoding: str) -> io.StringIO:
+            return field
+        monkeypatch.setattr(pickreplay, "open", opened, raising=False)
+        with pytest.raises(json.JSONDecodeError):
+            pickreplay.picks("field.jsonl", "Tester")
+        assert field.closed
 
 
 def mob(mid: int, x: float, y: float = 50.0, name: str = "Wolf", hp: int = 1000, maxhp: int = 1000) -> dict[str, Any]:

@@ -4,7 +4,6 @@ The agent picks a free port in 17311..17330 and writes agent.<pid>.port ("port p
 agent\\run. A connection must start with `auth <secret>`. One request line, one reply line.
 """
 
-from __future__ import annotations
 
 import ctypes
 import glob
@@ -159,7 +158,7 @@ class AgentLink:
         except OSError:
             pass
 
-    def __enter__(self) -> "AgentLink":
+    def __enter__(self) -> AgentLink:
         return self
 
     def __exit__(self, *exc: object) -> None:

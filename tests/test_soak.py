@@ -41,6 +41,7 @@ import simgame
 from collections.abc import Callable
 
 from unclefarmer import paths
+from unclefarmer.link import AgentLink
 
 pytestmark = pytest.mark.soak
 
@@ -240,7 +241,7 @@ def test_team_hunt_sends_a_direct_handoff_without_leaving_combat(
 
 def assert_clean(s: simgame.Soak, game: simgame.SimGame, dropped: bool = False) -> None:
     """What every run must leave behind, however it ended."""
-    assert not s.timed_out, "the run never ended: last lines %s" % s.lines[-10:]
+    assert not s.timed_out, "the run never ended: last lines %s" % list(s.lines)[-10:]
     assert not game.errors, game.errors
     assert not game.unknown, "commands the simulator can't answer: %s" % game.unknown
     if not dropped:
@@ -274,6 +275,38 @@ def settled_handles() -> int:
 
 
 # ---------------------------------------------------------------- a night
+def sample_after_reply(game: simgame.SimGame, pending: list[tuple[float, Callable[[], None]]],
+                       monkeypatch: pytest.MonkeyPatch) -> None:
+    """Take expensive measurements on the test thread after the agent has replied."""
+    owner = threading.get_ident()
+    original = AgentLink._ask  # pyright: ignore[reportPrivateUsage]
+
+    def ask(link: AgentLink, line: str) -> bytes:
+        reply = original(link, line)
+        if pending and threading.get_ident() == owner:
+            now = game.clock.time()
+            while pending and pending[0][0] <= now:
+                _at, sample = pending.pop(0)
+                sample()
+        return reply
+
+    monkeypatch.setattr(AgentLink, "_ask", ask)
+
+
+def test_soak_sample_runs_after_the_agent_dispatched_the_request(
+    soak_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    game = soak_env()
+    sampled: list[tuple[int, int]] = []
+    with AgentLink() as agent:
+        sample_after_reply(game, [(game.clock.time(), lambda: sampled.append(
+            (threading.get_ident(), game.requests.get("version", 0))
+        ))], monkeypatch)
+        assert agent.send("version").startswith("mwagent ")
+        assert agent.send("version").startswith("mwagent ")
+    assert sampled == [(threading.get_ident(), 1)]
+
+
 def test_a_night_of_farming_levels_off(soak_env: Callable[..., simgame.SimGame], monkeypatch: pytest.MonkeyPatch):
     # The bounded caches fill slowly: 512 routes take longer than a test night. Small bounds fill
     # in minutes, so whatever still grows in the second half is a leak, not a cache filling up.
@@ -284,7 +317,8 @@ def test_a_night_of_farming_levels_off(soak_env: Callable[..., simgame.SimGame],
     s.lines = collections.deque(maxlen=200)
     readings: dict[str, tuple[int, tracemalloc.Snapshot, int, int]] = {}
     threads0, handles0 = threading.active_count(), simgame.handles()
-    tracemalloc.start(15)
+    # The filter and non-cumulative filename/line statistics use only the allocating frame.
+    tracemalloc.start(1)
 
     def measure(name: str):
         def take():
@@ -293,20 +327,22 @@ def test_a_night_of_farming_levels_off(soak_env: Callable[..., simgame.SimGame],
             readings[name] = (sum(st.size for st in snap.statistics("filename")), snap,
                               threading.active_count(), simgame.handles())
         return take
-    for name, at in (("start", 10), ("middle", 30 * HOURS), ("end", 60 * HOURS - 5)):
-        s.mark(at, measure(name))
+    sample_after_reply(game, [
+        (s.run.started + 60 * minutes, measure(name))
+        for name, minutes in (("start", 10), ("middle", 30 * HOURS), ("end", 60 * HOURS - 5))
+    ], monkeypatch)
     try:
         s.go()
     finally:
         tracemalloc.stop()
     print("\n%.1f game hours in %.0f s: %d kills, %s" % (HOURS, s.wall, s.results().get("kills", 0), game.world.truth))
-    for name in ("start", "middle", "end"):
-        mem, _snap, th, h = readings[name]
+    for name, (mem, _snap, th, h) in readings.items():
         print("  %-6s %7.3f MiB held by the app, %d threads, %d handles" % (name, mem / 2**20, th, h))
+    assert_clean(s, game)
+    assert s.reason == "finished", list(s.lines)[-15:]
+    assert readings.keys() >= {"start", "middle", "end"}, "missing memory samples: %s" % list(readings)
     grew = readings["end"][1].compare_to(readings["middle"][1], "lineno")[:8]
     print("  most grown, middle to end:\n    " + "\n    ".join(str(g) for g in grew))
-    assert s.reason == "finished", s.lines[-15:]
-    assert_clean(s, game)
     assert_no_drift(s, game)
     assert game.world.truth["kills"] > 60 * HOURS, "a working night kills more than one a minute"
     # Memory levels off: with the caches full early, the second half of the night may add next
@@ -329,7 +365,7 @@ def test_start_and_stop_again_and_again(soak_env: Callable[..., simgame.SimGame]
     for i in range(8):
         game = soak_env(seed=20 + i)
         s = simgame.Soak(game, farm(3), watchdog=120).go()
-        assert s.reason == "finished", s.lines[-10:]
+        assert s.reason == "finished", list(s.lines)[-10:]
         assert_clean(s, game)
         assert_no_drift(s, game)
         game.close()
@@ -368,7 +404,7 @@ def test_a_fault_stops_or_recovers_safely(soak_env: Callable[..., simgame.SimGam
         assert s.results()["deaths"] == game.world.truth["deaths"]
         assert game.world.dead is False              # every death answered at the respawn window
         # back to farming after each one - or, after a few, the bot's own rule ends the run
-        assert s.reason == "finished" or "this place may be too hard" in s.reason, s.lines[-15:]
+        assert s.reason == "finished" or "this place may be too hard" in s.reason, list(s.lines)[-15:]
     elif fault == "fill_bag":
         assert s.reason == "the bag is full"
     assert settle(threads0) <= threads0
@@ -383,7 +419,7 @@ def test_a_night_of_the_games_surprises(soak_env: Callable[..., simgame.SimGame]
     w = game.world
     print("\nevents %s, truth %s, ended %r" % (ev.happened, w.truth, s.reason))
     assert all(ev.happened.get(k) for k in ("critter", "popup", "chatbox", "busy", "pack")), ev.happened
-    assert s.reason == "finished", s.lines[-15:]
+    assert s.reason == "finished", list(s.lines)[-15:]
     assert_clean(s, game)
     assert_no_drift(s, game)
     assert w.dialog is None or w.dialog["kind"] == "respawn"
