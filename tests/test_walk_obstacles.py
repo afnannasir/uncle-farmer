@@ -45,14 +45,14 @@ class Crowd(MapBot):
         self.walks: list[tuple[float, float]] = []
 
     def snap(self) -> dict[str, Any]:
-        return {"self": {"id": 7, "x": self.pos[0], "y": self.pos[1], "name": "Hero"}, "entities": self.people}
+        return {"map": {"id": MID}, "self": {"id": 1007, "x": self.pos[0], "y": self.pos[1], "name": "Hero"}, "entities": self.people}
 
 
 def npc(x: int, y: int) -> dict[str, Any]:
     return {"id": -5, "kind": "npc", "name": "Guard", "x": float(x), "y": float(y), "maxhp": 20000000, "hp": 20000000}
 
 
-def player(x: int, y: int, pid: int = 900, name: str = "Someone") -> dict[str, Any]:
+def player(x: int, y: int, pid: int = 1900, name: str = "Someone") -> dict[str, Any]:
     return {"id": pid, "kind": "player", "name": name, "x": float(x), "y": float(y), "hp": 100, "maxhp": 100}
 
 
@@ -135,24 +135,87 @@ def test_a_player_standing_in_the_way_is_walked_round(ground: MapModel) -> None:
 
 
 def test_several_people_blocking_a_narrow_passage(ground: MapModel) -> None:
-    b = Crowd(ground, [player(*GAP_A, pid=901), player(WALL_X - 1, Y0 + 3, pid=902), npc(WALL_X + 1, Y0 + 3)])
+    b = Crowd(ground, [player(*GAP_A, pid=1901), player(WALL_X - 1, Y0 + 3, pid=1902), npc(WALL_X + 1, Y0 + 3)])
     _p, hops = plan(b, ground)
     walked = cells_walked(ground, START, hops)
     assert not walked & {GAP_A, (WALL_X - 1, Y0 + 3), (WALL_X + 1, Y0 + 3)}
 
 
-def test_with_no_way_round_the_plain_map_is_used_instead_of_no_way(ground: MapModel) -> None:
-    # both gaps taken: there is no way round, so the walk goes the plain way (people move on)
-    # rather than stopping the run with "no way"
-    b = Crowd(ground, [player(*GAP_A, pid=901), player(*GAP_B, pid=902)])
-    p, hops = plan(b, ground)
-    assert p is not ground and hops
-    assert GAP_A in cells_walked(ground, START, hops)
+def test_players_block_both_gaps_even_on_fallback(ground: MapModel) -> None:
+    b = Crowd(ground, [player(*GAP_A), player(*GAP_B, pid=1902)])
+    with pytest.raises(NoWay):
+        plan(b, ground)
+
+
+def test_walk_retries_when_a_player_leaves_the_only_passage(ground: MapModel) -> None:
+    b = Crowd(ground, [player(*GAP_A), player(*GAP_B, pid=1902)])
+    b.sleep = lambda seconds: b.people.clear()
+    b.walk_diag = lambda target, map_before=None, tol=0.5, timeout=None, near=None: (
+        b.walks.append(target) or "arrived"
+    )
+    assert b.walk_to(GOAL) == "arrived"
+    assert b.walks == [GOAL]
+
+
+def test_player_moves_from_one_gap_to_the_other(ground: MapModel) -> None:
+    b = Crowd(ground, [player(*GAP_A)])
+    assert GAP_B in cells_walked(ground, START, plan(b, ground)[1])
+    b.people[:] = [player(*GAP_B)]
+    assert plan(b, ground)[1] == [GOAL]
+
+
+def test_only_outdoor_players_above_1000_are_solid(ground: MapModel) -> None:
+    b = Crowd(ground, [player(140, 140), player(38, 2), player(*GAP_A, pid=1000),
+                       player(*GAP_B, pid=1007), player(GOAL[0] - 1, GOAL[1], pid=1001)])
+    assert b._walk_obstacle_cells(GOAL) == ({(GOAL[0] - 1, GOAL[1])}, set())
+
+
+def test_player_steps_into_active_hop_and_walk_replans(ground: MapModel) -> None:
+    b = Crowd(ground, [])
+    walked: list[tuple[int, int]] = []
+
+    def walk(target: tuple[float, float], map_before: Any = None, tol: float = 0.5,
+             timeout: Any = None, near: Any = None) -> str:
+        if not b.people:
+            b.people.append(player(*GAP_A))
+            assert near and near(b.me())
+            return "near"
+        walked.append((int(target[0]), int(target[1])))
+        return "arrived"
+
+    b.walk_diag = walk
+    assert b.walk_to(GOAL) == "arrived"
+    assert GAP_B in cells_walked(ground, START, walked)
+    assert b.fight_count == 0
+
+
+def test_player_on_axis_walk_stops_the_current_leg(ground: MapModel) -> None:
+    b = Crowd(ground, [])
+
+    def axis_walk(axis: int, target: float, map_before: Any = None, tol: float = 0.5,
+                  timeout: Any = None, near: Any = None) -> str:
+        assert axis == 0
+        b.people.append(player(*GAP_A))
+        assert near and near(b.me())
+        return "near"
+
+    b.walk_axis = axis_walk
+    assert b._walk_hops_go([GOAL], False, None, None) == "player"
+
+
+def test_persistent_players_stop_the_walk_without_crossing(ground: MapModel) -> None:
+    b = Crowd(ground, [player(*GAP_A), player(*GAP_B, pid=1902)])
+    waits: list[float] = []
+    b.sleep = lambda seconds: waits.append(seconds)
+    with pytest.raises(NoWay):
+        b.walk_to(GOAL)
+    assert waits == [b.NEAR_EVERY, b.NEAR_EVERY]
+    assert not b.keys
 
 
 def test_our_own_pet_and_ourselves_are_no_walls(ground: MapModel) -> None:
     pet = player(*GAP_A, pid=10001, name="Wild Eagle Sky belongs to Hero")
-    me_too = player(*START, pid=7, name="Hero")
+    me_too = player(*START, pid=1007, name="Hero")
     b = Crowd(ground, [pet, me_too])
     p, hops = plan(b, ground)
     assert p is ground and hops == [GOAL]
