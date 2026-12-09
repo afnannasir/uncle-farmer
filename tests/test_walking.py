@@ -170,10 +170,10 @@ def test_npc_cells_are_the_cells_around_town_npcs() -> None:
         {"kind": "npc", "id": 7, "x": 10.0, "y": 10.0, "maxhp": 100},
         {"kind": "monster", "id": -1, "x": 20.0, "y": 20.0, "maxhp": 100},
         {"id": -2, "x": 30.0, "y": 30.0, "maxhp": NPC_HP},
-        {"kind": "monster", "id": -3, "x": 40.0, "y": 40.0, "maxhp": NPC_HP},
+        {"kind": "monster", "id": -3, "x": 40.0, "y": 40.0, "maxhp": NPC_HP, "name": "Chest"},
     ])
     solid, cells = b._walk_obstacle_cells((50, 50))
-    assert solid == {(10, 10), (30, 30)}
+    assert solid == {(10, 10), (30, 30), (40, 40)}         # a treasure chest is a "monster" with an NPC's HP
     assert (9, 9) in cells and (11, 11) in cells          # round the NPC at 10,10
     assert (19, 19) not in cells                          # a low-HP negative-id monster isn't one
     assert (29, 29) in cells and (31, 31) in cells        # high tooltip HP and a negative id: an NPC
@@ -181,7 +181,7 @@ def test_npc_cells_are_the_cells_around_town_npcs() -> None:
 
 def test_a_town_guard_is_as_solid_as_an_npc() -> None:
     """Guards come as kind "other" with an NPC's 20,000,000 HP (119 in the December town surveys):
-    walked round, never through."""
+    walked round, never through - and so is anything else with that much HP."""
     b = CellBot([{"kind": "other", "id": -9, "x": 30.0, "y": 30.0, "maxhp": NPC_HP, "name": "Guard"},
                  {"kind": "other", "id": -10, "x": 40.0, "y": 40.0, "maxhp": 100, "name": "Trap"}])
     solid, cells = b._walk_obstacle_cells((50, 50))
