@@ -169,23 +169,31 @@ def test_npc_cells_are_the_cells_around_town_npcs() -> None:
     b = CellBot([
         {"kind": "npc", "id": 7, "x": 10.0, "y": 10.0, "maxhp": 100},
         {"kind": "monster", "id": -1, "x": 20.0, "y": 20.0, "maxhp": 100},
-        {"kind": "monster", "id": -2, "x": 30.0, "y": 30.0, "maxhp": NPC_HP},
+        {"id": -2, "x": 30.0, "y": 30.0, "maxhp": NPC_HP},
+        {"kind": "monster", "id": -3, "x": 40.0, "y": 40.0, "maxhp": NPC_HP},
     ])
-    cells = b.npc_cells((50, 50))
+    solid, cells = b._walk_obstacle_cells((50, 50))
+    assert solid == {(10, 10), (30, 30)}
     assert (9, 9) in cells and (11, 11) in cells          # round the NPC at 10,10
     assert (19, 19) not in cells                          # a low-HP negative-id monster isn't one
     assert (29, 29) in cells and (31, 31) in cells        # high tooltip HP and a negative id: an NPC
 
 
-def test_npc_cells_leave_out_the_npc_we_are_walking_up_to() -> None:
+def test_npc_clearance_leaves_space_to_approach_the_npc() -> None:
     b = CellBot([{"kind": "npc", "id": 7, "x": 10.0, "y": 10.0, "maxhp": 100}])
-    assert b.npc_cells((10, 10)) == set()       # dest on the NPC: it is the one we want
-    assert b.npc_cells((12, 10)) == set()       # still within keep (2.5) of it
-    assert b.npc_cells((13, 10)) != set()       # now the NPC counts again
+    assert b._walk_obstacle_cells((10, 10)) == ({(10, 10)}, set())
+    assert b._walk_obstacle_cells((12, 10)) == ({(10, 10)}, set())
+    assert b._walk_obstacle_cells((13, 10))[1]
+
+
+def test_npc_at_a_half_tile_matches_the_client_cell_rounding() -> None:
+    b = CellBot([{"kind": "npc", "id": -7, "x": 10.5, "y": 12.5}])
+    solid, _clearance = b._walk_obstacle_cells((20, 20))
+    assert solid == {(11, 13)}
 
 
 def test_npc_cells_empty_when_the_game_cannot_be_read(allow_ignored_failures: None) -> None:
-    assert CellBot(raises=True).npc_cells((0, 0)) == set()
+    assert CellBot(raises=True)._walk_obstacle_cells((0, 0)) == (set(), set())
 
 
 # ---------------------------------------------------------------- blocking

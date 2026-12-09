@@ -16,6 +16,7 @@ from conftest import stand_in
 from test_walking import MapBot
 from unclefarmer import atlas
 from unclefarmer.atlaslib import MapModel
+from unclefarmer.engine.botparts.base import NoWay
 
 MID = 1041
 X0, Y0 = 68, 20                     # a 24 x 16 open patch (checked below)
@@ -66,8 +67,8 @@ def cells_walked(m: MapModel, start: tuple[int, int], hops: list[tuple[int, int]
 
 
 def plan(b: Crowd, m: MapModel) -> tuple[MapModel, list[tuple[int, int]]]:
-    p = b._obstacle_map(m, GOAL, START)
-    hops = b._walk_hops(m, p, MID, START, GOAL, True)
+    p, solid = b._obstacle_map(m, GOAL, START)
+    hops = b._walk_hops(m, p, MID, START, GOAL, True, solid=solid)
     assert hops is not None
     return p, hops
 
@@ -83,6 +84,47 @@ def test_an_npc_in_the_gap_sends_the_walk_through_the_other_one(ground: MapModel
     _p, hops = plan(b, ground)
     walked = cells_walked(ground, START, hops)
     assert GAP_A not in walked and GAP_B in walked
+
+
+def test_npc_near_the_destination_still_blocks_the_shortcut(ground: MapModel) -> None:
+    guard = (GOAL[0] - 2, GOAL[1])
+    b = Crowd(ground, [npc(*guard)])
+    _p, hops = plan(b, ground)
+    assert guard not in cells_walked(ground, START, hops)
+
+
+def test_no_route_through_solid_npcs_when_all_gaps_are_blocked(ground: MapModel) -> None:
+    b = Crowd(ground, [npc(*GAP_A), npc(*GAP_B)])
+    with pytest.raises(NoWay):
+        plan(b, ground)
+
+
+def test_relaxed_map_avoids_weighted_search_when_npcs_cut_every_route(
+    ground: MapModel, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    b = Crowd(ground, [npc(*GAP_A), npc(*GAP_B)])
+    preferred, solid = b._obstacle_map(ground, GOAL, START)
+    searches: list[MapModel] = []
+    route = MapModel.route
+
+    def record(model: MapModel, *args: Any, **kwargs: Any):
+        searches.append(model)
+        return route(model, *args, **kwargs)
+
+    monkeypatch.setattr(MapModel, "route", record)
+    with pytest.raises(NoWay):
+        b._walk_hops(ground, preferred, MID, START, GOAL, True, solid=solid)
+    assert searches and all(model is preferred for model in searches)
+
+
+def test_walk_to_an_occupied_goal_stops_beside_the_npc(ground: MapModel) -> None:
+    b = Crowd(ground, [npc(*GOAL)])
+    b.walk_diag = lambda target, map_before=None, tol=0.5, timeout=None, near=None: (
+        b.walks.append(target) or "arrived"
+    )
+    assert b.walk_to(GOAL) == "arrived"
+    assert b.walks and b.walks[-1] != GOAL
+    assert sum(abs(a - b) for a, b in zip(b.walks[-1], GOAL)) == 1
 
 
 def test_a_player_standing_in_the_way_is_walked_round(ground: MapModel) -> None:
@@ -116,10 +158,9 @@ def test_our_own_pet_and_ourselves_are_no_walls(ground: MapModel) -> None:
     assert p is ground and hops == [GOAL]
 
 
-def test_the_npc_walked_up_to_is_left_open(ground: MapModel) -> None:
+def test_the_npc_walked_up_to_keeps_only_its_own_cell_blocked(ground: MapModel) -> None:
     b = Crowd(ground, [npc(GOAL[0] + 1, GOAL[1])])
-    cells = b.npc_cells(GOAL)
-    assert cells == set()                       # near the goal: that is who we are going to see
+    assert b._walk_obstacle_cells(GOAL) == ({(GOAL[0] + 1, GOAL[1])}, set())
 
 
 def test_walk_to_plans_round_people_on_its_first_try(ground: MapModel) -> None:
