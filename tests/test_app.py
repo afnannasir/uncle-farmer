@@ -147,6 +147,7 @@ def hunter() -> tuple[World, Bot]:
     b.clear_shot = lambda me, mob, mid=None: True
     sb = combat.SkillBook.__new__(combat.SkillBook)
     sb.__dict__.update(b=b, ok=True, used={}, pending={}, gaps=[], marked_at=0.0, last_cast=0.0, last_press=0.0,
+                       last_used={}, last_attempt={},
                        can_flip=True, confirm=True, press_confirmed=True, cast_seen=0, cls="Hunter",
                        buff_tried={}, dispel_try=None, no_dispel=None, pending_target={}, landed={},
                        slots={0: [dict({s["name"]: s for s in combat.knowledge()["Hunter"]}["Arcane Shot"],

@@ -366,6 +366,8 @@ class SkillBook:
         self.both_pages = both_pages   # skill_page_one doesn't apply: the Keyboard Manager's own book
         self.ok = False
         self.used: dict[str, float] = {}          # skill name -> last press time
+        self.last_used: dict[str, float] = {}     # actual cast or unconfirmed press, independent of cooldown changes
+        self.last_attempt: dict[str, float] = {}  # also rotate failed presses when falling back
         self.can_flip = True    # the page key reaches the game (agent v8 knows Caps Lock)
         self.page_key = gamekeys.PAGE_TURN_DEFAULT   # the game's page key (load() reads input.ini)
         # Casts the game confirmed (agent v9 `casts`: IN op=41 "caster,seq,Level N Skill"). Live
@@ -1039,6 +1041,7 @@ class SkillBook:
         self._record_cast(name, t, hits, crit)
         self._count_points(name, t, info, touched, crit)
         self.used[name] = t
+        self.last_used[name] = t
         if info.get("role") not in CALM_ROLES:
             self.casts_done += 1      # attacks: the no-damage check counts these
         self.used[self.cd_group(info)] = t
@@ -1574,6 +1577,7 @@ class SkillBook:
         return self.ready_in(now) > 0
 
     def pressed(self, choice: Skill, now: float) -> None:
+        self.last_attempt[choice["name"]] = now
         if choice["name"] in self.class_play.combo_channels:
             self.available_to_channel_without_penalty = False
             if self.combos:
@@ -1595,6 +1599,7 @@ class SkillBook:
         else:
             self.used[choice["name"]] = now
             self.used[self.cd_group(choice)] = now
+            self.last_used[choice["name"]] = now
 
     def heal_now(self, me: dict[str, Any], now: float) -> Press | str | None:
         """(key, name) of our quick heal when HP is under the profile's heal_below, "wait" while
@@ -1787,12 +1792,12 @@ class SkillBook:
 
     def _wanted_choice(self, v: _PickView, wanted: list[Skill],
                        target_check: Callable[[Skill], bool] | None = None) -> tuple[bool, Press | None]:
-        """The hardest hitter of the player's "whenever ready" skills (a buff or heal among them on
+        """Rotate the player's "whenever ready" skills (a buff or heal among them on
         the stationary key, at us). (True, the answer) when pick is done, (False, None) to go on."""
         mine = [s for s in wanted if s.get("role") in SELF_ROLES or v.in_range(s)]
         if not mine:
             return False, None
-        pick = max(mine, key=lambda s: (v.score(s), s["page"] == v.up))
+        pick = min(mine, key=self._rotation_order)
         if pick.get("role") not in SELF_ROLES:
             return True, self._press_pick(pick, v.skills, v.up, v.now, v.in_range, target_check=target_check)
         if pick["page"] == v.up or self.flip_to(pick["page"]):
@@ -1801,8 +1806,8 @@ class SkillBook:
         return False, None
 
     def _attack_choice(self, v: _PickView, marks: int | None) -> Skill | None:
-        """What to attack with when nothing above chose: a long fight's debuffs, a pack's area
-        skill (a Hunter's marked shots), else the strongest single-target skill or the base attack.
+        """What to attack with when nothing above chose: a long fight's debuffs, a Hunter's
+        marked shots, or the ordinary attack rotation.
         (Control skills are left out on purpose for farming: a stun costs a global cooldown that
         damage would have used, and bosses ignore it.) An Assassin's own order goes first
         (assassin.Play: Kidney Strike is a critical window there, not a stun)."""
@@ -1814,8 +1819,7 @@ class SkillBook:
         if v.big:
             worth = [x for x in skills if x.get("role") == "debuff" and v.in_range(x)
                      and self.debuff_worth(x, v.hp_share)]
-            choice = (max(worth, key=lambda x: (self.debuff_worth(x, v.hp_share), x["page"] == up), default=None)
-                      or v.first("dot", lambda s: not v.running(s)))
+            choice = max(worth, key=lambda x: (self.debuff_worth(x, v.hp_share), x["page"] == up), default=None)
         # 4. Spend confirmed marks on a pack, or when a distant target needs the longer shot.
         need = getattr(self.b, "pack_min", 3)
         if not choice and marks and (marks >= 3 or (marks >= 2 and v.pack >= need) or v.dist > HUNTER_BASE_RANGE):
@@ -1825,44 +1829,21 @@ class SkillBook:
         return choice
 
     def _damage_choice(self, v: _PickView, need: int) -> Skill | None:
-        """5. The attack that does the most damage now: an area skill's damage counts once for
-        every monster it would hit, so it goes whenever that beats the best single hit - on two
-        monsters, or on one when it hits harder than anything else. A fixed number of monsters
-        (3 in the field, 2 in a cave) kept casters on their single hits in the field, where
-        monsters stand apart: a Witcher, with no single-target skill, only ever fired Shadow
-        Arrow. Area skills are weighed against each other the same way, not by how many targets
-        they could take: an Elf in a pack cast only the 3-second Blazing Storm channel, never
-        Fire Surge, which does twice the damage for the time. An area skill whose text gives no
-        damage (Blizzard, Icicle) still goes on a pack of `need` monsters, as before."""
-        skills = v.skills
-        # the Orc's Bloodthirsty (rage, heals 30% of its damage) is its hardest single hit
-        single = v.first(("single_target", "lifesteal")) or v.first("finisher")
-        base = v.first("base_attack")
-        if single and base and v.score(single) < v.score(base):
-            single = None             # a long channel that hits no harder than the base attack
-        single = single or base
-        best, best_value = single, v.score(single) if single else 0.0
-        unknown: tuple[int, Skill] | None = None
-        for s in skills:
-            if s.get("role") != "aoe" or not v.in_range(s) or s["name"] in MARK_SHOTS:
-                continue
-            hits = v.area_hits(s)
-            if not s.get("attack"):
-                if hits >= need and (unknown is None or hits > unknown[0]):
-                    unknown = (hits, s)
-                continue
-            value = v.score(s) * hits
-            if value > best_value or (best is not None and value == best_value and best.get("role") == "aoe"
-                                      and (s.get("bonus_pct") or 0, s["page"] == v.up)
-                                      > (best.get("bonus_pct") or 0, best["page"] == v.up)):
-                best, best_value = s, value
-        if unknown is not None and (best is None or best.get("role") != "aoe"):
-            return unknown[1]
-        return best
+        """Give the longest-unused eligible attack the next turn, including fresh DoTs."""
+        in_range = [s for s in v.skills if v.in_range(s)]
+        candidates = [s for s in in_range if s.get("role") in ("base_attack", "single_target", "lifesteal", "finisher")
+                      or (s.get("role") == "dot" and not v.running(s))]
+        candidates.extend(s for s in in_range if s.get("role") == "aoe" and s["name"] not in MARK_SHOTS
+                          and v.area_hits(s) >= (1 if s.get("attack") else need))
+        return min(candidates, key=self._rotation_order, default=None)
+
+    def _rotation_order(self, skill: Skill) -> tuple[float, bool, str]:
+        name = skill["name"]
+        return self.last_used.get(name, -math.inf), skill.get("role") != "aoe", name
 
     def fallback(self, now: float, reaches: Callable[[Skill], bool] | None = None, *,
                  target_check: Callable[[Skill], bool] | None = None) -> Press | None:
-        """A press when pick() found nothing: the hardest-hitting attack the player allows whose own
+        """A press when pick() found nothing: the longest-untried attack the player allows whose own
         cooldown is over, even one refuse() set aside for a while. Pressing the profile's attack
         keys instead would cast whatever sits on them, a skill set to Never included; pressing
         nothing let a simulated Hunter whose two skills were both set aside stand and die. None
@@ -1872,8 +1853,6 @@ class SkillBook:
         Without it every skill counts, as before; with it a press is never made at a monster out
         of the skill's own range, where the server would refuse the cast."""
         up = self.page()
-        weight: Callable[[Skill], float] = self.combos.weight if self.combos else (lambda s: 1.0)
-        gcd = self.gcd()
         in_range: Callable[[Skill], bool] = reaches or (lambda s: True)
         cands = [dict(s, page=pg) for pg, row in self.slots.items() for s in row
                  if self.allowed(s) and s.get("role") not in NEVER and s.get("role") not in CALM_ROLES
@@ -1885,10 +1864,11 @@ class SkillBook:
                  and now - self.used.get(self.cd_group(s), 0) >= (s.get("cd") or 0) + 0.3]
         if not cands:
             return None
-        best = max(cands, key=lambda s: (
-            not self.held_back(s, self._last_big),    # off a long fight: only when nothing else is left
-            s["page"] == up,
-            damage_rate(s, weight(s), gcd, unpenalized=self.unpenalized(s)),
+        best = min(cands, key=lambda s: (
+            self.held_back(s, self._last_big),
+            self.last_attempt.get(s["name"], -math.inf),
+            *self._rotation_order(s),
+            s["page"] != up,
         ))
         return self._press_pick(best, cands, up, now, in_range, target_check=target_check)
 
@@ -1898,16 +1878,11 @@ class SkillBook:
         """Get the chosen skill's page up (else the best of its kind on this page) and record the
         press: (key, name), or None."""
         if choice["page"] != up and not self.flip_to(choice["page"]):
-            # can't reach it: the best of the same kind on this page, else nothing special
+            # Can't reach it: rotate among the same kind on this page.
             same = [s for s in skills if s["page"] == up and s.get("role") == choice.get("role") and in_range(s)]
             if not same:
                 return None
-            # the hardest hitter of that kind there, not simply the first one on the page
-            weight: Callable[[Skill], float] = self.combos.weight if self.combos else (lambda s: 1.0)
-            gcd = self.gcd()
-            choice = max(same, key=lambda s: damage_rate(
-                s, weight(s), gcd, unpenalized=self.unpenalized(s),
-            ))
+            choice = min(same, key=self._rotation_order)
         chain = self.chain
         if (choice["name"] in self.class_play.combo_channels and chain is not None
                 and choice["name"] != chain.channel_name()):

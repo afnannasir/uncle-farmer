@@ -186,6 +186,17 @@ def test_a_running_dot_is_not_cast_again(clock: Clock) -> None:
     assert 1 <= g.log.count("Mind Whip") <= 4, g.log
 
 
+@pytest.mark.parametrize(("skills", "expected"), [
+    (["Retribution", "Mind Whip"], ["Mind Whip", "Retribution"]),
+    (["Corrosion Spell", "Incessant Pain"], ["Corrosion Spell", "Incessant Pain"]),
+])
+def test_ready_damage_over_time_skills_get_a_turn_in_regular_fights(
+    clock: Clock, skills: list[str], expected: list[str],
+) -> None:
+    g, _b, _sb = fight(clock, skills, seconds=20, dist=8)
+    assert all(name in g.log for name in expected), g.log
+
+
 def test_the_orc_uses_bloodthirsty(clock: Clock) -> None:
     g, _b, _sb = fight(clock, ["Valiant Strike", "Reckless Strike", "Bloodthirsty"], ["Rampage Stance"], 20)
     assert "Bloodthirsty" in g.log
@@ -382,9 +393,9 @@ def test_area_skills_go_on_two_monsters_in_the_field(clock: Clock) -> None:
     assert "Skeleton Explosion" in g.log and "Dead Toxin" in g.log, g.log
 
 
-def test_one_monster_gets_the_hardest_single_hit_not_a_weaker_area_skill(clock: Clock) -> None:
+def test_one_monster_gets_direct_periodic_and_damaging_area_attacks(clock: Clock) -> None:
     g, _b, _sb = fight(clock, WITCHER, [], 30, pack=1, dist=6.0, mob_hp=250000)
-    assert set(g.log) == {"Shadow Arrow"}, g.log      # 6000 beats Skeleton Explosion's 4100 on one
+    assert set(g.log) == set(WITCHER), g.log
 
 
 def test_area_skills_are_weighed_by_damage_not_by_how_many_they_could_take(clock: Clock) -> None:

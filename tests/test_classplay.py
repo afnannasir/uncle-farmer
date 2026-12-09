@@ -133,7 +133,8 @@ def test_the_elf_rules_the_player_agreed_to() -> None:
     assert elf.use("Invisibility") == classplay.NEVER_FARM
     assert elf.sounds == {"Scorch": SCORCH, "Lava Armor": LAVA, "Magic Shield": SHIELD, "Ignition": 12677}
     priest = classplay.of("Priest")
-    assert priest.use("Divine Fire") == priest.use("Mind Whip") == classplay.LONG_FIGHT_ONLY
+    assert priest.use("Divine Fire") == classplay.LONG_FIGHT_ONLY
+    assert priest.use("Mind Whip") == classplay.AUTO
     assert priest.use("Spiral Blast") == classplay.NEVER_FARM
 
 
@@ -224,9 +225,9 @@ def test_class_presses_keep_the_buff_switches(clock: Clock) -> None:
 PRIEST = ["Retribution", "Divine Fire", "Mind Whip"]
 
 
-def test_divine_fire_and_mind_whip_wait_for_a_long_fight(clock: Clock) -> None:
+def test_divine_fire_waits_for_a_long_fight_while_mind_whip_rotates(clock: Clock) -> None:
     g, _b, _sb = fight(clock, PRIEST, [], 30, dist=8)
-    assert set(g.log) == {"Retribution"}, g.log
+    assert set(g.log) == {"Retribution", "Mind Whip"}, g.log
 
 
 def test_a_long_fight_gets_them(clock: Clock) -> None:
@@ -236,7 +237,7 @@ def test_a_long_fight_gets_them(clock: Clock) -> None:
 
 def test_the_player_can_still_want_them_whenever_ready(clock: Clock) -> None:
     g, _b, _sb = fight(clock, PRIEST, [], 30, dist=8, profile={"skill_use": {"Divine Fire": "ready"}})
-    assert "Divine Fire" in g.log and "Mind Whip" not in g.log, g.log
+    assert "Divine Fire" in g.log and "Mind Whip" in g.log, g.log
 
 
 def test_the_divine_whip_talent_keeps_mind_whip_on_every_target(clock: Clock) -> None:
@@ -666,16 +667,16 @@ WITCHER = ["Shadow Arrow", "Corrosion Spell", "Skeleton Explosion", "Dead Toxin"
 
 def test_the_witcher_rules_the_player_agreed_to() -> None:
     w = classplay.of("Witcher")
-    assert w.use("Corrosion Spell") == w.use("Incessant Pain") == classplay.LONG_FIGHT_ONLY
+    assert w.use("Corrosion Spell") == w.use("Incessant Pain") == classplay.AUTO
     assert w.use("Summon Spirit") == classplay.STRUCK
     assert w.use("Undying Resolve") == classplay.struck_hurt(70, 3)
     assert w.use("Undead Grip") == w.use("Break the Chain") == classplay.NEVER_FARM
     assert not [r for r in combos.RULES if r["talent"] in ("Enhanced Explosion", "Dead Toxin Surge")]   # moved
 
 
-def test_corrosion_and_incessant_pain_wait_for_a_long_fight(clock: Clock) -> None:
+def test_corrosion_and_incessant_pain_rotate_in_regular_and_long_fights(clock: Clock) -> None:
     g, _b, _sb = fight(clock, WITCHER, [], 30, dist=8)
-    assert "Corrosion Spell" not in g.log and "Incessant Pain" not in g.log, g.log
+    assert "Corrosion Spell" in g.log and "Incessant Pain" in g.log, g.log
     g, _b, _sb = fight(clock, WITCHER, [], 30, dist=8, mob_hp=400000)
     assert "Corrosion Spell" in g.log, g.log
 

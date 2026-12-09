@@ -221,6 +221,7 @@ def bot(world: TwoMonsters, clock: Clock) -> tuple[Bot, list[Any]]:
     bash = dict({s["name"]: s for s in combat.knowledge()["Warrior"]}["Bash"], key="j", still="alt+j", use="auto")
     sb = combat.SkillBook.__new__(combat.SkillBook)
     sb.__dict__.update(b=b, ok=True, used={}, pending={}, gaps=[], marked_at=0.0, last_cast=0.0, last_press=0.0,
+                       last_used={}, last_attempt={},
                        can_flip=True, confirm=True, press_confirmed=True, cast_seen=0, cls="Warrior",
                        want_follow=False, buff_tried={}, dispel_try=None, no_dispel=None, pending_target={},
                        landed={}, slots={0: [bash]})

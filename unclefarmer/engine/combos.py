@@ -62,6 +62,7 @@ ALIASES: dict[str, str] = {"Divine Whip": "Mind Whip"}   # the Priest's only whi
 RULES: list[Rule] = [
     # Warrior
     {"talent": "Cleave Combo", "then": ("Cleave", "Sweep Attack")},          # +15% Sweep Attack
+    {"talent": "Cleave Combo", "before": ("Cleave", ("Sweep Attack",))},
     {"talent": "Powerful Leap Attack", "keep": "Leap Slash"},
     {"talent": "Powerful Leap Attack", "gcd": ("Leap Slash", 0.5)},          # and +33% damage for 1 s
     # Orc

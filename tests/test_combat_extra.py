@@ -81,7 +81,7 @@ def sb(**attrs: Any) -> SkillBook:
     s = combat.SkillBook.__new__(combat.SkillBook)
     s.__dict__.update(
         b=TB(),
-        ok=True, used={}, pending={}, pending_target={}, refused={}, gaps=[],
+        ok=True, used={}, last_used={}, last_attempt={}, pending={}, pending_target={}, refused={}, gaps=[],
         marked_at=0.0, last_cast=0.0, last_press=0.0, press_confirmed=True, confirm=False,
         can_flip=True, cast_seen=0, cls="Warrior", combos=None, buff_tried={},
         dispel_try=None, no_dispel=None, landed={}, slots={},
@@ -684,6 +684,7 @@ def test_pick_none_when_nothing_fits() -> None:
     s = pinned(sb(slots={0: [dot]}), page=0)
     s.support = lambda me, now, fight=None: None
     snap, tgt = _snap()
+    s.landed[("Sear", tgt["id"])] = combat.clock_for(s.b).time()
     assert s.pick(snap, tgt) is None
 
 
@@ -696,14 +697,13 @@ def test_press_pick_falls_back_to_the_same_kind_on_this_page() -> None:
     assert r == ("j", "Cleave")
 
 
-def test_press_pick_falls_back_to_the_strongest_of_the_same_kind() -> None:
-    # "the best of the same kind": not simply the first one on the page
-    s = pinned(sb(can_flip=False), page=0)
+def test_press_pick_falls_back_to_the_least_recently_used_of_the_same_kind() -> None:
+    s = pinned(sb(can_flip=False, last_used={"Sweep Attack": 999.0}), page=0)
     choice = skill("Bash", role="single_target", page=1)
     weak = skill("Cleave", role="single_target", page=0, attack=5)
     strong = skill("Sweep Attack", role="single_target", page=0, attack=50)
     r = s._press_pick(choice, [weak, strong], 0, 1000.0, lambda x: True)
-    assert r == ("j", "Sweep Attack")
+    assert r == ("j", "Cleave")
 
 
 def test_the_fallback_presses_an_allowed_attack_never_a_never_one() -> None:

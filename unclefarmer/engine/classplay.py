@@ -148,8 +148,7 @@ PRIEST = ClassPlay(
         "Divine Nova": AUTO,           # Wisdom ends its cooldown on any critical hit
         # a 3 s channel any hit breaks, and a burn the monster dies before: 8 of 10 casts hit nothing
         "Divine Fire": LONG_FIGHT_ONLY,
-        # its damage comes over 15 s, mostly after the monster is dead (Divine Whip still keeps it up)
-        "Mind Whip": LONG_FIGHT_ONLY,
+        "Mind Whip": AUTO,
         # pushes the monster 18 yards away: we would walk after it
         "Spiral Blast": NEVER_FARM,
         # heals: Heal is the quick heal (heal_now), the big ones are for a bad moment (emergency)
@@ -185,10 +184,8 @@ WITCHER = ClassPlay(        # the game's Sorceress (study: reponses 2026-12-08-e
         "Shadow Arrow": AUTO,          # base attack: 85-90% of a night's damage
         "Skeleton Explosion": AUTO,
         "Dead Toxin": AUTO,
-        # damage over 15 s (and toughness down): ~4,400 counted a cast against ~16,000 for a Shadow
-        # Arrow, the monster dead in 3.3 s; Enhanced Explosion's "keep" still puts it on every target
-        "Corrosion Spell": LONG_FIGHT_ONLY,
-        "Incessant Pain": LONG_FIGHT_ONLY,   # damage over 8 s, stacking: the same
+        "Corrosion Spell": AUTO,
+        "Incessant Pain": AUTO,
         # control
         "Undead Grip": NEVER_FARM,     # a slowed monster takes longer to come to us
         # roots and -50% critical hit resist: a long fight's debuff, but cast with no target around us like
