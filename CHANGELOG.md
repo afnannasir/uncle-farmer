@@ -30,6 +30,13 @@
 - A boss counts as a long fight for every class, whatever its HP: its debuffs, damage over time and short
   fight buffs go on it, as on a monster with three times our HP.
 
+**Results: a character's old file now really becomes its own**
+
+- A character's results from before files were named with the server and number (Name.jsonl) were
+  meant to move to its own file (Name--S1--41.jsonl) the first time it farms. The move never happened
+  while Uncle Farmer runs, because it keeps its own data files open: the runs went on into the old file,
+  and the Results window listed some characters with their server and some without. They move now.
+
 **Potions: HP and MP asked for only at the start and in fights, if you wish**
 
 - Character settings, Potions, Checking vitals: "Ask for HP, MP and the pet's vitals only at the start
