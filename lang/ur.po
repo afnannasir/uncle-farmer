@@ -10577,6 +10577,11 @@ msgid "the game seems frozen: nothing in it has moved - it is opened again"
 msgstr ""
 "game ruka hua lagta hai: is mein kuch nahi hila - ise dobara khola ja raha hai"
 
+msgid ""
+"the game sends no cast report for {skills}, and its sounds can't be heard here (an older agent?): the bot can't tell when they are cast"
+msgstr ""
+"game {skills} ke liye cast report nahi bhejta, aur yahan uski awazen sunai nahi deti (purana agent?): bot nahi jaan sakta ke yeh kab cast hue"
+
 msgid "the game shows: {shown}"
 msgstr "game dikha raha hai: {shown}"
 

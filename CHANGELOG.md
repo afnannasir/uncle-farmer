@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+**Class profiles: the Elf and the Priest fight by their own rules, and silent skills are counted**
+
+- Each class now has a profile: how close it fights, what the T key reads for it, its talent combos,
+  and the bot's own rule for some of its skills. A rule applies only while a skill is left to the bot
+  (Auto in the skill list); Never, Emergency and Whenever ready still win.
+- Elf: Critical Blaze goes up in every fight when it is ready, not only in hard ones; Scorch in every
+  fight too, while the global cooldown runs (it costs no attack); Lava Armor once a monster strikes at
+  us; Magic Shield when struck and under 70% HP, or with 3 monsters striking (not yet seen in a game).
+  Invisibility and Elven Ascension are never pressed while farming. Ignition is named when it is
+  learned but on no key while Pyroblast or Blazing Storm is.
+- Priest: Divine Fire and Mind Whip wait for a long fight (a monster with three times our HP, or a
+  boss), unless the Divine Whip talent wants Mind Whip on every target. Concentrated Will goes up at
+  the first strike, while the global cooldown runs; Soul of Redemption only under 25% HP. Spiral
+  Blast and Divine Protection are never pressed while farming.
+- Sorceress (Witcher): Corrosion Spell and Incessant Pain wait for a long fight, unless the Enhanced
+  Explosion talent wants Corrosion Spell on every target; Summon Spirit goes up at the first strike,
+  while the global cooldown runs; Undying Resolve when struck and under 70% HP, or with 3 monsters
+  striking. Undead Grip, Break the Chain and Undead Ensnare (until its sound is measured) are never
+  pressed while farming.
+- Some skills are cast by the game without any cast report: the Elf's Scorch, Lava Armor, Magic Shield
+  and Ignition, the Priest's Concentrated Will, Divine Protection and Soul of Redemption, the
+  Sorceress's Summon Spirit, Undying Resolve, Break the Chain and her three totems. The sound the game
+  plays for them on us (another player's, played where they stand, doesn't count) now tells the bot
+  they went off: their cooldown is timed, the bot no longer presses them again for nothing, and the
+  results count them. If the game's sounds can't be heard, the bot says so when it reads the skills
+  and works as before.
+- A boss counts as a long fight for every class, whatever its HP: its debuffs, damage over time and short
+  fight buffs go on it, as on a monster with three times our HP.
+
+**Results: a character's old file now really becomes its own**
+
+- A character's results from before files were named with the server and number (Name.jsonl) were
+  meant to move to its own file (Name--S1--41.jsonl) the first time it farms. The move never happened
+  while Uncle Farmer runs, because it keeps its own data files open: the runs went on into the old file,
+  and the Results window listed some characters with their server and some without. They move now.
+
 **Potions: HP and MP asked for only at the start and in fights, if you wish**
 
 - Character settings, Potions, Checking vitals: "Ask for HP, MP and the pet's vitals only at the start

@@ -10351,6 +10351,10 @@ msgstr "oyun diyor ki: {line}"
 msgid "the game seems frozen: nothing in it has moved - it is opened again"
 msgstr ""
 
+msgid ""
+"the game sends no cast report for {skills}, and its sounds can't be heard here (an older agent?): the bot can't tell when they are cast"
+msgstr ""
+
 msgid "the game shows: {shown}"
 msgstr ""
 
