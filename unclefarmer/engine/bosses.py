@@ -52,10 +52,11 @@ import re
 from collections.abc import Callable, Sequence
 from typing import Any, TYPE_CHECKING, cast
 
-from .. import atlas, chat, jsonio, paths
+from .. import applog, atlas, chat, jsonio, paths
+from . import fieldnotes
 from ..i18n import _
 from ..link import AgentError
-from .botparts.base import snap_map
+from .botparts.base import LosingFight, Respawned, snap_map
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -78,6 +79,11 @@ FARM_KINDS = ("field", "transit")            # ...and those of them the wait may
 DOOR_DETOUR = 60.0     # steps further a door to a map we may farm may be than the nearest door
 DEATH_CHANNEL = 34     # the game's news channel, which says a boss's death (death_news)
 NEWS_EVERY = 3.0       # seconds between looks at the news during a wait away
+STUCK_FOR = 30.0       # seconds no fight or walk is broken off for a boss after keep_away found nothing to do
+BOSS_DEATH_WINDOW = 120.0   # a boss's hit on us this long before we were back from a death: it killed us
+BOSS_LAST_HIT = 15.0   # seconds between a boss's last hit and the last hit of all for that boss to be the killer
+BOXED_SEEN = 15.0      # seconds a boss gone from sight still boxes the patrol in (boxed_in)
+BOXED_REACH = 40.0     # ... when within boss_distance and this (the patrol's random reach) of us
 
 
 def _from_texts(path: str) -> dict[str, int]:
@@ -221,15 +227,61 @@ def no_go(bot: Bot, snap: dict[str, Any]) -> list[tuple[float, float, float]]:
     last SEEN_FOR seconds - one that walked out of sight is most likely still there."""
     now = bot.clock.time()
     mid = snap_map(snap)
-    seen: dict[int, tuple[Any, float, float, float, float]] = bot.__dict__.setdefault("dangers_seen", {})
+    seen = _seen(bot)
     keep = bot.p.get("boss_distance", 40)
     for b in in_sight(snap) if keep else []:
-        seen[b["id"]] = (mid, b["x"], b["y"], float(keep), now)
+        seen[b["id"]] = (mid, b["x"], b["y"], float(keep), now, str(b.get("name") or ""), True)
     for e in elites_in_sight(bot, snap):
-        seen[e["id"]] = (mid, e["x"], e["y"], float(ELITE_CLEAR), now)
+        seen[e["id"]] = (mid, e["x"], e["y"], float(ELITE_CLEAR), now, str(e.get("name") or ""), False)
     for k in [k for k, v in seen.items() if now - v[4] > SEEN_FOR or v[0] != mid]:
         del seen[k]
-    return [(x, y, r) for _m, x, y, r, _t in seen.values()]
+    return [(v[1], v[2], v[3]) for v in seen.values()]
+
+
+Seen = tuple[Any, float, float, float, float, str, bool]     # (map, x, y, steps kept, when, name, a boss)
+
+
+def _seen(bot: Bot) -> dict[int, Seen]:
+    """The bosses and elites seen lately (no_go keeps it): by id."""
+    seen: dict[int, Seen] = bot.__dict__.setdefault("dangers_seen", {})
+    return seen
+
+
+def note(bot: Bot, act: str, boss: dict[str, Any], dist: float | None, map_id: int | None = None) -> None:
+    """A decision about a boss to the field log (kind "boss"): what was done - "walk-off", "leave",
+    "stuck" (nowhere further off, no way out), "fight", "walk" (a fight or a patrol walk broken
+    off), "boxed in" (no patrol cell clear of it), "death wait" - and how far it stood. Before
+    these, a player's week of deaths by a boss could not say where the boss had been."""
+    applog.field({"kind": "boss", "who": getattr(bot, "character", None),
+                  "map": map_id if map_id is not None else getattr(bot, "farming_on", None),
+                  "name": boss.get("name"), "dist": None if dist is None else round(dist, 1), "act": act})
+
+
+def nearest(snap: dict[str, Any]) -> tuple[dict[str, Any], float] | None:
+    """The nearest boss in sight and how far it is, or None."""
+    me = snap["self"]
+    found = [(b, math.hypot(b["x"] - me["x"], b["y"] - me["y"])) for b in in_sight(snap)]
+    return min(found, key=lambda t: t[1], default=None)
+
+
+def coming(bot: Bot, snap: dict[str, Any]) -> tuple[dict[str, Any], float] | None:
+    """A boss within boss_distance of us while farming a public map: a fight or a patrol walk under
+    way stops for it, and the farm loop walks off (keep_away). It was looked for between fights
+    only: a boss came up during a fight or a walk, and a Hunter died to one hit and another on
+    the same map six times in a night. None when boss_distance is 0, in a dungeon, not farming,
+    travelling, on another map than the farm's (a wait away from a boss, a trip to town: no
+    keep_away follows there), or for STUCK_FOR after keep_away found nothing to do (no spot further
+    off, no way out)."""
+    farm = getattr(bot, "farming_on", None)
+    if farm is None or getattr(bot, "in_instance", False) or getattr(bot, "traveling", False):
+        return None
+    if snap_map(snap) != farm:
+        return None
+    keep = bot.p.get("boss_distance", 40)
+    if not keep or bot.clock.time() < bot.__dict__.get("boss_stuck_until", 0.0):
+        return None
+    got = nearest(snap)
+    return got if got is not None and got[1] < keep else None
 
 
 def clear_of(c: Sequence[float], circles: Sequence[tuple[float, float, float]]) -> bool:
@@ -272,9 +324,17 @@ def keep_away(bot: Bot, snap: dict[str, Any], map_id: int, area: Sequence[float]
     best = _furthest(bot, map_id, area, me, [t[0] for t in _near(bot, snap, me, everyone=True)], keep)
     if best is None:
         # nowhere further off within reach: leave a boss behind; an elite is farmed on, away from it
-        return bool(boss) and leaves and leave_for_a_while(bot, map_id, *boss, done=done)
+        if bool(boss) and leaves and leave_for_a_while(bot, map_id, *boss, done=done):
+            return True
+        if boss:
+            # nothing done: no fight or walk is broken off for it a while (coming), or the farm
+            # would stop each fight for it, come back here, and do nothing again
+            bot.__dict__["boss_stuck_until"] = now + STUCK_FOR
+            note(bot, "stuck", boss[0], dist(boss), map_id)
+        return False
     if boss and leave:
         flees.append(now)
+        note(bot, "walk-off", boss[0], dist(boss), map_id)
 
     def far_enough(_me: dict[str, Any]) -> bool:
         s = bot.snap()
@@ -522,6 +582,7 @@ def leave_for_a_while(bot: Bot, map_id: int, boss: dict[str, Any], keep: float,
     dest = int(door["dest"])
     bot.log(_("{boss} (a boss) keeps coming back - leaving for {map} for {n} s",
               boss=boss["name"], map=atlas.label(dest), n=int(wait)), speak=True)
+    note(bot, "leave", boss, math.hypot(boss["x"] - me["x"], boss["y"] - me["y"]), map_id)
     cell = (door["stand"][0], door["stand"][1])
     with bot.timed("search"):
         # Through the door chosen above: travel alone takes the shortest way to that map, which on
@@ -562,6 +623,87 @@ def leave_for_a_while(bot: Bot, map_id: int, boss: dict[str, Any], keep: float,
         with bot.timed("search"):
             bot.travel(map_id)
     bot.set_modes()
+    return True
+
+
+def boxed_in(bot: Bot, snap: dict[str, Any], map_id: int, done: Callable[[], bool] | None = None) -> bool:
+    """The patrol found no cell clear of the bosses it keeps away from: its next walk went to a cell
+    at random, which could be next to the boss. Leave the nearest boss behind for a while instead
+    (leave_for_a_while) - one in sight, or seen within BOXED_SEEN (one gone from sight for longer may
+    be dead: its death said before the wait began, the wait would never hear it), and near enough to
+    take the patrol's room (within boss_distance + BOXED_REACH of us: elites alone, with a boss far
+    off, are no reason to go). False - the patrol goes on as before - with boss_leave off, in a
+    dungeon, with no such boss, when the way out failed (then not tried again for STUCK_FOR)."""
+    keep = bot.p.get("boss_distance", 40)
+    now = bot.clock.time()
+    if (not keep or not bot.p.get("boss_leave", True) or getattr(bot, "in_instance", False)
+            or now < bot.__dict__.get("boxed_until", 0.0)):
+        return False
+    me = snap["self"]
+    seen = [b for b in in_sight(snap)] or [{"name": v[5], "x": v[1], "y": v[2]} for v in _seen(bot).values()
+                                          if v[0] == map_id and v[6] and now - v[4] <= BOXED_SEEN]
+
+    def dist(b: dict[str, Any]) -> float:
+        return math.hypot(b["x"] - me["x"], b["y"] - me["y"])
+    seen = [b for b in seen if dist(b) <= keep + BOXED_REACH]
+    if not seen:
+        return False
+    boss = min(seen, key=dist)
+    note(bot, "boxed in", boss, dist(boss), map_id)
+    if leave_for_a_while(bot, map_id, boss, float(keep), done=done):
+        return True
+    bot.__dict__["boxed_until"] = now + STUCK_FOR     # no way out: not looked for again at every patrol walk
+    return False
+
+
+def killed_by_boss(bot: Bot, map_id: int) -> str | None:
+    """The boss that had a hand in the death we are back from on this map, else None: its last hit
+    on us landed within BOSS_LAST_HIT of the last hit anything landed on us (the death, as near as
+    the casts tell: a field boss's one hit, then death within ~3 s), and within BOSS_DEATH_WINDOW of
+    now (a respawn takes a while). A boss that struck once, long before a monster killed us, is
+    not it. fieldnotes.Struck keeps both hits across the map change; asked once per death."""
+    notes: fieldnotes.Struck | None = getattr(bot, "struck_notes", None)
+    if notes is None or notes.last_boss is None:
+        return None
+    when, name, where = notes.last_boss
+    notes.last_boss = None    # (one look per death)
+    last = notes.last_landed if notes.last_landed is not None else when
+    if where != map_id or last - when > BOSS_LAST_HIT or bot.clock.time() - when > BOSS_DEATH_WINDOW:
+        return None
+    return name
+
+
+def after_death(bot: Bot, map_id: int, done: Callable[[], bool] | None = None) -> bool:
+    """Back from a death on the farm's map that a boss had a hand in (killed_by_boss): wait in town
+    before going back, as a wait away from a boss (its time doubled each time it is still there, cut
+    short by the news of its death or the farm's end). The bot went straight back and died to the
+    same boss six times in three hours. False (straight back, as before) with boss_leave off or
+    boss_distance 0, in a dungeon, with no such death, or when the game brought us back on the farm's
+    map itself (a map or crystal respawn: the farm loop's keep_away deals with the boss there). A
+    death or a lost fight during the wait ends it: the farm loop takes over. True when it waited."""
+    name = killed_by_boss(bot, map_id)
+    if (name is None or getattr(bot, "in_instance", False) or not bot.p.get("boss_leave", True)
+            or not bot.p.get("boss_distance", 40) or bot.map_id() == map_id):
+        return False
+    now = bot.clock.time()
+    wait = _wait_for(bot, now)
+    bot.log(_("{boss} (a boss) killed us on {map} - waiting {n} s before going back",
+              boss=name, map=atlas.label(map_id), n=int(wait)), speak=True)
+    note(bot, "death wait", {"name": name}, None, map_id)
+    dead = death_news(bot, name)
+
+    def over() -> bool:
+        return (done is not None and done()) or dead()
+    try:
+        _stand_by(bot, wait, over)
+    except (Respawned, LosingFight):
+        pass                  # (the farm loop goes on from wherever this left us)
+    finally:
+        bot.__dict__["boss_wait"] = wait
+        bot.__dict__["boss_back_at"] = bot.clock.time()
+    if dead.heard:
+        bot.log(_("the game says {boss} is dead: back to the farm without waiting any longer", boss=name),
+                speak=True)
     return True
 
 

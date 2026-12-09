@@ -270,7 +270,7 @@ def test_uses_points_for_a_rage_spender() -> None:
 
 
 def test_uses_points_for_a_marked_shot() -> None:
-    s = sb(slots={0: [skill("Marked Shot")]})
+    s = sb(slots={0: [skill("Marked Shot")]}, cls="Hunter")      # (the Hunter profile's mark_shots)
     assert s.uses_points() is True
 
 
@@ -361,7 +361,7 @@ def test_read_casts_trims_the_landed_map() -> None:
 
 def test_read_casts_marks_clear_the_marks(clock: Clock) -> None:
     cast = {"caster": 1, "t": 500000, "skill": "Level 1 Marked Shot", "hits": [[-5, 3, 100]]}
-    s = sb(confirm=True, pts=5, pts_at=0.0, pts_delta=0, b=TB(a=TLink(casts={"casts": [cast]})))
+    s = sb(confirm=True, pts=5, pts_at=0.0, pts_delta=0, cls="Hunter", b=TB(a=TLink(casts={"casts": [cast]})))
     s.read_casts(1)
     assert s.pts_delta == -5
 

@@ -68,6 +68,7 @@ NO_KILL = {
     "fled": "HP stayed low, so the fight was dropped to flee to town (flee_on_panic)",
     "stopped": "the run was stopped",
     "error": "the fight ended in an error",
+    "boss": "a boss came within the steps kept from it: the farm loop walks off first",
 }
 
 # Seconds each of those leaves the monster alone (leave()). One not here either has its wait
@@ -1193,6 +1194,8 @@ class FightingMixin(Parts):
                 return
             if f.look is not None and f.checked == now and self._pet_needs_us(f):
                 return                # the farm loop takes the pet's attacker next (attackers first)
+            if f.look is not None and f.checked == now and self._boss_coming(f):
+                return                # the farm loop walks off from it first (bosses.keep_away)
             casts = getattr(self.skillbook, "casts_done", 0) if self.skillbook is not None else 0
             if self._fight_hits_elsewhere(f, casts) or self._fight_no_damage(f, casts):
                 return
@@ -1261,14 +1264,18 @@ class FightingMixin(Parts):
         """A monster is striking our pet while the one we fight attacks neither us nor the pet:
         end this fight, and the farm loop (attackers first) takes the pet's attacker on. Not when
         this one is nearly dead (finished first), and only for an attacker we may fight at all
-        (targets(): not a boss, not one left alone). Said once per attacker."""
+        (targets(): not a boss, not one left alone) by the farm's own rules (farm_filter): one the
+        farm loop would leave out again (its names, the map's zones) took us out of this fight
+        and straight back into it, before a single press, 255 times in 4 s. Said once per attacker."""
         biting = self.pet_attackers() - {f.mid}
         if not biting or f.mid in self.attackers():
             return False
         m = f.m
         if m.get("maxhp") and m["hp"] < self.PET_FINISH * m["maxhp"]:
             return False
-        biter = next((e for e in self.targets(f.snap) if e["id"] in biting), None)
+        rules = getattr(self, "farm_filter", None)
+        found = self.targets(f.snap, *rules) if rules is not None else self.targets(f.snap)
+        biter = next((e for e in found if e["id"] in biting), None)
         if biter is None:
             return False
         told: set[int] = self.__dict__.setdefault("_told_pet_biters", set())
@@ -1278,6 +1285,30 @@ class FightingMixin(Parts):
                 told.clear()
             self.log(_("{name} is attacking our pet - fighting it first", name=biter["name"]))
         self.ended("pet")
+        return True
+
+    BOSS_SAID_EVERY = 60.0    # seconds between two lines about the same boss breaking off fights
+
+    def _boss_coming(self, f: "_Fight") -> bool:
+        """A boss came within boss_distance while we fight (bosses.coming): end this fight, and the
+        farm loop walks off from it (keep_away) before it picks again. Said once a minute a boss.
+        Only a fight the farm loop picked (it has a field record): fighting back on a walk - the walk
+        off from the boss itself, the walk to a door - ended at once and came back for the same
+        attacker, never hitting it."""
+        if getattr(self, "field_record", None) is None:
+            return False
+        got = bosses.coming(as_bot(self), f.snap)
+        if got is None:
+            return False
+        boss, dist = got
+        said: dict[int, float] = self.__dict__.setdefault("_boss_said", {})
+        now = self.clock.time()
+        if now - said.get(boss["id"], -math.inf) >= self.BOSS_SAID_EVERY:
+            said[boss["id"]] = now
+            self.log(_("{boss} (a boss) is {n} steps away - leaving the fight with {name}",
+                       boss=boss["name"], n=int(dist), name=f.mob["name"]))
+        bosses.note(as_bot(self), "fight", boss, dist)
+        self.ended("boss")
         return True
 
     def _fight_over(self, f: "_Fight") -> None:

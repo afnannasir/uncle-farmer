@@ -11062,7 +11062,13 @@ msgstr ""
 msgid "{boss} (a boss) is {n} steps away - keeping {keep} steps from it"
 msgstr ""
 
+msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
+msgstr ""
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
+msgstr ""
+
+msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
 msgstr ""
 
 msgid "{buffer} ({n} new)"

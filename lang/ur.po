@@ -11647,9 +11647,16 @@ msgid "{boss} (a boss) is {n} steps away - keeping {keep} steps from it"
 msgstr ""
 "{boss} (boss) {n} qadam door hai - us se {keep} qadam door reh rahe hain"
 
+msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
+msgstr "{boss} (boss) {n} qadam door hai - {name} se larai chhor rahe hain"
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr ""
 "{boss} (boss) baar baar wapas aa raha hai - {n} s ke liye {map} ja rahe hain"
+
+msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
+msgstr ""
+"{boss} (boss) ne humein {map} par maar diya - wapas jane se pehle {n} s intezar"
 
 msgid "{buffer} ({n} new)"
 msgstr "{buffer} ({n} naye)"

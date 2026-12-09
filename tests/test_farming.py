@@ -66,7 +66,7 @@ class Farm(FarmingMixin):
         self.travels: list[tuple[int | str, tuple[float, float] | None]] = []
         self.travel_error: Exception | None = None
         self.map = 1
-        self.sn: dict[str, Any] = {"self": {"id": 1, "x": 5, "y": 5}}
+        self.sn: dict[str, Any] = {"map": {"id": 1}, "self": {"id": 1, "x": 5, "y": 5}}
         self.bag_start: dict[str, int] | None = {}
         self.farm_filter: FarmFilter | None = UNSET
         self.timing = None
@@ -1343,3 +1343,40 @@ def test_farm_in_a_dungeon_neither_restocks_nor_travels_and_sets_the_pack(monkey
     assert seen == {"instance": True, "pack": 2}
     assert b.travels == []
     assert (b.in_instance, b.pack_min) == (False, 3)        # back to farming's own afterwards
+
+
+def test_the_search_record_says_how_far_the_nearest_boss_stood() -> None:
+    """A week of deaths by a boss could not say where the boss had been: the patrol's field record now
+    carries the nearest boss's distance (and nothing without one in sight)."""
+    b = Farm()
+    b.p["boss_distance"] = 10
+    records: list[dict[str, Any]] = []
+
+    def note_search(map_id: int, me: dict[str, Any], cell: tuple[float, float], start: float, result: str,
+                    seen: dict[str, Any] | None = None) -> None:
+        records.append(dict(seen or {}))
+
+    def random_cell(map_id: int, area: Sequence[float] | None, me: dict[str, Any], radius: int = 40,
+                    **_kw: Any) -> tuple[int, int] | None:
+        return (7, 7)
+    b.note_search = note_search
+    b.random_cell = random_cell
+    b.sn["entities"] = [b.sn["self"], {"id": -1, "kind": "monster", "name": "Death Worm", "x": 35, "y": 5,
+                                       "hp": 900000, "maxhp": 900000}]
+    run_loop(b)
+    b.sn["entities"] = [b.sn["self"]]
+    run_loop(b)
+    assert records == [{"boss": 30.0}, {}]
+
+
+def test_the_patrol_walk_stops_for_a_boss_coming(monkeypatch: pytest.MonkeyPatch) -> None:
+    labels(monkeypatch)
+    monkeypatch.setattr(farming.atlas, "monster_area", stand_in(farming.atlas.monster_area, lambda mid: [0, 0, 1, 1]))
+    monkeypatch.setattr(farming.atlas, "zones", stand_in(farming.atlas.zones, lambda mid, kinds=("monster", "elite", "boss"): []))
+    b = Farm()
+    cap = farm_capture(b, map_id=1, patrol="random")
+    b.farming_on = 1                                              # (farm() is over: as during the farm)
+    assert cap["sighted"](None) is False                          # nothing in sight
+    b.sn["entities"] = [b.sn["self"], {"id": -1, "kind": "monster", "name": "Death Worm", "x": 15, "y": 5,
+                                       "hp": 900000, "maxhp": 900000}]
+    assert cap["sighted"](None) is True                           # a boss 10 steps away: the walk stops
