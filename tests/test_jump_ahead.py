@@ -58,12 +58,16 @@ class JumpBot(WalkingMixin):
         self.turns = turns           # a tap turns us (else a cast or a window kept the old facing)
         self.keys: list[tuple[str, int]] = []
         self.logs: list[str] = []
+        self.entities: list[dict[str, Any]] = []
 
     def me(self) -> dict[str, Any]:
         me: dict[str, Any] = {"x": self.pos[0], "y": self.pos[1], "hp": 100}
         if self.compass is not None:
             me["compass"] = self.compass
         return me
+
+    def snap(self) -> dict[str, Any]:
+        return {"map": {"id": self.map_id()}, "self": self.me(), "entities": self.entities}
 
     def map_id(self) -> int:
         return 1
@@ -139,6 +143,14 @@ def test_no_jump_with_a_wall_in_the_row_or_off_the_planned_way(grid: Map) -> Non
     grid.walk[10, 18] = True
     b = JumpBot()
     assert not b._jump_ahead([(14, 10), (14, 40)]) and b.keys == []   # the way turns south after 4
+
+
+def test_no_jump_through_a_player_outside_safe_zones(grid: Map, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(atlas, "safe_zones", stand_in(atlas.safe_zones, lambda mid: []))
+    b = JumpBot()
+    b.entities.append({"id": 1001, "kind": "player", "x": 18.0, "y": 10.0})
+    assert not b._jump_ahead([(40, 10)])
+    assert b.keys == []
 
 
 def test_no_jump_on_a_short_walk_in_a_fight_or_with_escape_not_ready(grid: Map) -> None:
