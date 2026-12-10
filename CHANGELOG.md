@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Elf: Ignition waits for all five fire elements**
+
+- Elf: Ignition now waits for five fire elements (three before). Measured on a farm, its burn after five
+  elements took far more HP than after three, and Ignition brings no kill more either way: pressed less
+  often, it spends less mana. It still goes right before Pyroblast or Blazing Storm.
+
 **A shield for a pack that hurts**
 
 - Elf and Witcher: Magic Shield and Undying Resolve no longer go up just because three monsters strike at us:

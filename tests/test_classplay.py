@@ -667,7 +667,7 @@ def test_the_assassins_play_comes_from_its_profile(clock: Clock) -> None:
 def test_the_release_rule_says_its_own_numbers() -> None:
     assert classplay.of("Elf").releases == ("Ignition",)
     rule = next(r for r in classplay.of("Elf").combos if "release" in r)
-    assert rule["at"] == 3 and rule["cap"] == 5
+    assert rule["at"] == 5 and rule["cap"] == 5
     assert all(not p.releases for n, p in classplay.PLAYS.items() if n != "Elf")
 
 

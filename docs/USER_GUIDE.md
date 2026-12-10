@@ -904,7 +904,7 @@ Here are some examples:
 - **Enhanced Explosion:** Applies Corrosion Spell to the target, then uses Skeleton Explosion, which always critically hits that target.
 - **Divine Whip:** Keeps Mind Whip active on the target and uses Divine Nova while it is active.
 - **Steady Hands:** Uses Aimed Shot just before Rapid Arrows or Marked Shot.
-- **Ignition:** Uses Ignition after Pyroblast and Blazing Storm have built up three fire elements.
+- **Ignition:** Uses Ignition once Pyroblast and Blazing Storm have built up all five fire elements.
 
 Some combos also depend on critical hits. These include Call of the Wilderness, Flame Combo, Crisp Wisdom, Wisdom, Dead Toxin Surge, Enrage, and Blazing Combo.
 
