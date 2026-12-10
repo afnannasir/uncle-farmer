@@ -139,7 +139,7 @@ class WalkingMixin(Parts):
         for _sign, k in held.values():
             self.hold(k)
         try:
-            start = self.clock.time()
+            start = began = self.clock.time()
             left = sum(abs(target[a] - (me["x"], me["y"])[a]) for a in held)
             limit = self.walk_timeout(left) if timeout is None else timeout
             best, best_at = left, start
@@ -154,12 +154,16 @@ class WalkingMixin(Parts):
                 broken = self._walk_broken(me, moves)
                 if broken:
                     return broken
-                if near and self.clock.time() >= near_at:
-                    near_at = self.clock.time() + self.NEAR_EVERY
-                    if near(me):
-                        return "near"
                 if self.clear_popups():
                     best_at = self.clock.time()
+                held_up = self._stun_pause(me, tick, began)
+                if held_up:
+                    start += held_up          # (stunned: this time is neither the walk's nor a stuck's)
+                    best_at = self.clock.time()
+                    continue
+                stop, near_at = self._near_due(near, me, near_at)
+                if stop:
+                    return "near"
                 pos = (me["x"], me["y"])
                 self._let_go_reached(held, target, pos, tol)
                 if not held:
@@ -175,6 +179,72 @@ class WalkingMixin(Parts):
         finally:
             for _sign, k in held.values():
                 self.let_go(k)
+
+    def _near_due(self, near: Callable[[dict[str, Any]], bool] | None, me: dict[str, Any],
+                  near_at: float) -> tuple[bool, float]:
+        """near() (a monster in sight? it reads the whole world) a few times a second, not every step:
+        (stop the walk, when to ask next)."""
+        if near is None or self.clock.time() < near_at:
+            return False, near_at
+        return near(me), self.clock.time() + self.NEAR_EVERY
+
+    STUN_MOST = 7.0       # seconds in a row at speed 0 still taken for a stun (two in a row: 5.9 s at most, measured)
+    STUN_GAP = 1.0        # seconds between two readings at speed 0 past which the second is a new stun
+    STUN_LONG_GAP = 15.0  # ... unless the last one was past STUN_MOST this long ago: the same block still
+                          # (a step aside, a fight between two walks), counted as a stuck, not paused again
+
+    def _stun_pause(self, me: dict[str, Any], tick: float, began: float | None = None) -> float:
+        """Seconds of this walk round spent stunned, else 0. The game gives the character a walking speed
+        of 0 while a monster's stun holds it (agent 85 `speed`; measured 2026-12-09: 115 times out of 115
+        right after Scare, Sigh of Death or Pester landed, ~3 s each): no walking happens then, and the
+        walk took it for a stuck and stepped aside at random (45 times in 45 minutes). Past STUN_MOST in
+        a row it is no stun any more (a real block, a long root): the walk counts it as before, and the
+        next walk too while the speed stays 0. began: when this walk began (an earlier walk's reading counts
+        nothing of this one). An agent without `speed` never pauses."""
+        speed = me.get("speed")
+        last: float | None = self.__dict__.get("_stun_tick")
+        if speed != 0:            # (None: an agent before 85)
+            self.__dict__["_stun_since"] = self.__dict__["_stun_tick"] = self.__dict__["_stun_long"] = None
+            return 0.0
+        since: float | None = self.__dict__.get("_stun_since")
+        long_at: float | None = self.__dict__.get("_stun_long")
+        if since is not None and long_at is not None and tick - long_at <= self.STUN_LONG_GAP:
+            self.__dict__["_stun_tick"] = self.__dict__["_stun_long"] = tick
+            return 0.0            # at 0 since a "stun" past STUN_MOST, never moving in between: no stun
+        if since is None or last is None or tick - last > self.STUN_GAP:
+            # a new stun: none under way, or the last reading at 0 is old (a walk that ended during a stun
+            # left its start behind: the next one, minutes later, would have looked 7 s long at once)
+            self.__dict__["_stun_since"] = since = tick
+            self.__dict__["_stun_long"] = None
+            last = None
+            self._note_stun(me)
+        self.__dict__["_stun_tick"] = tick
+        if tick - since > self.STUN_MOST:
+            self.__dict__["_stun_long"] = tick
+            return 0.0
+        if last is None:
+            return 0.0
+        return max(0.0, tick - max(last, began if began is not None else last))
+
+    def _stunned_now(self) -> bool:
+        """A stun under way (its last reading at 0 under STUN_GAP ago, under STUN_MOST long): no stuck."""
+        since: float | None = self.__dict__.get("_stun_since")
+        last: float | None = self.__dict__.get("_stun_tick")
+        if since is None or last is None or self.__dict__.get("_stun_long") is not None:
+            return False
+        now = self.clock.time()
+        return now - last <= self.STUN_GAP and now - since <= self.STUN_MOST
+
+    def _note_stun(self, me: dict[str, Any]) -> None:
+        """One field line a stun (kind "stun"): where, and the last monster cast that struck us (whose stun)."""
+        notes: fieldnotes.Struck | None = getattr(self, "struck_notes", None)
+        last = notes.last if notes is not None else None
+        from ... import applog
+        applog.field({"kind": "stun", "who": getattr(self, "character", None), "map": getattr(self, "_snap_map_id", None),
+                      "ms": int(self.clock.time() * 1000), "at": [me.get("x"), me.get("y")],
+                      "fight": bool(getattr(self, "in_fight", False)),
+                      "struck_ago": None if last is None else round(self.clock.time() - last[0], 1),
+                      "struck_skill": None if last is None else last[1], "struck_by": None if last is None else last[2]})
 
     def _no_progress(self, tick: float, best_at: float) -> tuple[float, bool]:
         """A walk round that got no closer: (when the walk last counted as moving, stuck?). A round
@@ -211,7 +281,7 @@ class WalkingMixin(Parts):
         self.last_hp = me.get("hp")
         self.hold(k)
         try:
-            start = self.clock.time()
+            start = began = self.clock.time()
             best, best_at = pos, start
             near_at = 0.0
             moves = getattr(self, "pause_moves", 0)
@@ -224,14 +294,19 @@ class WalkingMixin(Parts):
                 broken = self._walk_broken(me, moves)
                 if broken:
                     return broken
+                if self.clear_popups():
+                    best_at = self.clock.time()      # the time the window held us doesn't count as stuck
+                held_up = self._stun_pause(me, tick, began)
+                if held_up:
+                    start += held_up          # (stunned: this time is neither the walk's nor a stuck's)
+                    best_at = self.clock.time()
+                    continue
                 # near() reads the whole world (is a monster in sight?): a few times a second is
                 # plenty, where the position is read every step to stop on the right tile
                 if near and self.clock.time() >= near_at:
                     near_at = self.clock.time() + self.NEAR_EVERY
                     if near(me):
                         return "near"
-                if self.clear_popups():
-                    best_at = self.clock.time()      # the time the window held us doesn't count as stuck
                 pos = me["x"] if axis == 0 else me["y"]
                 if (target - pos) * sign <= tol:
                     return "arrived"
@@ -309,7 +384,7 @@ class WalkingMixin(Parts):
                 continue          # a window or a chat line held the keys, not a wall; walk again
             if self._walk_stuck(cell):
                 return "stuck"
-            attempt += 1
+            attempt += not self._stunned_now()     # (a stun costs no attempt: it ends within STUN_MOST, or is a stuck)
         return "stuck"
 
     @staticmethod
@@ -338,6 +413,7 @@ class WalkingMixin(Parts):
         if press and not self.dialog().get("open"):
             self.log(_("{skill} for a long walk", skill=press[1]))
             self.key(press[0])
+            sb.hear_press(press[1])     # (a silent one: Shadow Steps - its sound is read now, not at the next fight)
 
     JUMP_GAIN = 10.0      # the landing must be this far along the planned way, ...
     JUMP_OFF_WAY = 1.5    # ... and within this of it
@@ -636,10 +712,14 @@ class WalkingMixin(Parts):
         hitting us: turkey cave, two Orc Commanders stood on the character while the bot gave
         up), then step aside - or, after stuck_limit stucks in a row, the escape ladder. True when
         the walk ends here (the caller plans again from wherever we are)."""
+        me = self.me()        # where the walk stopped, not where it began (the log misled us)
+        if me.get("speed") == 0:
+            self._stun_pause(me, self.clock.time())    # (its field line, once a stun)
+            if self._stunned_now():
+                return False      # stunned (speed 0): no stuck, no step aside - the walk goes on once it ends
         self.stuck_in_a_row += 1
         # a game that ran out of memory freezes the character where it stands: that is no stuck
         self.check_game(force=True)
-        me = self.me()        # where the walk stopped, not where it began (the log misled us)
         at = "%d,%d" % (me["x"], me["y"])
         notes: fieldnotes.Struck | None = getattr(self, "struck_notes", None)
         if notes is not None:   # with the last monster cast on us: a stun the game shows nowhere looks like this

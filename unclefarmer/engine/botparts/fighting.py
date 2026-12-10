@@ -1005,6 +1005,7 @@ class FightingMixin(Parts):
         if press and not self.dialog().get("open"):
             self.log(_("{skill} to reach {name}", skill=press[1], name=mob["name"]))
             self.key(press[0])
+            sb.hear_press(press[1])     # (a silent one: Shadow Steps)
 
     def note_unselectable(self, mob: dict[str, Any]) -> None:
         """The game won't let us select this monster even from as close as we got: seen, but not
@@ -1094,7 +1095,7 @@ class FightingMixin(Parts):
             if other is not None and way.attacker:
                 rec = getattr(self, "field_record", None)
                 if rec is not None:
-                    rec["moved_to"] = other["id"]
+                    rec["moved_to"] = rec["stopped_for"] = other["id"]
                 self.log(_("{name} attacks us on the way - fighting it first", name=other["name"]))
                 if turned:
                     return other if way.reachable(self.me(), other, way.engage) else None
@@ -1106,7 +1107,7 @@ class FightingMixin(Parts):
                 # same pick up to 66 times in 3 seconds, live, until one of the two moved.
                 rec = getattr(self, "field_record", None)
                 if rec is not None:
-                    rec["moved_to"] = other["id"]
+                    rec["moved_to"] = rec["stopped_for"] = other["id"]
                 return other
             self.ended("another")
             return None           # the one it stopped for is gone or out of reach again: pick again
@@ -1266,9 +1267,17 @@ class FightingMixin(Parts):
         this one is nearly dead (finished first), and only for an attacker we may fight at all
         (targets(): not a boss, not one left alone) by the farm's own rules (farm_filter): one the
         farm loop would leave out again (its names, the map's zones) took us out of this fight
-        and straight back into it, before a single press, 255 times in 4 s. Said once per attacker."""
+        and straight back into it, before a single press, 255 times in 4 s. Not either when the farm
+        loop picked the pet's attacker and the walk to it stopped for this one, in reach on the way
+        (_approach, "stopped_for"): ending this one sent us back to the pet's attacker, the walk stopped
+        for this one again, and so on (live: 3 times in 1.4 s); this one first, the other next. Not for
+        a fight our hits moved on to ("moved_to" only): that one may leave us and the pet alone. Said
+        once per attacker."""
         biting = self.pet_attackers() - {f.mid}
         if not biting or f.mid in self.attackers():
+            return False
+        rec = getattr(self, "field_record", None)
+        if rec is not None and rec.get("stopped_for") == f.mid and rec.get("id") in biting:
             return False
         m = f.m
         if m.get("maxhp") and m["hp"] < self.PET_FINISH * m["maxhp"]:

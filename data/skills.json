@@ -1650,8 +1650,7 @@
     "bonus_pct": 10,
     "no_gcd": false,
     "effects": [
-     "stun",
-     "lifesteal_or_heal"
+     "stun"
     ],
     "role": "finisher",
     "name": "Relentless Slash",

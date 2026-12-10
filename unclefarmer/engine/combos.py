@@ -66,8 +66,6 @@ RULES: list[Rule] = [
     {"talent": "Powerful Leap Attack", "gcd": ("Leap Slash", 0.5)},          # and +33% damage for 1 s
     # Orc
     {"talent": "Enrage", "fast": ("Bloodthirsty", 2.0, 0.5)},                # +100% attack speed, 2 s
-    # Assassin
-    {"talent": "Shadow of Erosion", "spend_cd": "Blade Fury Dance"},
     # Mage
     {"talent": None, "then": ("Frost Nova", "Ice Lance"), "window": 4.5},   # frozen: 3x damage
     {"talent": None, "filler": "Ice Arrow"},
@@ -80,7 +78,8 @@ RULES: list[Rule] = [
     {"talent": "Ice Finger", "reset": ("Ice Orb", "Ice Lance"), "keep_cd": True},
     {"talent": "Freezing Cold", "cd_less": ("Ice Storm", 1.5)},
     {"talent": "Crisp Wisdom", "reset": ("*", "Ice Orb")},
-    # (the Elf's, the Priest's, the Witcher's and the Hunter's are in their class profiles: classplay.py)
+    # (the Elf's, the Priest's, the Witcher's, the Hunter's and the Assassin's are in their class profiles:
+    # classplay.py)
 ]
 
 # what a combo is called in the log and the scan
@@ -241,7 +240,11 @@ class Combos:
         spent = info.get("combo_cost") or 0
         if spent:
             for r in self.of("spend_cd"):
-                self.book.cut_cooldown(r["spend_cd"], spent)
+                # not the skill's own spend (Blade Fury Dance's): whether the game takes it off the cooldown
+                # the cast just started is not measured (one cast in a night), and a cut too many makes it
+                # look ready early, pressed and refused
+                if r["spend_cd"] != name:
+                    self.book.cut_cooldown(r["spend_cd"], spent)
         return prev
 
     def _critical(self, name: str, t: float, attack: bool) -> None:

@@ -114,8 +114,11 @@ def test_kidney_strike_opens_a_window_with_combos_to_spend(clock: Clock) -> None
 
 
 def test_no_window_without_combos_to_spend_in_it(clock: Clock) -> None:
-    _b, sb = book(clock, KIT, points=4)
+    assert assassin.KIDNEY_COMBOS == 3                               # Rapid Sting's least (classplay)
+    _b, sb = book(clock, KIT, points=assassin.KIDNEY_COMBOS - 1)
     assert picked(sb) not in ("Kidney Strike", "Relentless Slash", "Rapid Sting")
+    _b, sb = book(clock, KIT, points=assassin.KIDNEY_COMBOS)
+    assert picked(sb) == "Kidney Strike"                             # Rapid Sting's 3: the window pays
 
 
 def test_no_window_on_a_monster_about_to_die(clock: Clock) -> None:
@@ -135,12 +138,18 @@ def test_a_window_doubles_the_critical_hits_and_forces_nothing(clock: Clock) -> 
     assert any("critical hits doubled for 10 s" in line for line in _b.lines)
 
 
-def test_rapid_sting_with_combos_to_spare_else_relentless_slash(clock: Clock) -> None:
+def test_rapid_sting_whenever_it_can_go_else_relentless_slash(clock: Clock) -> None:
+    # Combos come back by themselves (~1 a second, measured) and a night's bar was full a quarter of the
+    # time: Rapid Sting goes from 3 (tried in game: about as hard as with 8), no longer kept for 16
     kit = ["Blade Strike", "Relentless Slash", "Rapid Sting"]
-    _b, sb = book(clock, kit, points=assassin.RAPID_KEEP)
-    assert picked(sb) == "Rapid Sting"                               # its 8, and 8 left for a Relentless
-    _b, sb = book(clock, kit, points=assassin.RAPID_KEEP - 1)
-    assert picked(sb) == "Relentless Slash"                          # ~4 combos a cast at half crits: cheaper
+    _b, sb = book(clock, kit, points=8)
+    assert picked(sb) == "Rapid Sting"                               # 8: it goes first
+    _b, sb = book(clock, kit, points=12)
+    assert picked(sb) == "Rapid Sting"                               # (16 were kept before)
+    _b, sb = book(clock, kit, points=3)
+    assert picked(sb) == "Rapid Sting"                               # 3: it goes (Relentless Slash can't)
+    _b, sb = book(clock, kit, points=2)
+    assert picked(sb) == "Blade Strike"                              # 2: neither spender can go
     _b, sb = book(clock, kit, points=20)
     sb.used["Rapid Sting"] = clock.now                               # on its 6 s cooldown
     assert picked(sb) == "Relentless Slash"
@@ -377,8 +386,13 @@ def speed_bot(monkeypatch: pytest.MonkeyPatch, clock: Clock, x: float) -> tuple[
 
 def test_shadow_steps_starts_a_walk_to_a_far_monster(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
     b, keys = speed_bot(monkeypatch, clock, 120.0)                   # 20 yards
+    sb = b.skillbook
+    assert sb is not None
+    heard: list[str] = []
+    monkeypatch.setattr(sb, "hear_press", heard.append)
     b._speed_to(b.snap()["entities"][0])
     assert len(keys) == 1 and any("Shadow Steps to reach Wolf" in line for line in b.lines)
+    assert heard == ["Shadow Steps"]                                 # its sound read at once, not at the next fight
 
 
 def test_no_shadow_steps_near_on_a_beast_or_for_another_class(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
@@ -437,9 +451,9 @@ def test_void_shift_doesn_t_take_shriek_s_combos_even_in_a_window(clock: Clock) 
 
 
 def test_leap_gouge_waits_for_combos_to_spend_in_its_window(clock: Clock) -> None:
-    _b, sb = book(clock, KIT + ["Leap Gouge"], points=4)
+    _b, sb = book(clock, KIT + ["Leap Gouge"], points=assassin.KIDNEY_COMBOS - 1)
     assert sb.leap_for(15.0, clock.now) is None
-    sb.pts = 8
+    sb.pts = assassin.KIDNEY_COMBOS
     got = sb.leap_for(15.0, clock.now)
     assert got is not None and got["name"] == "Leap Gouge"
     sb.pts_at = clock.now - combat.POINTS_FRESH - 1           # the T key is set but no fresh reading yet
