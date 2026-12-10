@@ -146,6 +146,26 @@ def vitals_active(b: Any, now: float) -> bool:
             or now < float(getattr(b, "_attack_vitals_until", -1e9)))
 
 
+def buffs_between_fights(b: Any) -> bool:
+    """May a long buff go up with no fight going on? Only where fights follow: on the farm (the farm
+    loop is running, the dungeon farmed or held, a wait away from a boss) but not on its trips (the
+    walk, a restock, a town stop), at a dungeon's door (dungeon.make_ready), or following a player
+    whose `buff` message asked for them. Anywhere else - a tool or errand at an NPC, the end of a run,
+    gathering, a script's talk or walk, town after a flight - a buff of minutes runs out before any
+    fight and its cooldown (5 minutes for an aura) is gone when the farm needs it; the first fight
+    anywhere still puts them up (pick passes the fight)."""
+    if getattr(b, "following", None):
+        return bool(getattr(b, "follow_buffs", False))
+    if getattr(b, "readying_dungeon", False):
+        return True
+    if getattr(b, "farm_filter", None) is None:
+        return False
+    if getattr(b, "traveling", False) or getattr(b, "restocking", False):
+        return False
+    phases: list[list[Any]] = getattr(b, "_phases", None) or []
+    return not any(frame and frame[0] == "town" for frame in phases)
+
+
 def base_reach(skill_range: float) -> float:
     """The distance a class fights from, given its base attack's range: just inside it, and never
     under 4 (a melee class's 5 would otherwise put it on the monster's own tile)."""
@@ -1452,10 +1472,10 @@ class SkillBook:
             return None
         if getattr(self.b, "following", None) and not getattr(self.b, "follow_buffs", False):
             return None           # following someone: buffs only after their `buff` message
-        if fight is None and getattr(self.b, "traveling", False):
-            # On the way somewhere (home after a dungeon, a restock): a buff put up now runs out
-            # before any farming, and on a Swift beast it can't even be cast. A fight on the way
-            # still gets its buffs from the skill picker (fight is given there).
+        if fight is None and not buffs_between_fights(self.b):
+            # Not where fights follow (on the way somewhere, a tool at an NPC, the end of a run...):
+            # a buff put up now runs out before any farming, and on a Swift beast it can't even be
+            # cast. A fight on the way still gets its buffs from the skill picker (fight is given there).
             return None
         v: dict[str, Any] = me.get("vitals") or {}
         fresh = "buffs" in v and v.get("age_ms", 1e9) < 15000

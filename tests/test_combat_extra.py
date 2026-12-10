@@ -491,6 +491,7 @@ def test_buff_now_skips_a_press_that_was_never_cast(clock: Clock) -> None:
 def test_buff_now_refreshes_a_long_buff_the_game_says_is_gone(clock: Clock) -> None:
     b = skill("Battle Cry", role="self_buff", text="for 2 minutes")
     s = pinned(sb(slots={0: [b]}, used={"Battle Cry": clock.now - 5}), page=0)
+    s.b.farm_filter = ([], None, None, [])          # farming: long buffs are kept up
     me = {"vitals": {"buffs": 0, "age_ms": 0}}
     assert s.buff_now(me, clock.now) == ("j", "Battle Cry")
 
@@ -737,6 +738,7 @@ def test_buff_now_puts_no_buff_up_between_fights_while_travelling(clock: Clock) 
     # After a dungeon the trip home kept re-casting the Hunter's auras: nothing left to farm.
     b = skill("Strong-Arm Aura", role="party_buff", text="Increase 25% attack damage for 2 minutes")
     s = pinned(sb(slots={0: [b]}), page=0)
+    s.b.farm_filter = ([], None, None, [])          # a farm run, on its trip
     s.b.traveling = True
     assert s.buff_now({}, clock.now) is None
     s.b.traveling = False
@@ -748,6 +750,36 @@ def test_buff_now_still_buffs_for_a_fight_on_the_way(clock: Clock) -> None:
     s = pinned(sb(slots={0: [b]}), page=0)
     s.b.traveling = True
     assert s.buff_now({}, clock.now, fight=(False, 1)) == ("j", "Strong-Arm Aura")
+
+
+def test_buff_now_puts_no_long_buff_up_outside_a_farm(clock: Clock) -> None:
+    """A tool at an NPC, a run's end, gathering, a script's talk: no farm loop, so no aura (a player's
+    Hunter put up both auras while breaking gems, their 5-minute cooldowns gone before the farm)."""
+    b = skill("Strong-Arm Aura", role="party_buff", text="Increase 25% attack damage for 2 minutes")
+    s = pinned(sb(slots={0: [b]}), page=0)
+    assert s.buff_now({}, clock.now) is None
+    assert s.buff_now({}, clock.now, fight=(False, 1)) == ("j", "Strong-Arm Aura")   # a fight still does
+
+
+@pytest.mark.parametrize(("state", "allowed"), [
+    ({}, False),                                                        # a tool, an errand, a run's end
+    ({"farm_filter": ([], None, None, [])}, True),                      # the farm loop
+    ({"farm_filter": ([], None, None, []), "traveling": True}, False),  # its trip
+    ({"farm_filter": ([], None, None, []), "restocking": True}, False),  # its restock
+    ({"farm_filter": ([], None, None, []), "_phases": [["town", 0.0, 0.0]]}, False),  # a bag trip's NPC
+    ({"farm_filter": ([], None, None, []), "_phases": [["fight", 0.0, 0.0]]}, True),
+    ({"readying_dungeon": True}, True),                                 # a dungeon's door
+    ({"following": "Bob"}, False),
+    ({"following": "Bob", "follow_buffs": True}, True),
+    ({"following": "Bob", "farm_filter": ([], None, None, [])}, False),  # following: only on its word
+])
+def test_buffs_between_fights_only_where_fights_follow(state: dict[str, Any], allowed: bool) -> None:
+    class Where:
+        pass
+    b = Where()
+    for k, v in state.items():
+        setattr(b, k, v)
+    assert combat.buffs_between_fights(b) is allowed
 
 
 # ---------------------------------------------------------------- forget_the_map()
