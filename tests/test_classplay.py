@@ -205,11 +205,22 @@ def test_lava_armor_only_once_a_monster_strikes(clock: Clock) -> None:
     (90000, 0, False),      # nothing striking
     (90000, 2, False),      # struck, HP fine, a small pack
     (69000, 1, True),       # struck and under 70%
-    (90000, 3, True),       # three striking at us
+    (89000, 3, True),       # three striking at us, and they hurt
+    (90000, 3, False),      # three striking, HP at PACK_HURT: not yet
+    (99900, 3, False),      # three striking for nothing (29-33 a hit on 186,000 HP, a night): no shield
+    (99900, 5, False),
+    (69000, 3, True),       # under 70%: whatever the pack
 ])
 def test_magic_shield_when_struck_and_hurt_or_by_a_pack(clock: Clock, hp: int, striking: int, pressed: bool) -> None:
     _g, _b, sb = book(clock, ["Fireball", "Magic Shield"], striking=striking)
     assert (sb.class_press(me(hp), clock.now, (False, 1)) == ("u", "Magic Shield")) is pressed
+
+
+@pytest.mark.parametrize("hp, striking, pressed", [(99900, 3, False), (89000, 3, True), (69000, 1, True)])
+def test_undying_resolve_follows_the_same_rule(clock: Clock, hp: int, striking: int, pressed: bool) -> None:
+    _g, _b, sb = book(clock, ["Shadow Arrow", "Undying Resolve"], striking=striking)
+    got = sb.class_press(me(hp), clock.now, (False, 1))
+    assert (got is not None and got[1] == "Undying Resolve") is pressed
 
 
 def test_class_presses_keep_the_buff_switches(clock: Clock) -> None:

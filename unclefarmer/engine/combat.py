@@ -1649,7 +1649,7 @@ class SkillBook:
                     free: bool = False) -> Press | None:
         """In a fight, the class profile's own presses for us (classplay): every_fight whenever it is
         ready, struck once a monster strikes at us, struck_hurt only under its HP mark or with its
-        pack striking, last_resort only under its HP mark. Not while it is still on us (its text's
+        pack striking and HP under PACK_HURT, last_resort only under its HP mark. Not while it is still on us (its text's
         time), and like every buff: ready, affordable, not again within BUFF_RETRY of a press the
         game didn't cast, use_buffs on, and not while following someone (buffs then wait for their
         message). free: the global cooldown's wait, for the skills outside it (Scorch, Concentrated
@@ -1685,8 +1685,11 @@ class SkillBook:
             elif rule.kind != "every_fight":
                 if striking is None:
                     striking = len(self.b.attackers())
-                if not striking or (rule.kind == "struck_hurt" and hp_pct(me) >= rule.below
-                                    and striking < rule.pack):
+                if not striking:
+                    continue
+                hp = hp_pct(me)
+                if rule.kind == "struck_hurt" and hp >= rule.below and (striking < rule.pack
+                                                                         or hp >= classplay.PACK_HURT):
                     continue
             self.buff_tried[name] = now
             return self.press_support(x, now)

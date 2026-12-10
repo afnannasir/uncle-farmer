@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**A shield for a pack that hurts**
+
+- Elf and Witcher: Magic Shield and Undying Resolve no longer go up just because three monsters strike at us:
+  the pack must also have taken HP under 90% (or HP under 70%, as before, whatever the pack). On a night, three
+  monsters hitting an Elf for 29-33 each (of 186,000 HP) sent Magic Shield up four times for nothing.
+
 **The Assassin's profile, and a stun no longer taken for a stuck**
 
 - Assassin: Fan of Knives goes only on two monsters or more, or a long fight. On one monster (142 of a night's
