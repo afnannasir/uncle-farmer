@@ -38,6 +38,7 @@ class Hunter(Bot):
         self.at = (100.0, 100.0)
         self.traveling = False
         self.rode: list[bool] = []
+        self.hunting_flags: list[bool] = []
 
     def snap(self) -> dict[str, Any]:
         s = super().snap()
@@ -47,6 +48,7 @@ class Hunter(Bot):
     def walk_to(self, cell: tuple[float, float], near: Any = None) -> str:
         self.walks.append(cell)
         self.rode.append(self.traveling)
+        self.hunting_flags.append(getattr(self, "chest_hunting", False))
         self.at = cell
         return "near" if near is not None and near({}) else "arrived"
 
@@ -89,6 +91,7 @@ def test_our_maps_announcement_starts_a_sweep_on_the_beast() -> None:
     assert hunt(b)
     assert b.lines[0] == ("a chest turned up on Margit Rainforest (5281) - looking for it (up to 5 minutes)", True)
     assert len(b.walks) == 1 and b.rode == [True] and b.traveling is False
+    assert b.hunting_flags == [True] and b.chest_hunting is False     # the boss stop and flight still count
 
 
 def test_another_maps_or_a_players_line_starts_nothing() -> None:

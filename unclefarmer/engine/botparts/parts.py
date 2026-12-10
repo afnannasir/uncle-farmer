@@ -102,6 +102,8 @@ class Parts:
     share_tried: int            # the half hour of the last secret room share try (engine/chores.py)
     trip_checked: float
     traveling: bool
+    chest_hunting: bool
+    readying_dungeon: bool
     gang_base: tuple[int, str] | None   # (map id, gang name) of the named gang base entered this run
     vip_refused: bool           # a ride's free VIP entry took us nowhere this run: fares from now on
     # the pet (engine/pets.py) and the fusion beasts (engine/beasts.py)

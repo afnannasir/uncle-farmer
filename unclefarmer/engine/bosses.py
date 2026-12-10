@@ -273,8 +273,10 @@ def coming(bot: Bot, snap: dict[str, Any]) -> tuple[dict[str, Any], float] | Non
     keep_away follows there), or for STUCK_FOR after keep_away found nothing to do (no spot further
     off, no way out)."""
     farm = getattr(bot, "farming_on", None)
-    if farm is None or getattr(bot, "in_instance", False) or getattr(bot, "traveling", False):
+    if farm is None or getattr(bot, "in_instance", False):
         return None
+    if getattr(bot, "traveling", False) and not getattr(bot, "chest_hunting", False):
+        return None                   # (a chest hunt walks as a trip, but on the farm map)
     if snap_map(snap) != farm:
         return None
     keep = bot.p.get("boss_distance", 40)

@@ -309,8 +309,12 @@ class HealthMixin(Parts):
         if not sb.ok:
             return
         sb.read_casts(me.get("id"))
+        # A menu of ours open: nothing at all, before the choice - choosing a skill turns the
+        # skill page and books the press (cooldown, a buff tried, a dispel tried), which never came.
+        if self.dialog().get("open"):
+            return
         r = sb.emergency(me, now) if self.in_fight else sb.support(me, now)
-        if isinstance(r, tuple) and not self.dialog().get("open"):
+        if isinstance(r, tuple):
             self.key(r[0])
             self._mp_spent_at = now
 
@@ -595,8 +599,10 @@ class HealthMixin(Parts):
         own map (farming_on): not in a dungeon, on a trip, in town or on the XP loser's walk; with a
         hearthstone (on a key or in the bag - without one, said once, the fight goes on); and not
         within FLEE_RETRY of a hearthstone that didn't take us home."""
-        if not self.p.get("flee_on_panic", False) or self.in_instance or getattr(self, "traveling", False):
+        if not self.p.get("flee_on_panic", False) or self.in_instance:
             return False
+        if getattr(self, "traveling", False) and not getattr(self, "chest_hunting", False):
+            return False        # a trip (a chest hunt walks as one, but on the farm map: it may flee)
         if getattr(self, "fleeing", False):
             return False        # already on the way out: go_home's fighting back mustn't flee again
         farm = getattr(self, "farming_on", None)

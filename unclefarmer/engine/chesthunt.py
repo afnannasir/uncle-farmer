@@ -198,13 +198,14 @@ def hunt(bot: Bot, snap: dict[str, Any], mid: int, area: Sequence[float] | None)
 
     def found(_me: dict[str, Any]) -> bool:
         return bool(chests.in_sight(bot.snap())) or listen(bot, mid) is not h
-    was = getattr(bot, "traveling", False)
+    was = (getattr(bot, "traveling", False), getattr(bot, "chest_hunting", False))
     bot.traveling = True              # the Swift fusion beast, and a stop for whatever attacks us
+    bot.chest_hunting = True          # but still the farm map: a boss coming and a lost fight count
     try:
         with bot.timed("search"):
             bot.walk_to((float(goal[0]), float(goal[1])), near=found)
     finally:
-        bot.traveling = was
+        bot.traveling, bot.chest_hunting = was
     return True
 
 
