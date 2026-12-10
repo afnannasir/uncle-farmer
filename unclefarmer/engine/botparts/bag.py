@@ -72,6 +72,8 @@ class BagMixin(Parts):
                 return used
         if getattr(self, "in_fight", False):
             return False          # the arrow keys would walk us about in the fight: not now
+        if self.dialog().get("open"):
+            return False          # nor browse a menu of ours: later
         row = self.bag_cursor(name)
         if row is None:
             return False

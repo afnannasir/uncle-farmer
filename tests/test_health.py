@@ -58,6 +58,7 @@ class H(HealthMixin):
         self._use_item: list[str] = []
         self._potions_stopped = False
         self._potions_had = {}
+        self.farm_filter = ([], None, None, [])   # a farm run (watch_potions), unless a test says otherwise
         self._potions_warned = set()
         self._potions_warned_out = set()
         self._potions_out = {}
@@ -285,6 +286,18 @@ def test_watch_potions_stop_after_reading_twice(clock: Clock) -> None:
     with pytest.raises(Stopped):
         h.watch_potions(clock.now)
     assert h._potions_stopped is True
+
+
+def test_watch_potions_never_stops_a_run_that_does_not_farm(clock: Clock) -> None:
+    """A tool that stores or sells the potions, a walk, an errand: none fights on without them."""
+    h = H()
+    h.farm_filter = None
+    h.potion_slots = (0.0, {}, {}, {"large red potion": 0})
+    h._potions_had["hp"] = True
+    h.watch_potions(clock.now)
+    clock.advance(4)
+    h.watch_potions(clock.now)
+    assert h._potions_stopped is False
 
 
 def test_watch_potions_leaves_restocked_potions_alone(clock: Clock) -> None:

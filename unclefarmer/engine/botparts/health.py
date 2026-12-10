@@ -199,6 +199,9 @@ class HealthMixin(Parts):
         reds."""
         if not self.p.get("stop_when_out_of_potions", True) or self._potions_stopped:
             return        # once: the guard's defend() and finish() run through here too
+        if getattr(self, "farm_filter", None) is None:
+            return        # only a farm (a dungeon too) fights on without them: a tool that stores or sells
+                          # potions, a walk or an errand must not stop for that
         restock: list[dict[str, Any]] = self.p.get("restock") or []
         restocked = {str(r.get("item") or "").lower() for r in restock}
         for kind, label in (("hp", _("red")), ("mp", _("blue"))):

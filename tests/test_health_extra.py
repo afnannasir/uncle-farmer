@@ -73,6 +73,7 @@ class H(HealthMixin):
         self.link = Link()
         self.a = self.link
         self.p = dict(settings.PROFILE_DEFAULTS, **(profile or {}))
+        self.farm_filter = ([], None, None, [])   # a farm run (watch_potions), unless a test says otherwise
         self.lines: list[str] = []
         self.keys_pressed: list[str] = []
         self.sleeps: list[float] = []
