@@ -1083,12 +1083,21 @@ class SkillBook:
         name = re.sub(r"^Level \d+ ", "", c["skill"]).strip()
         t = c["t"] / 1000.0
         # Damage-over-time and healing-over-time reports carry result flags 8 and 16.
-        # Their deaths still matter, but their ticks are not fresh skill casts.
+        # Their deaths still matter, but their ticks are not fresh skill casts. A hit that lays a
+        # burn carries the 8 too, though: measured 2026-12-10 (an Elf's night), the only report of
+        # nearly every instant Pyroblast (115 of 127), of every Blazing Storm, and of the Fire Impact
+        # or Fireball after Ignition was all flag 8, one per press with a whole hit's damage. Such a
+        # report answering our press is that cast (_answers_press); any other stays a tick.
         self._note_downed(c.get("targets") or [], t)
         raw: list[list[int]] = c.get("hits", [])
         direct = [hit for hit in raw if len(hit) >= 2 and not hit[1] & 24]
         if raw and not direct:
-            return
+            if not self._answers_press(name):
+                return
+            direct = [hit for hit in raw if len(hit) >= 2 and not hit[1] & 16]
+            if not direct:
+                return
+        self.__dict__.get("instant_press", {}).pop(name, None)
         info: Skill = next((x for pg in self.slots.values() for x in pg if x["name"] == name), {"name": name})
         self._time_cast(name, t, info, direct)
         self.pending.pop(name, None)
@@ -1127,6 +1136,19 @@ class SkillBook:
             self.combos.cast(name, t, target, crit, touched, info)
         if self.play is not None:
             self.play.cast(name, t, crit)
+
+    def _answers_press(self, name: str) -> bool:
+        """Is a report of `name` whose hits all carry the burn mark (8) the answer to our press of it?
+        Yes while that press waits for its report, for a skill with no channel or one pressed without
+        its channel (Blazing Combo's instant Pyroblast). A channel's own ticks (a channelled Pyroblast
+        never measured: it may report ticks before its cast) and a report with no press waiting stay
+        ticks."""
+        if name not in self.pending:
+            return False
+        x = self.skill(name) or {}
+        if x.get("cast") or name in self.class_play.combo_channels:
+            return bool(self.__dict__.get("instant_press", {}).get(name))
+        return True
 
     def _record_cast(self, name: str, t: float, hits: list[list[int]], crit: bool,
                      heard: tuple[float | None, float | None] | None = None) -> None:
@@ -1771,6 +1793,10 @@ class SkillBook:
 
     def pressed(self, choice: Skill, now: float) -> None:
         if choice["name"] in self.class_play.combo_channels:
+            # was it pressed without its channel (instant)? Its own report may then carry the burn mark
+            # (_answers_press), as one with a channel's ticks may not
+            instant: dict[str, bool] = self.__dict__.setdefault("instant_press", {})
+            instant[choice["name"]] = bool(self.available_to_channel_without_penalty)
             self.available_to_channel_without_penalty = False
             if self.combos:
                 for channel in self.class_play.combo_channels:

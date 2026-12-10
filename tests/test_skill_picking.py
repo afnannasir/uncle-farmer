@@ -560,6 +560,83 @@ def test_periodic_channel_reports_do_not_change_cast_state(clock: Clock, elf_ign
     assert mob["id"] in sb.downed  # periodic kills must still stop attacks at dead monsters
 
 
+# ---------------------------------------------------------------- reports that lay a burn (flag 8)
+# Measured 2026-12-10 on an Elf's night: an instant Pyroblast's only report carried flag 8 (115 of 127), as
+# did every Blazing Storm and the Fire Impact or Fireball after Ignition - one report per press, a whole hit.
+def _report(sb: combat.SkillBook, clock: Clock, skill: str, mob_id: int, result: int, amount: int,
+            seq: int = 1) -> None:
+    sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "seq": seq, "skill": skill,  # pyright: ignore[reportPrivateUsage]
+                   "hits": [[mob_id, result, amount]], "targets": [[mob_id, 20000]]}, ME)
+
+
+@pytest.mark.parametrize("channel", ["Pyroblast", "Blazing Storm"])
+def test_an_instant_channel_s_burn_marked_report_is_its_cast(
+    clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]], channel: str,
+) -> None:
+    sb, _snap, mob = elf_ignition
+    assert sb.combos is not None and sb.combos.chain is not None
+    sb.target_id = mob["id"]
+    sb.available_to_channel_without_penalty = True          # Blazing Combo: it goes without its channel
+    skill = sb.skill(channel)
+    assert skill is not None
+    sb.pressed(dict(skill, page=0), clock.now)
+    clock.advance(0.3)
+    _report(sb, clock, channel, mob["id"], 13, 71072)        # 8 + a critical hit
+    assert channel not in sb.pending and sb.used.get(channel) == clock.now
+    assert sb.press_confirmed and sb.casts_done == 1
+    assert sb.combos.chain.pending_channelling is True       # its critical hit counts for Blazing Combo
+    # a later report of it with no press waiting stays a tick: nothing counted twice
+    used, casts = dict(sb.used), sb.casts_done
+    clock.advance(1.0)
+    _report(sb, clock, channel, mob["id"], 11, 3300, seq=2)
+    assert sb.used == used and sb.casts_done == casts
+
+
+def test_a_channelled_pyroblast_s_burn_marked_reports_stay_ticks(
+    clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]],
+) -> None:
+    """Without Blazing Combo's permission Pyroblast channels 4.5 s, never measured: its marked reports may be
+    ticks before its cast, so they still change nothing (the cast comes with its own report)."""
+    sb, _snap, mob = elf_ignition
+    sb.target_id = mob["id"]
+    sb.available_to_channel_without_penalty = False
+    pyro = sb.skill("Pyroblast")
+    assert pyro is not None
+    sb.pressed(dict(pyro, page=0), clock.now)
+    clock.advance(1.0)
+    _report(sb, clock, "Pyroblast", mob["id"], 11, 3300)
+    assert "Pyroblast" in sb.pending and "Pyroblast" not in sb.used and sb.casts_done == 0
+
+
+@pytest.mark.parametrize("attack", ["Fire Impact", "Fireball"])
+def test_the_attack_after_ignition_is_cast_though_its_report_lays_a_burn(
+    clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]], attack: str,
+) -> None:
+    """Its press is confirmed, so its burst stops: it is no longer taken for refused and left out."""
+    sb, _snap, mob = elf_ignition
+    sb.target_id = mob["id"]
+    skill = sb.skill(attack)
+    assert skill is not None
+    sb.pressed(dict(skill, page=0), clock.now)
+    assert not sb.press_confirmed
+    clock.advance(0.3)
+    _report(sb, clock, attack, mob["id"], 13, 50082)
+    assert sb.press_confirmed and attack not in sb.pending and sb.used.get(attack) == clock.now
+
+
+def test_a_heal_over_time_report_never_passes_for_a_cast(
+    clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]],
+) -> None:
+    sb, _snap, mob = elf_ignition
+    sb.target_id = mob["id"]
+    fireball = sb.skill("Fireball")
+    assert fireball is not None
+    sb.pressed(dict(fireball, page=0), clock.now)
+    clock.advance(0.3)
+    _report(sb, clock, "Fireball", ME, 22, 500)               # 16 + a heal: a heal over time's tick
+    assert "Fireball" in sb.pending and not sb.press_confirmed
+
+
 @pytest.mark.parametrize("pack", [1, 2])
 def test_ignition_confirmation_cannot_block_the_required_channel(clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]], pack: int) -> None:
     sb, snap, mob = elf_ignition

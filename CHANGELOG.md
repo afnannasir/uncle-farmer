@@ -7,6 +7,11 @@
 - Elf: Ignition now waits for five fire elements (three before). Measured on a farm, its burn after five
   elements took far more HP than after three, and Ignition brings no kill more either way: pressed less
   often, it spends less mana. It still goes right before Pyroblast or Blazing Storm.
+- Elf: the fight now sees its own instant Pyroblasts and Blazing Storms, and the Fire Impact or Fireball after
+  Ignition. Their only cast report carries the game's burn mark, which the fight took for a burn's tick and left
+  out (115 of a night's 127 Pyroblasts): the attack after Ignition was pressed for a whole burst and then set
+  aside as refused, and a Pyroblast's critical hit never counted for Blazing Combo. The results already counted
+  them. A channelled Pyroblast's reports are left as before.
 
 **A shield for a pack that hurts**
 
