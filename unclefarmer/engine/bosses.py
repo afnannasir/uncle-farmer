@@ -270,7 +270,8 @@ def coming(bot: Bot, snap: dict[str, Any]) -> tuple[dict[str, Any], float] | Non
     only: a boss came up during a fight or a walk, and a Hunter died to one hit and another on
     the same map six times in a night. None when boss_distance is 0, in a dungeon, not farming,
     travelling, on another map than the farm's (a wait away from a boss, a trip to town: no
-    keep_away follows there), or for STUCK_FOR after keep_away found nothing to do (no spot further
+    keep_away follows there; a chest hunt's walk is on the farm map, so it counts), or for STUCK_FOR
+    after keep_away found nothing to do (no spot further
     off, no way out)."""
     farm = getattr(bot, "farming_on", None)
     if farm is None or getattr(bot, "in_instance", False):

@@ -174,6 +174,7 @@ class FarmingMixin(Parts):
         held_run, held_filter = getattr(self, "on_farm_run", False), getattr(self, "farm_filter", None)
         held_no_go, held_on = getattr(self, "spot_no_go", []), getattr(self, "farming_on", None)
         held_inside, held_pack = getattr(self, "in_instance", False), getattr(self, "pack_min", 3)
+        held_timing = getattr(self, "timing", None)
         try:
             if not instance:
                 self.on_farm_run = True       # travel checks the restock rules on the way (restock_on_the_way)
@@ -228,6 +229,7 @@ class FarmingMixin(Parts):
         except BaseException:
             self.on_farm_run, self.farm_filter, self.spot_no_go = held_run, held_filter, held_no_go
             self.farming_on, self.in_instance, self.pack_min = held_on, held_inside, held_pack
+            self.timing = held_timing      # (a timing it started counts no phase outside a farm)
             raise
         try:
             self._farm_loop(map_id, area, only, skip, avoid, loop, chase, done, sighted, last_supply_check)
@@ -255,11 +257,11 @@ class FarmingMixin(Parts):
     def _farm_begins(self, map_id: int, instance: bool) -> Any:
         """A farm sets out: the results count this map from now (Tally.on_map, returned for the
         end), and outside a dungeon the team we lead hears requests and takes the waiting ones."""
-        tally = getattr(self, "tally", None)
-        if tally is not None:
-            tally.on_map(map_id)          # the results, map by map
         if not instance:
             teamlead.start_farm(as_bot(self))
+        tally = getattr(self, "tally", None)
+        if tally is not None:
+            tally.on_map(map_id)          # the results, map by map (last: nothing after it can fail)
         return tally
 
     def _farm_ends(self, tally: Any) -> None:

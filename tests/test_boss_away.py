@@ -280,7 +280,7 @@ def test_the_wait_runs_the_experience_card_the_trip_paused(monkeypatch: pytest.M
     b = away_bot(monkeypatch)
     looks: list[object] = []
     monkeypatch.setattr(farming.xpcard, "on_farm", stand_in(farming.xpcard.on_farm,
-                                                            lambda bot, now=None: looks.append(bot)))
+                                                            lambda b, now=None: looks.append(b)))
     b.targets_result = [{"id": -2, "name": "Wolf", "x": 20.0, "y": 10.0, "maxhp": 1400}]
     b.farm_away(5121, 25.0)
     assert looks and all(x is b for x in looks)

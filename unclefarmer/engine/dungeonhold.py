@@ -138,6 +138,7 @@ def _farm_inside(bot: Bot, mid: int, over: Callable[[], bool]) -> None:
     what attacks it), and the farm's own state put back as the trip had it."""
     held = {name: getattr(bot, name, None) for name in FARM_STATE if hasattr(bot, name)}
     bot.traveling = False
+    bot.timing = None       # its own hourly timing: the trip's farm reported once, not twice
     try:
         bot.farm(mid, until=over, instance=True)
     finally:

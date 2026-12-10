@@ -34,7 +34,7 @@ from typing import Any, TYPE_CHECKING
 
 from .. import atlas
 from ..i18n import _
-from . import chests
+from . import bosses, chests
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -182,7 +182,6 @@ def hunt(bot: Bot, snap: dict[str, Any], mid: int, area: Sequence[float] | None)
     now = bot.clock.time()
     me = snap["self"]
     if h.points is None:
-        from . import bosses
         mine = bosses.player_no_go(bot)      # never swept through: the player's no-go circles
         h.points = [p for p in sweep_points(mid, area, me) if bosses.clear_of(p, mine)]
         bot.log(_("a chest turned up on {map} - looking for it (up to {n} minutes)",
@@ -197,7 +196,11 @@ def hunt(bot: Bot, snap: dict[str, Any], mid: int, area: Sequence[float] | None)
     h.seen.append(goal)               # tried once, whatever the walk does: never the same point twice
 
     def found(_me: dict[str, Any]) -> bool:
-        return bool(chests.in_sight(bot.snap())) or listen(bot, mid) is not h
+        # the chest, the hunt over - or a boss coming (bosses.coming): the walk stops there and the
+        # farm loop walks off from it (keep_away), as a patrol walk does
+        snap = bot.snap()
+        return (bool(chests.in_sight(snap)) or listen(bot, mid) is not h
+                or bosses.coming(bot, snap) is not None)
     was = (getattr(bot, "traveling", False), getattr(bot, "chest_hunting", False))
     bot.traveling = True              # the Swift fusion beast, and a stop for whatever attacks us
     bot.chest_hunting = True          # but still the farm map: a boss coming and a lost fight count

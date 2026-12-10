@@ -710,10 +710,10 @@ def test_a_follower_that_fights_keeps_its_pet_out(monkeypatch: pytest.MonkeyPatc
     pull monsters onto the group)."""
     kept: list[object] = []
     watched: list[object] = []
-    monkeypatch.setattr(follow.pets, "keep_out", stand_in(follow.pets.keep_out, lambda bot: kept.append(bot)))
+    monkeypatch.setattr(follow.pets, "keep_out", stand_in(follow.pets.keep_out, lambda b: kept.append(b)))
     monkeypatch.setattr(follow.pets, "look_after", stand_in(follow.pets.look_after,
-                                                            lambda bot, snap: watched.append(bot)))
-    monkeypatch.setattr(follow.followopts, "role", stand_in(follow.followopts.role, lambda bot: role))
+                                                            lambda b, snap: watched.append(b)))
+    monkeypatch.setattr(follow.followopts, "role", stand_in(follow.followopts.role, lambda b: role))
     b = FollowBot([world(0.0, 0.0, entities=[other(x=2.0, y=0.0)])])
     with pytest.raises(Stop):
         follow._follow(as_bot(b), "Friend")

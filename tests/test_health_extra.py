@@ -73,7 +73,7 @@ class H(HealthMixin):
         self.link = Link()
         self.a = self.link
         self.p = dict(settings.PROFILE_DEFAULTS, **(profile or {}))
-        self.farm_filter = ([], None, None, [])   # a farm run (watch_potions), unless a test says otherwise
+        self.farm_filter: Any = ([], None, None, [])   # a farm run (watch_potions), unless a test says otherwise
         self.lines: list[str] = []
         self.keys_pressed: list[str] = []
         self.sleeps: list[float] = []
@@ -342,6 +342,25 @@ def test_support_between_fights_does_not_press_into_a_dialog(clock: Clock) -> No
     h.support_between_fights({}, clock.now)
     assert h.keys_pressed == []
     assert asked == []          # not even chosen: the choice turns the page and books a press that never comes
+
+
+def test_support_between_fights_skips_a_look_when_the_menu_read_fails(clock: Clock) -> None:
+    from unclefarmer.engine.botparts.base import GameLost
+    h = H()
+    h.skillbook = as_kind(SkillBook, FakeBook(ok=True, support=("7", "Heal")))
+
+    def unreadable() -> dict[str, Any]:
+        raise Stopped("the game's dialogs can't be read")
+    h.dialog = unreadable  # type: ignore[method-assign]
+    h.support_between_fights({}, clock.now)
+    assert h.keys_pressed == []
+
+    def lost() -> dict[str, Any]:
+        raise GameLost("the game closed")
+    h.dialog = lost  # type: ignore[method-assign]
+    h._support_at = 0.0
+    with pytest.raises(GameLost):
+        h.support_between_fights({}, clock.now)
 
 
 def test_support_between_fights_uses_emergency_while_approaching(clock: Clock) -> None:

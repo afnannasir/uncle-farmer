@@ -24,7 +24,7 @@ import math
 import os
 import re
 
-from .. import applog, gamekeys, jsonio as json, paths, sounds
+from .. import applog, atlas, gamekeys, jsonio as json, paths, sounds
 from ..link import AgentError
 from ..clock import clock_for
 from ..i18n import _
@@ -1513,9 +1513,18 @@ class SkillBook:
                     continue
             else:
                 continue
+            if fight is None and self._in_town(me):
+                return None           # a town (a boss waited out there): nothing to fight before it runs out
             self.buff_tried[name] = now
             return self.press_support(x, now)
         return None
+
+    def _in_town(self, me: dict[str, Any]) -> bool:
+        """Standing in a town (its safe zone): asked only when a buff is about to go up between fights."""
+        map_id = getattr(self.b, "map_id", None)
+        if map_id is None or "x" not in me or "y" not in me:
+            return False
+        return atlas.in_town(map_id(), float(me["x"]), float(me["y"]))
 
     @classmethod
     def free_buff(cls, x: Skill) -> bool:

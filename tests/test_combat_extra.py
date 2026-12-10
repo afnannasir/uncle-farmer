@@ -776,6 +776,19 @@ def test_buff_now_puts_no_long_buff_up_outside_a_farm(clock: Clock) -> None:
 ON_FARM: tuple[list[float], None, None, list[Any]] = ([], None, None, [])
 
 
+def test_buff_now_puts_no_long_buff_up_in_a_town(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A boss waited out in town (bosses' stand-by), a door's map that is a town: the farm runs, but
+    nothing is fought there before a 2-minute aura runs out."""
+    b = skill("Strong-Arm Aura", role="party_buff", text="Increase 25% attack damage for 2 minutes")
+    s = pinned(sb(slots={0: [b]}), page=0)
+    s.b.farm_filter = ON_FARM  # type: ignore[attr-defined]
+    s.b.map_id = lambda: 1081  # type: ignore[attr-defined]
+    monkeypatch.setattr(combat.atlas, "in_town", stand_in(combat.atlas.in_town, lambda mid, x, y: True))
+    assert s.buff_now({"x": 10.0, "y": 10.0}, clock.now) is None
+    monkeypatch.setattr(combat.atlas, "in_town", stand_in(combat.atlas.in_town, lambda mid, x, y: False))
+    assert s.buff_now({"x": 10.0, "y": 10.0}, clock.now) == ("j", "Strong-Arm Aura")   # the farm map
+
+
 @pytest.mark.parametrize(("state", "allowed"), [
     ({}, False),                                                        # a tool, an errand, a run's end
     ({"farm_filter": ON_FARM}, True),                      # the farm loop

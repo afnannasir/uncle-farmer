@@ -372,6 +372,7 @@ def test_a_farm_that_fails_after_its_trip_puts_its_state_back(monkeypatch: pytes
     with pytest.raises(Stopped):
         b.farm(5121, minutes=1, nogo=[(1, 2, 3)])
     assert b.farmed is True                       # it did get to its map
+    assert getattr(b, "timing", None) is None     # the timing it started counts nothing outside a farm
     assert getattr(b, "on_farm_run", False) is False and getattr(b, "farming_on", None) is None
     assert (getattr(b, "farm_filter", None), getattr(b, "spot_no_go", [])) == before
 
