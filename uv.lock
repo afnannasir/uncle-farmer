@@ -1008,6 +1008,8 @@ dev = [
     { name = "pytest-randomly" },
     { name = "pytest-xdist" },
     { name = "ruff" },
+]
+profiling = [
     { name = "yappi" },
 ]
 
@@ -1034,8 +1036,8 @@ dev = [
     { name = "pytest-randomly", specifier = ">=3.15" },
     { name = "pytest-xdist", specifier = ">=3.6" },
     { name = "ruff", specifier = ">=0.17" },
-    { name = "yappi" },
 ]
+profiling = [{ name = "yappi" }]
 
 [[package]]
 name = "urllib3"

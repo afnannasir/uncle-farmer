@@ -28,7 +28,6 @@ dev = [
     "pytest-xdist>=3.6",
     "ruff>=0.17",
     "pyright>=1.1.400",
-    "yappi",
     "py-spy",
     "cachebox",
     "pip-audit>=2.10",
@@ -36,6 +35,9 @@ dev = [
 ]
 # Building the shareable folder: build_exe.py and release.py.
 build = ["nuitka"]
+
+# Opt in to per-thread profiling with uv run --group profiling.
+profiling = ["yappi"]
 
 # Only for the source distribution (MANIFEST.in), which check-manifest builds and compares with
 # git: the app is run from its folder and never installed, so nothing is packaged as modules
