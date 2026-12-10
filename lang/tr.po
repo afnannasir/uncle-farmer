@@ -1073,6 +1073,9 @@ msgstr "Onlardan komut kabul et (&C)"
 msgid "Accept their team &invites"
 msgstr "Takım davetler&ini kabul et"
 
+msgid "Access token:"
+msgstr ""
+
 msgid "Accumulation points"
 msgstr "Birikme noktaları"
 
@@ -1882,6 +1885,9 @@ msgstr "&Kimden kopyalansın:"
 msgid "Copy &selection"
 msgstr "&Seçimi kopyala"
 
+msgid "Copy MCP access token"
+msgstr ""
+
 msgid "Copy from another character"
 msgstr "Başka bir karakterden kopyala"
 
@@ -2227,7 +2233,13 @@ msgstr "Elit"
 msgid "Empty the l&ist"
 msgstr ""
 
+msgid "Enable MCP Server"
+msgstr ""
+
 msgid "Enable Team Monster Hunting"
+msgstr ""
+
+msgid "Enable the server, save, and reopen Settings to copy the access token."
 msgstr ""
 
 msgid "Enable/&disable"
@@ -3290,6 +3302,9 @@ msgstr ""
 msgid "Loading the changelog…"
 msgstr ""
 
+msgid "Local connection"
+msgstr ""
+
 msgid "Location:"
 msgstr "Konum:"
 
@@ -3349,6 +3364,9 @@ msgstr "Düşük bip sesi"
 
 msgid "M&P potion:"
 msgstr "M&P iksiri:"
+
+msgid "MCP Server"
+msgstr ""
 
 msgid "MP"
 msgstr "MP"
@@ -4865,6 +4883,9 @@ msgstr ""
 msgid "Send wait and 1 to 999 minutes, for example: wait 45"
 msgstr ""
 
+msgid "Server URL:"
+msgstr ""
+
 msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr ""
 
@@ -5479,6 +5500,9 @@ msgid ""
 msgstr ""
 "Ana penceredeki Günlük sekmesi her zaman çalışmanın satırlarını gösterir. Bu düzey günlük dosyaları içindir; onlara uygulamanın kendi uyarıları ve çökmeler de izleriyle birlikte yazılır."
 
+msgid "The MCP server is unavailable."
+msgstr ""
+
 msgid "The Shard Broker only"
 msgstr "Yalnızca Parça pazarı"
 
@@ -5643,6 +5667,9 @@ msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 "Karakter {map} üzerinde değil, {here} üzerinde: önce bu noktanın haritasına git."
 
+msgid "The character signed out before the job started."
+msgstr ""
+
 msgid "The character's plan"
 msgstr ""
 
@@ -5796,6 +5823,9 @@ msgstr ""
 msgid "The listener is busy or disconnected. Try again."
 msgstr "Dinleyici meşgul ya da bağlantısı kesik. Yeniden dene."
 
+msgid "The logged-in character changed before the job started."
+msgstr ""
+
 msgid "The main character's Gem C&raftsman:"
 msgstr ""
 
@@ -5886,6 +5916,9 @@ msgstr "Betik kaydedildi ama eski dosya silinemedi: {err}"
 
 msgid "The script's login character is not a known saved character: {name}"
 msgstr "Betiğin login karakteri bilinen kayıtlı bir karakter değil: {name}"
+
+msgid "The server is unavailable. Save Settings to try starting it again."
+msgstr ""
 
 msgid "The settings couldn't be saved: {err}"
 msgstr ""

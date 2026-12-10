@@ -1087,6 +1087,9 @@ msgstr "Aceitar &comandos deles"
 msgid "Accept their team &invites"
 msgstr "Aceitar &convites para equipe"
 
+msgid "Access token:"
+msgstr ""
+
 msgid "Accumulation points"
 msgstr "Pontos de acumulação"
 
@@ -1909,6 +1912,9 @@ msgstr "Copiar &de:"
 msgid "Copy &selection"
 msgstr "Copiar &seleção"
 
+msgid "Copy MCP access token"
+msgstr ""
+
 msgid "Copy from another character"
 msgstr "Copiar de outro personagem"
 
@@ -2260,7 +2266,13 @@ msgstr "Elite"
 msgid "Empty the l&ist"
 msgstr "&Esvaziar a lista"
 
+msgid "Enable MCP Server"
+msgstr ""
+
 msgid "Enable Team Monster Hunting"
+msgstr ""
+
+msgid "Enable the server, save, and reopen Settings to copy the access token."
 msgstr ""
 
 msgid "Enable/&disable"
@@ -3333,6 +3345,9 @@ msgstr ""
 msgid "Loading the changelog…"
 msgstr ""
 
+msgid "Local connection"
+msgstr ""
+
 msgid "Location:"
 msgstr "Local:"
 
@@ -3392,6 +3407,9 @@ msgstr "Bipe baixo"
 
 msgid "M&P potion:"
 msgstr "Poção de HP e &MP:"
+
+msgid "MCP Server"
+msgstr ""
 
 msgid "MP"
 msgstr "MP"
@@ -4932,6 +4950,9 @@ msgstr ""
 msgid "Send wait and 1 to 999 minutes, for example: wait 45"
 msgstr "Envie wait e 1 a 999 minutos, por exemplo: wait 45"
 
+msgid "Server URL:"
+msgstr ""
+
 msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr "Configure primeiro a transferência de arnebia: Tools, Arnebia transfer."
 
@@ -5561,6 +5582,9 @@ msgid ""
 msgstr ""
 "A guia Registro da janela principal sempre mostra as mensagens da execução. Este nível se aplica aos arquivos de registro, que também incluem avisos do aplicativo e falhas com seus rastreamentos."
 
+msgid "The MCP server is unavailable."
+msgstr ""
+
 msgid "The Shard Broker only"
 msgstr "Somente o Corretor de Fragmentos"
 
@@ -5735,6 +5759,9 @@ msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 "O personagem está em {here}, não em {map}: vá primeiro ao mapa deste lugar."
 
+msgid "The character signed out before the job started."
+msgstr ""
+
 msgid "The character's plan"
 msgstr "O plano do personagem"
 
@@ -5895,6 +5922,9 @@ msgstr ""
 msgid "The listener is busy or disconnected. Try again."
 msgstr "O ouvinte está ocupado ou desconectado. Tente novamente."
 
+msgid "The logged-in character changed before the job started."
+msgstr ""
+
 msgid "The main character's Gem C&raftsman:"
 msgstr "Gem Craftsman do personagem principa&l:"
 
@@ -5990,6 +6020,9 @@ msgstr ""
 msgid "The script's login character is not a known saved character: {name}"
 msgstr ""
 "O personagem usado para entrar no script não é um personagem salvo conhecido: {name}"
+
+msgid "The server is unavailable. Save Settings to try starting it again."
+msgstr ""
 
 msgid "The settings couldn't be saved: {err}"
 msgstr "As configurações não puderam ser salvas: {err}"

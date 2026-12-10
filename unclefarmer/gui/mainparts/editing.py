@@ -549,19 +549,25 @@ class EditingMixin(FrameParts):
         return folder
 
     def open_setup(self) -> None:
-        with SetupDialog(self, self.s) as d:
+        with SetupDialog(self, self.s, mcp_token=self.mcp_access_token) as d:
             code = d.ShowModal()
             if code not in (wx.ID_OK, CHECK_UPDATES):
                 return
             old_lang = self.s.get("language", "en")
+            old_mcp = self.s.get("mcp_server_enabled", False)
             try:
                 d.apply()
             except (ValueError, IndexError) as e:
                 error(self, _("Couldn't apply the settings: {err}", err=e))
                 return
-            if save_file(self, settings.save_app, self.s) and self.s["language"] != old_lang:
+            saved = save_file(self, settings.save_app, self.s)
+            if not saved:
+                self.s["mcp_server_enabled"] = old_mcp
+            elif self.s["language"] != old_lang:
                 i18n.load(self.s["language"])
                 info(self, _("Restart Uncle Farmer to switch the language."))
+        if saved:
+            self.sync_mcp_server()
         if code == CHECK_UPDATES:
             self.check_updates()          # Help, Check for updates, on the channel just saved
 

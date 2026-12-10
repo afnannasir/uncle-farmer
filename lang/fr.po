@@ -1092,6 +1092,9 @@ msgstr "Accepter leurs &commandes"
 msgid "Accept their team &invites"
 msgstr "Accepter leurs &invitations d'équipe"
 
+msgid "Access token:"
+msgstr ""
+
 msgid "Accumulation points"
 msgstr "Points d'accumulation"
 
@@ -1918,6 +1921,9 @@ msgstr "Copier &depuis :"
 msgid "Copy &selection"
 msgstr "Copier la &sélection"
 
+msgid "Copy MCP access token"
+msgstr ""
+
 msgid "Copy from another character"
 msgstr "Copier depuis un autre personnage"
 
@@ -2269,8 +2275,14 @@ msgstr "Elite"
 msgid "Empty the l&ist"
 msgstr "&Vider la liste"
 
+msgid "Enable MCP Server"
+msgstr ""
+
 msgid "Enable Team Monster Hunting"
 msgstr "Activer la chasse aux monstres en équipe"
+
+msgid "Enable the server, save, and reopen Settings to copy the access token."
+msgstr ""
 
 msgid "Enable/&disable"
 msgstr "Activer/&désactiver"
@@ -3347,6 +3359,9 @@ msgstr "Annonce"
 msgid "Loading the changelog…"
 msgstr "Chargement du journal des modifications…"
 
+msgid "Local connection"
+msgstr ""
+
 msgid "Location:"
 msgstr "Position :"
 
@@ -3406,6 +3421,9 @@ msgstr "Bip grave"
 
 msgid "M&P potion:"
 msgstr "Potion M&P :"
+
+msgid "MCP Server"
+msgstr ""
 
 msgid "MP"
 msgstr "MP"
@@ -4973,6 +4991,9 @@ msgstr ""
 msgid "Send wait and 1 to 999 minutes, for example: wait 45"
 msgstr "Envoyez wait et 1 à 999 minutes, par exemple : wait 45"
 
+msgid "Server URL:"
+msgstr ""
+
 msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr "Réglez d'abord le transfert d'arnebia : Tools, Arnebia transfer."
 
@@ -5605,6 +5626,9 @@ msgid ""
 msgstr ""
 "L'onglet Journal de la fenêtre principale affiche toujours les lignes d'une partie. Ce niveau concerne les fichiers journaux, qui reçoivent aussi les avertissements du programme et les plantages avec leur trace."
 
+msgid "The MCP server is unavailable."
+msgstr ""
+
 msgid "The Shard Broker only"
 msgstr "Le Shard Broker seulement"
 
@@ -5787,6 +5811,9 @@ msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 "Le personnage est sur {here}, pas sur {map} : aller d'abord sur la carte de ce spot."
 
+msgid "The character signed out before the job started."
+msgstr ""
+
 msgid "The character's plan"
 msgstr "Le plan du personnage"
 
@@ -5949,6 +5976,9 @@ msgstr ""
 msgid "The listener is busy or disconnected. Try again."
 msgstr "L'écoute est occupée ou déconnectée. Réessayez."
 
+msgid "The logged-in character changed before the job started."
+msgstr ""
+
 msgid "The main character's Gem C&raftsman:"
 msgstr "Gem Craftsman du perso principa&l :"
 
@@ -6045,6 +6075,9 @@ msgstr ""
 msgid "The script's login character is not a known saved character: {name}"
 msgstr ""
 "Le personnage de connexion du script n'est pas un personnage enregistré connu : {name}"
+
+msgid "The server is unavailable. Save Settings to try starting it again."
+msgstr ""
 
 msgid "The settings couldn't be saved: {err}"
 msgstr "Les réglages n'ont pas pu être enregistrés : {err}"

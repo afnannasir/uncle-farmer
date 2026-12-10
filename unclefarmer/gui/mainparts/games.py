@@ -51,23 +51,29 @@ class GamesMixin(FrameParts):
         if index is None:
             return
         pid, profile, _where = self.games[index]
+        self.kill_game(pid, profile, confirm=modifiers == wx.MOD_NONE)
+
+    def kill_game(self, pid: int, profile: str | None, *, confirm: bool) -> bool:
+        """Return whether a close request was submitted for this exact game."""
         if pid in self.killing_games:
-            return
+            return False
         name = settings.profile_display(profile) if profile else _("Not logged in (process {pid})", pid=pid)
-        if modifiers == wx.MOD_NONE and wx.MessageBox(
+        if confirm and wx.MessageBox(
             _("Are you sure you want to kill this game?\n\n{name}", name=name), _("Kill game"),
             wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self,
         ) != wx.YES:
-            return
+            return False
         # The list can refresh while the confirmation is open. Keep the original target.
         if self.destroyed or not any(game[:2] == (pid, profile) for game in self.games):
-            return
+            return False
         self.killing_games.add(pid)
         try:
             agentfix.close_then([pid], lambda left: self._game_killed(pid, name, left), force=True)
         except (OSError, RuntimeError) as e:
             carry_on(e, "starting the game termination worker")
             self._game_killed(pid, name, [pid])
+            return False
+        return True
 
     def _game_killed(self, pid: int, name: str, left: list[int]) -> None:
         self.killing_games.discard(pid)

@@ -16,6 +16,7 @@ import wx
 from .. import applog, messages, paths, settings, shortcuts
 from ..clock import CLOCK, Clock
 from ..i18n import _
+from ..mcp_server import BotServer
 from .common import Handler, MARGIN, ask, buttons, error, group, guide_text, info, labeled, opens, popup_actions, shortcut_label, show_text, tabs
 from .mainparts import keys
 from .mainparts.carryon import CarryOnMixin
@@ -89,6 +90,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         super().__init__(None, title=_("Uncle Farmer"), size=wx.Size(860, 640))
         self.clock = clock
         self.s = settings.load_app()
+        self._mcp_server: BotServer | None = None
         self.runs = {}           # pid -> Run, one per game client
         self.farm_starts = {}    # pid -> (map, x, y) where that game's last farming run started (`home`)
         self.messengers = {}     # pid -> messages.Messenger, private messages of that game
@@ -148,6 +150,24 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.start_carry_on()
         self.game_list.SetFocus()
         wx.CallAfter(self.first_run)
+        self.sync_mcp_server()
+
+    def sync_mcp_server(self) -> None:
+        if self.s.get("mcp_server_enabled") is True:
+            if self._mcp_server is None:
+                self._mcp_server = BotServer(self, self._mcp_error)
+            self._mcp_server.start()
+        elif self._mcp_server is not None:
+            self._mcp_server.stop()
+
+    def mcp_access_token(self) -> str:
+        if self.s.get("mcp_server_enabled") is True and self._mcp_server is not None:
+            return self._mcp_server.token
+        return ""
+
+    def _mcp_error(self, message: str) -> None:
+        if self and not self.destroyed and self._mcp_server is not None and self.s.get("mcp_server_enabled") is True:
+            error(self, message, _("MCP Server"))
 
     # ------------------------------------------------------------ tabs
     def bot_page(self) -> None:
@@ -514,6 +534,13 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                 with down.step("stop the %s timer" % what, must=False):
                     timer.Stop()
 
+    def _stop_mcp_server(self) -> None:
+        server = getattr(self, "_mcp_server", None)
+        if server is not None:
+            self._mcp_server = None
+            with applog.teardown.step("stop the MCP server", must=False):
+                server.stop()
+
     def on_close(self, evt: wx.CloseEvent) -> None:
         """Stop what runs, let go of the hotkeys and the timer, and go. Each step is in
         teardown.log; one that fails is written down there and the others still happen, so the
@@ -549,6 +576,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
             evt.Veto()
             down.end("update cancelled: shutdown is not safe (a bot is still running or the copier stopped)")
             return
+        self._stop_mcp_server()
         with down.step("ask the private messages and chat readers to stop", must=False):
             for m in self.messengers.values():
                 m.stop()
