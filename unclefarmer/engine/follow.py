@@ -34,7 +34,7 @@ from .. import atlas, gamekeys
 from .. import phrases as phrase_book
 from ..clock import clock_for
 from ..i18n import N_, _
-from . import followopts, teamheal, xpcard
+from . import followopts, pets, teamheal, xpcard
 from .botparts.base import STOPPING, NoWay, note_failure, snap_map
 from .botparts.parts import Sighting
 
@@ -429,6 +429,11 @@ def _follow(bot: Bot, name: str):
             if teamheal.look_after(bot, snap):
                 continue
             teamheal.learn(bot)
+            if not followopts.heal_only(bot):
+                # a follower that fights has its pet out, as a farm does; one that only heals doesn't
+                # (the pet would pull monsters onto the group)
+                pets.keep_out(bot)
+                pets.look_after(bot, snap)
             if p:
                 lost_since = None
                 seen = (here, p["x"], p["y"])

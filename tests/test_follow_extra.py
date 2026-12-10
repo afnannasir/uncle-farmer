@@ -704,6 +704,22 @@ def test_follow_helps_with_the_players_fight() -> None:
     assert b.fights == [m]
 
 
+@pytest.mark.parametrize(("role", "pet_out"), [("both", True), ("attack", True), ("heal", False)])
+def test_a_follower_that_fights_keeps_its_pet_out(monkeypatch: pytest.MonkeyPatch, role: str, pet_out: bool) -> None:
+    """A follower that fights has its pet out, as a farm does; one that only heals leaves it in (it would
+    pull monsters onto the group)."""
+    kept: list[object] = []
+    watched: list[object] = []
+    monkeypatch.setattr(follow.pets, "keep_out", stand_in(follow.pets.keep_out, lambda bot: kept.append(bot)))
+    monkeypatch.setattr(follow.pets, "look_after", stand_in(follow.pets.look_after,
+                                                            lambda bot, snap: watched.append(bot)))
+    monkeypatch.setattr(follow.followopts, "role", stand_in(follow.followopts.role, lambda bot: role))
+    b = FollowBot([world(0.0, 0.0, entities=[other(x=2.0, y=0.0)])])
+    with pytest.raises(Stop):
+        follow._follow(as_bot(b), "Friend")
+    assert bool(kept) is pet_out and bool(watched) is pet_out
+
+
 def test_follow_teleports_when_the_player_is_far(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple[str, dict[str, Any] | None]] = []
     monkeypatch.setattr(follow, "teleport", stand_in(follow.teleport, lambda bot, name, them=None: calls.append((name, them)) or True))
