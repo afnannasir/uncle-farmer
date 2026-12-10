@@ -91,7 +91,7 @@ def test_our_maps_announcement_starts_a_sweep_on_the_beast() -> None:
     assert hunt(b)
     assert b.lines[0] == ("a chest turned up on Margit Rainforest (5281) - looking for it (up to 5 minutes)", True)
     assert len(b.walks) == 1 and b.rode == [True] and b.traveling is False
-    assert b.hunting_flags == [True] and b.chest_hunting is False     # the boss stop and flight still count
+    assert b.hunting_flags == [True] and getattr(b, "chest_hunting", None) is False   # boss stop and flight count
 
 
 def test_another_maps_or_a_players_line_starts_nothing() -> None:

@@ -112,10 +112,13 @@ def test_the_trip_s_own_state_is_put_back_after_the_farm_inside() -> None:
     def farm(mid: int, until: Callable[[], bool] | None = None, instance: bool = False, **k: Any) -> None:
         seen.append(b.traveling)  # type: ignore[attr-defined]
         b.on_farm_run, b.farm_filter = False, None  # type: ignore[attr-defined]
+        b.timing = None  # type: ignore[attr-defined]       # as the real farm's finally does
         real(mid, until=until, instance=instance)
     b.farm = farm  # type: ignore[method-assign]
+    b.timing = {"_since": 0.0}  # type: ignore[attr-defined]
     dungeonhold.hold(as_bot(b), NETHER, TULIP)
     assert seen == [False]
+    assert b.timing == {"_since": 0.0}  # type: ignore[attr-defined]   # the farm inside ends with None
     assert b.traveling and b.on_farm_run and b.farm_filter == ("area", "only", "", [])  # type: ignore[attr-defined]
 
 

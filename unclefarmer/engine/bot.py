@@ -97,6 +97,9 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.hp_seen = None           # our HP at the last look_after, to notice it falling
         self.pets_refused = {}        # pet id -> don't try to summon before (time)
         self.following: str | None = None   # the player a follow run stays with
+        self.follow_buffs = False           # following, and the leader's `buff` message turned buffs on
+        self.farming_on: int | None = None  # the farm loop's map (may_flee, boss watch), None off the farm
+        self.dying_on_purpose = False       # the experience loser's walk: no potions, no fights
         self.coming = False               # walking up to a player who called (follow.come_to)
         self.held_inside = False          # the run stopped inside a dungeon or a wedding hall (dungeonhold)
         self.follow_opts: dict[str, Any] = {}   # a script line's options for that follow (engine/followopts.py)

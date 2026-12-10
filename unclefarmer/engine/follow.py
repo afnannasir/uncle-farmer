@@ -410,6 +410,7 @@ def follow(bot: Bot, name: str, opts: dict[str, Any] | None = None):
     finally:
         bot.following = None
         bot.follow_opts = {}
+        bot.follow_buffs = False     # a later follow waits for its own `buff` message
 
 
 def _follow(bot: Bot, name: str):

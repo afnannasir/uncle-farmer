@@ -273,7 +273,9 @@ def test_private_message_requests_wait_for_the_fight_to_end() -> None:
         def __init__(self) -> None:
             self.requests: queue.Queue[Any] = queue.Queue()
     r = R()
-    r.requests.put(lambda bot: done.append("wait"))
+    def job(bot: Any) -> None:
+        done.append("wait")
+    r.requests.put(job)
     ReadingMixin.run_requests(r)            # type: ignore[arg-type]
     assert done == [] and not r.requests.empty()
     r.in_fight = False

@@ -112,7 +112,7 @@ def test_no_buffs_while_following_until_asked(clock: Clock) -> None:
     b = Bot(g)
     sb = combat.SkillBook(as_parts(b))
     me = {"hp": 1, "maxhp": 1}
-    b.farm_filter = ([], None, None, [])
+    b.farm_filter = ([], None, None, [])  # type: ignore[attr-defined]
     assert sb.buff_now(me, 1e9)                      # a farm keeps its buffs up
     sb.buff_tried.clear()
     b.following = "Friend"
