@@ -35,7 +35,9 @@ bot ("auto" in the profile's skill list). Never, emergency-only and whenever-rea
 Rules (each skill gets at most one):
   every_fight      pressed in every fight whenever it is ready and not still on us.
   struck           pressed in a fight once a monster is striking at us.
-  struck_hurt      the same, but only under `below` % HP or with `pack` monsters striking.
+  struck_hurt      the same, but only under `below` % HP, or with `pack` monsters striking once HP is
+                   under PACK_HURT % (a pack whose blows do nothing is no reason: 29-33 a hit on an
+                   Elf's 186,000 HP sent Magic Shield up 4 times in a night).
   last_resort      pressed in a fight only under `below` % HP (a guard that stops us fighting).
 A skill outside the global cooldown (Scorch, Concentrated Will) is pressed while that cooldown runs,
 so it never takes an attack's place; the others between two attacks.
@@ -76,6 +78,7 @@ LONG_FIGHT_ONLY = Use("long_fight_only")
 PACK_ONLY = Use("pack_only")
 NEVER_FARM = Use("never_farm")
 PACK_HITS = 2            # pack_only: the monsters an area attack must be about to hit
+PACK_HURT = 90           # struck_hurt: % HP under which its pack of strikers counts
 
 
 def struck_hurt(below: int, pack: int) -> Use:
