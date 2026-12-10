@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+**Each automatic action where it belongs**
+
+- Stuck again and again, the bot no longer leaves the map by its exit or its hearthstone in a dungeon or a
+  wedding hall (the day's visit was lost), while following a player, or in a town (a crowd at an NPC during a
+  tool). There it only pushes and walks elsewhere on the map.
+- Long buffs (a Hunter's auras, 2 minutes with a 5-minute cooldown) go up between fights only on the farm, at a
+  dungeon's door, or following a player who asked for them. A tool at an NPC (a player's Hunter put up both auras
+  while breaking gems), the end of every run, gathering, a script's talk or walk and town after a flight no
+  longer spend them before the farm; any fight still puts them up.
+- A chest hunt walks as a trip but on the farm map: a boss coming still stops it, and a lost fight may still flee.
+- Private-message requests wait for the fight to end (a wait logged out, a come walked off between two attacks).
+- With a menu of ours open, no skill is chosen at all: the page turned and a buff or a dispel was booked as tried
+  though nothing was pressed, so the dispel could be taken for refused.
+- Low HP with nothing striking and HP not falling (after a fight, back from a respawn) no longer spends an
+  emergency shield or a big heal of minutes: potions and the quick heal do.
+- The wait away from a boss runs the experience card the trip there paused. Running out of potions stops only a
+  farm (no longer a tool that stores or sells them). The repair reads no sheet while a menu of ours is open and
+  spends no toolbox while the experience loser dies on purpose. An item used by the arrow keys no longer browses
+  a menu of ours.
+- No corpse harvest in a timed experience dungeon (its minutes are its kills). A follower that fights keeps its
+  pet out; one that only heals leaves it in.
+- A farm that stops on its way (a death, a stop, a trip that fails) no longer leaves its own state set for the rest
+  of the run; a survey, a follow's buffs-on and a dungeon held inside a trip put theirs back too.
+
 **A shield for a pack that hurts**
 
 - Elf and Witcher: Magic Shield and Undying Resolve no longer go up just because three monsters strike at us:
