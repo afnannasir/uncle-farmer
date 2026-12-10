@@ -11,8 +11,10 @@
   the bot they went off, read at once after a Shadow Steps on a walk. It was pressed again during its
   cooldown (19 of a night's 47 presses).
 - Assassin: combos come back by themselves, about one a second (measured), and the bar was full in a quarter
-  of a night's readings: Rapid Sting now goes whenever it is up with its own 8 combos (16 were kept before),
-  and Blade Fury Dance with the combos there are (the game takes it with fewer, tried in game: 14). Its own
+  of a night's readings: Rapid Sting now goes whenever it is up with 3 combos or more (16 were kept before;
+  tried in game, it hits about as hard with 3 as with 8), so Kidney Strike's critical window opens from 3 combos
+  too (8 before: the bar would seldom get there), and Blade Fury Dance with the combos there are
+  (the game takes it with fewer, tried in game: 14). Its own
   spend no longer cuts its own cooldown (Shadow of Erosion; not measured). Puncture still waits for 20: its
   debuff grows with the combos. Relentless Slash's +30% is counted for 4 s, as measured (it was 10), and the
   skill data no longer says it heals.

@@ -59,7 +59,7 @@ def test_the_assassin_rules_the_player_agreed_to() -> None:
     assert a.use("Sap") == a.use("Void Shift") == classplay.NEVER_FARM
     assert a.use("Blade Fury Dance") == classplay.AUTO                    # the Assassin's order keeps it for 3
     assert a.sounds == {"Shadow Steps": STEPS, "Shadow Cloak": CLOAK}
-    assert a.combo_least == {"Blade Fury Dance": 1}
+    assert a.combo_least == {"Blade Fury Dance": 1, "Rapid Sting": 3}
     assert a.play is assassin.Play
     assert all(not p.combo_least for c, p in classplay.PLAYS.items() if c != "Assassin")
 
@@ -114,7 +114,7 @@ def test_relentless_slashs_streak_lasts_four_seconds(clock: Clock) -> None:
 @pytest.mark.parametrize(("skill", "have", "ok"), [
     ("Blade Fury Dance", 5, True), ("Blade Fury Dance", 0, False),
     ("Puncture", 4, False), ("Puncture", 19, False), ("Puncture", 20, True),     # its 20: see classplay
-    ("Rapid Sting", 5, False), ("Rapid Sting", 8, True),        # its damage under 8 not measured: 8 still
+    ("Rapid Sting", 2, False), ("Rapid Sting", 3, True), ("Rapid Sting", 8, True),   # from 3: tried in game
 ])
 def test_a_skill_goes_with_the_combos_the_game_takes_it_with(clock: Clock, skill: str, have: int, ok: bool) -> None:
     _g, _b, sb = book(clock, ASSASSIN_KEYS + ["Puncture"], profile={"points_key": "t"})

@@ -289,7 +289,7 @@ ASSASSIN = ClassPlay(       # studies: reponses 2026-12-09-etude-assassin-theori
     uses={
         # attacks: the Assassin's own order (assassin.Play) first, then the general picker
         "Blade Strike": AUTO,          # base attack
-        "Rapid Sting": AUTO,           # 8 combos (fewer go too, their damage not measured yet)
+        "Rapid Sting": AUTO,           # 0-8 combos: from 3 (combo_least), as hard as with 8 or nearly
         "Relentless Slash": AUTO,      # 8 combos, back on a critical hit
         "Kidney Strike": AUTO,         # the critical window, opened by the Assassin's order
         "Leap Gouge": AUTO,            # the same window from 15-20 yards (leap_for)
@@ -317,10 +317,12 @@ ASSASSIN = ClassPlay(       # studies: reponses 2026-12-09-etude-assassin-theori
     combos=(
         {"talent": "Shadow of Erosion", "spend_cd": "Blade Fury Dance"},
     ),
-    # tried in game: Blade Fury Dance went with 14 combos (and took them all). Not Puncture, though its text
+    # tried in game (2026-12-10): Blade Fury Dance went with 14 combos and took them all (with 22 it took 20);
+    # Rapid Sting went with 3-6 and took them all, 26,100 with 3 and 27,500-29,800 with 4-6 against a night's
+    # median of 30,600 with 8 or more: 3 is the fewest tried. Not Puncture, though it went with 5 and its text
     # says 4-20: its debuff grows with the combos (1% defence for every 4), a weak one would hold a strong one
     # back for its whole time, and with 4 it would eat the combos of Kidney Strike's critical window
-    combo_least={"Blade Fury Dance": 1},
+    combo_least={"Blade Fury Dance": 1, "Rapid Sting": 3},
 )
 
 # The other classes: how they fight and what they gather. Their skills keep the general rules,
