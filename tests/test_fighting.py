@@ -1536,7 +1536,8 @@ def test_fight_takes_the_other_monster_its_walk_stopped_for() -> None:
     b._fight(monster(-1, x=120.0))
     assert b.walked == []                    # the near() stop happened inside walk_to
     assert b.selects == [-2] and b.hit_calls == [-2]
-    assert b.field_record["moved_to"] == -2 and "why" not in b.field_record and "reach_at" in b.field_record
+    assert b.field_record["moved_to"] == b.field_record["stopped_for"] == -2
+    assert "why" not in b.field_record and "reach_at" in b.field_record
 
 
 def test_the_walk_turns_to_a_nearer_monster_that_attacks_us() -> None:
@@ -1562,7 +1563,7 @@ def test_the_walk_turns_to_a_nearer_monster_that_attacks_us() -> None:
     b._fight(monster(-1, x=140.0))
     assert walks == [(140.0, 100.0), (105.5, 100.0)]  # turned to it, then walked up to it
     assert b.selects == [-2] and b.hit_calls == [-2]
-    assert b.field_record["moved_to"] == -2
+    assert b.field_record["moved_to"] == b.field_record["stopped_for"] == -2
     assert any("attacks us on the way - fighting it first" in line for line in b.lines)
 
 

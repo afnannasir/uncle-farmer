@@ -1115,7 +1115,7 @@ class SkillBook:
         before = self.points(t) if t > self.pts_at else None
         if before is not None and info.get("combo_cost") and name in self.class_play.combo_least:
             # a "0-20 combos" skill that went with fewer took what there was, not its 20: the combos left
-            # and Shadow of Erosion's cut of Blade Fury Dance's cooldown go by what it really took
+            # go by what it really took
             info = dict(info, combo_cost=min(int(info["combo_cost"]), before))
         self._count_points(name, t, info, touched, crit)
         self.used[name] = t
@@ -1934,8 +1934,9 @@ class SkillBook:
     def _trouble_choice(self, v: _PickView) -> Skill | None:
         choice = None
         if v.hp_share < self.b.p.get("defend_below", 40):
-            choice = v.first("defensive", lambda s: self.shield(s) == "free" or (self.shield(s) == "attack"
-                                                                                 and v.hp_share < 30))
+            # (a magic-only shield: in emergency(), after the others and the big heals)
+            choice = v.first("defensive", lambda s: not self.magic_only(s) and (
+                self.shield(s) == "free" or (self.shield(s) == "attack" and v.hp_share < 30)))
         if not choice and v.near_me and v.hp_share < 60 and self.class_play.style == "ranged":
             choice = v.first("mobility", lambda s: "jump backward" in s.get("text", "").lower())
         return choice

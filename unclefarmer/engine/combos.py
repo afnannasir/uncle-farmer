@@ -240,7 +240,11 @@ class Combos:
         spent = info.get("combo_cost") or 0
         if spent:
             for r in self.of("spend_cd"):
-                self.book.cut_cooldown(r["spend_cd"], spent)
+                # not the skill's own spend (Blade Fury Dance's): whether the game takes it off the cooldown
+                # the cast just started is not measured (one cast in a night), and a cut too many makes it
+                # look ready early, pressed and refused
+                if r["spend_cd"] != name:
+                    self.book.cut_cooldown(r["spend_cd"], spent)
         return prev
 
     def _critical(self, name: str, t: float, attack: bool) -> None:

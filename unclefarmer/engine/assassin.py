@@ -9,7 +9,7 @@ windows, and Relentless Slash crit 49% of the time inside them.
 
 So Relentless Slash is never free: at half the hits critical it costs about 4 combos for some
 35,000 (its +30% a cast builds up), the best use of a combo; Rapid Sting costs 8 for about 42,500,
-with its own 6 s cooldown, so it goes whenever it is up with its 8 (RAPID_KEEP): combos come back by
+with its own 6 s cooldown, so it goes whenever it is up and its 8 are there: combos come back by
 themselves, about one a second (measured in game), and a full bar wastes them; Blade
 Fury Dance hit 110,000-280,000 a cast on a pack; Fan of Knives costs no combos at all.
 
@@ -18,9 +18,8 @@ The order (pick), after the player's own "whenever ready" skills:
      dies before it pays and no other monster is there to take the rest;
   2. a long fight: Puncture and Slit Throat when they are not on the target;
   3. three or more monsters round us: Blade Fury Dance; two or more in its arc: Fan of Knives;
-  4. Rapid Sting when it is up and RAPID_KEEP combos are there (its own 8), or
-     with no T-key reading;
-  5. Relentless Slash, else Rapid Sting.
+  4. Rapid Sting when it can go (up, and its own 8 combos there or no T-key reading), else
+     Relentless Slash: no combos are kept back for Relentless Slash.
 Then the usual picker (Blade Strike).
 
 Combos are saved for Shriek only for HOLD_MOST seconds in a row: if the bar never gets to 20 (a
@@ -85,9 +84,6 @@ KIDNEY_COMBOS = 8        # combos at hand for a critical window to be worth open
 KIDNEY_HP = 25           # % HP under which a lone monster dies before the window pays
 KNIVES_HITS = 2          # monsters in Fan of Knives' arc for it to beat a single hit
 FURY_HITS = 3            # monsters round us for Blade Fury Dance (110,000-280,000 a cast on a pack)
-RAPID_KEEP = 8           # combos for Rapid Sting when it is up: its own 8. Combos come back by themselves
-                         # (~1 a second, measured) and the bar was full in a quarter of a night's readings:
-                         # keeping 8 more for Relentless Slash only lost them
 HOLD_MOST = 20.0         # seconds in a row combos are saved for Piercing Shriek...
 HOLD_REST = 20.0         # ... then spent this long before saving again
 LEAP_FROM = 15.0         # yards: nearer, walking up and Kidney Strike open the same critical hits
@@ -204,12 +200,10 @@ class Play:
         knives = have.get(KNIVES)
         if knives is not None and v.area_hits(knives) >= KNIVES_HITS:
             return knives
-        rapid = have.get(RAPID)
-        if rapid is not None and RELENTLESS in have:
-            points = self.book.points(now)
-            if points is None or points >= RAPID_KEEP:
-                return rapid
-        return have.get(RELENTLESS) or rapid
+        # Rapid Sting whenever it can go (in `have`: up, its own 8 there): combos come back by themselves
+        # (~1 a second, measured) and the bar was full in a quarter of a night's readings, so keeping 8 more
+        # for Relentless Slash (16, before) only lost them
+        return have.get(RAPID) or have.get(RELENTLESS)
 
     @staticmethod
     def _lasts(v: View) -> bool:

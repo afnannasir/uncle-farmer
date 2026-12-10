@@ -137,14 +137,13 @@ def test_a_window_doubles_the_critical_hits_and_forces_nothing(clock: Clock) -> 
 
 def test_rapid_sting_whenever_it_can_go_else_relentless_slash(clock: Clock) -> None:
     # Combos come back by themselves (~1 a second, measured) and a night's bar was full a quarter of the
-    # time: Rapid Sting goes with its own 8 (RAPID_KEEP), no longer kept for 16
+    # time: Rapid Sting goes with its own 8, no longer kept for 16
     kit = ["Blade Strike", "Relentless Slash", "Rapid Sting"]
-    assert assassin.RAPID_KEEP == 8
-    _b, sb = book(clock, kit, points=assassin.RAPID_KEEP)
+    _b, sb = book(clock, kit, points=8)
     assert picked(sb) == "Rapid Sting"                               # its own 8: it goes first
     _b, sb = book(clock, kit, points=12)
     assert picked(sb) == "Rapid Sting"                               # (16 were kept before)
-    _b, sb = book(clock, kit, points=assassin.RAPID_KEEP - 1)
+    _b, sb = book(clock, kit, points=7)
     assert picked(sb) == "Blade Strike"                              # 7: neither spender can go
     _b, sb = book(clock, kit, points=20)
     sb.used["Rapid Sting"] = clock.now                               # on its 6 s cooldown
@@ -382,8 +381,13 @@ def speed_bot(monkeypatch: pytest.MonkeyPatch, clock: Clock, x: float) -> tuple[
 
 def test_shadow_steps_starts_a_walk_to_a_far_monster(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
     b, keys = speed_bot(monkeypatch, clock, 120.0)                   # 20 yards
+    sb = b.skillbook
+    assert sb is not None
+    heard: list[str] = []
+    monkeypatch.setattr(sb, "hear_press", heard.append)
     b._speed_to(b.snap()["entities"][0])
     assert len(keys) == 1 and any("Shadow Steps to reach Wolf" in line for line in b.lines)
+    assert heard == ["Shadow Steps"]                                 # its sound read at once, not at the next fight
 
 
 def test_no_shadow_steps_near_on_a_beast_or_for_another_class(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:

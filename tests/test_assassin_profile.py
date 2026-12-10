@@ -7,6 +7,7 @@ and a magic-only shield last in an emergency."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -58,7 +59,7 @@ def test_the_assassin_rules_the_player_agreed_to() -> None:
     assert a.use("Sap") == a.use("Void Shift") == classplay.NEVER_FARM
     assert a.use("Blade Fury Dance") == classplay.AUTO                    # the Assassin's order keeps it for 3
     assert a.sounds == {"Shadow Steps": STEPS, "Shadow Cloak": CLOAK}
-    assert a.combo_least == {"Blade Fury Dance": 1, "Puncture": 4}
+    assert a.combo_least == {"Blade Fury Dance": 1}
     assert a.play is assassin.Play
     assert all(not p.combo_least for c, p in classplay.PLAYS.items() if c != "Assassin")
 
@@ -112,7 +113,7 @@ def test_relentless_slashs_streak_lasts_four_seconds(clock: Clock) -> None:
 
 @pytest.mark.parametrize(("skill", "have", "ok"), [
     ("Blade Fury Dance", 5, True), ("Blade Fury Dance", 0, False),
-    ("Puncture", 3, False), ("Puncture", 4, True),
+    ("Puncture", 4, False), ("Puncture", 19, False), ("Puncture", 20, True),     # its 20: see classplay
     ("Rapid Sting", 5, False), ("Rapid Sting", 8, True),        # its damage under 8 not measured: 8 still
 ])
 def test_a_skill_goes_with_the_combos_the_game_takes_it_with(clock: Clock, skill: str, have: int, ok: bool) -> None:
@@ -121,13 +122,6 @@ def test_a_skill_goes_with_the_combos_the_game_takes_it_with(clock: Clock, skill
     assert sb.play is not None
     sb.play.spend_until = clock.now + 999                          # (not saving for Piercing Shriek)
     assert sb.affordable(sb.skill(skill) or {"name": skill}, clock.now) is ok
-
-
-def test_another_classs_costs_are_as_before(clock: Clock) -> None:
-    _g, _b, sb = book(clock, ["Bash", "Execute"], profile={"points_key": "t"})
-    sb.pts, sb.pts_at, sb.pts_delta = 5, clock.now, 0
-    execute = sb.skill("Execute") or {}
-    assert sb.affordable(execute, clock.now) is (5 >= sb.cost(execute))
 
 
 # ---------------------------------------------------------------- A2: the silent Shadow Steps
@@ -311,9 +305,11 @@ def test_the_pet_rule_keeps_a_fight_the_walk_moved_to(monkeypatch: pytest.Monkey
     straight_walk(b)
     b.count_kills(b.snap())
     f = fight_on(b, ghost)
-    b.field_record = {"id": -99, "moved_to": -45}       # the farm picked the Undead; the walk stopped for the ghost
-    assert b._pet_needs_us(f) is False                  # the ghost first, the Undead next
-    b.field_record = {"id": -12, "moved_to": -45}       # picked another one: the pet rule as before
+    b.field_record = {"id": -99, "moved_to": -45, "stopped_for": -45}   # the farm picked the Undead; the walk
+    assert b._pet_needs_us(f) is False                  # stopped for the ghost: the ghost first, the Undead next
+    b.field_record = {"id": -99, "moved_to": -45}       # our hits landed on the ghost instead: it leaves us and
+    assert b._pet_needs_us(f) is True                   # the pet alone, the Undead bites the pet - that one now
+    b.field_record = {"id": -12, "moved_to": -45, "stopped_for": -45}   # picked another one: as before
     assert b._pet_needs_us(f) is True
     b.field_record = None
     assert b._pet_needs_us(f) is True
@@ -330,7 +326,8 @@ def test_a_stun_left_behind_by_an_ended_walk_doesnt_age_the_next_one(wclock: Wal
 
 
 def test_a_fury_with_fewer_combos_counts_what_it_took(clock: Clock) -> None:
-    # Shadow of Erosion: a second off Blade Fury Dance's cooldown per combo spent - 9 spent, not its 20
+    # Blade Fury Dance went with 9: all 9 went, not its 20. Shadow of Erosion (a second off its cooldown per combo
+    # spent) cuts nothing on its own cast (not measured); a Relentless Slash's 8 cut 8
     _g, _b, sb = book(clock, ASSASSIN_KEYS, profile={"points_key": "t"})
     cut: list[tuple[str, float]] = []
     sb.cut_cooldown = lambda name, seconds: cut.append((name, seconds))   # type: ignore[method-assign]
@@ -339,5 +336,155 @@ def test_a_fury_with_fewer_combos_counts_what_it_took(clock: Clock) -> None:
     sb.pts, sb.pts_at, sb.pts_delta = 9, clock.now - 0.5, 0
     sb._fold_cast({"t": int(clock.now * 1000), "caster": 1, "skill": "Level 3 Blade Fury Dance",
                    "hits": [[-5, 3, 30000]]}, 1)
-    assert cut == [("Blade Fury Dance", 9)]
+    assert cut == []
     assert sb.points(clock.now) == 0                            # all 9 went
+    sb._fold_cast({"t": int(clock.now * 1000) + 10, "caster": 1, "skill": "Level 3 Relentless Slash",
+                   "hits": [[-5, 3, 30000]]}, 1)
+    assert cut == [("Blade Fury Dance", 8)]
+
+
+# ---------------------------------------------------------------- from the reviews
+def test_another_class_still_needs_its_whole_cost(clock: Clock) -> None:
+    # no combo_least for the Warrior: Execute (100 rage) waits for its 100, as before
+    _g, _b, sb = book(clock, ["Bash", "Execute"], profile={"points_key": "t"})
+    execute = sb.skill("Execute") or {}
+    assert sb.cost(execute) == 100
+    sb.pts, sb.pts_at, sb.pts_delta = 99, clock.now, 0
+    assert sb.affordable(execute, clock.now) is False
+    sb.pts = 100
+    assert sb.affordable(execute, clock.now) is True
+
+
+def test_a_big_heal_goes_before_shadow_cloak(clock: Clock) -> None:
+    # (a made-up book: an Assassin has no heal; the order is the general emergency's)
+    _g, _b, sb = book(clock, ["Blade Strike", "Shadow Cloak"], profile={"emergency_below": 50})
+    cloak = sb.skill("Shadow Cloak") or {}
+    totem = dict(cloak, name="Spring", role="heal", text="summon a healing totem for 10 seconds", targets=5,
+                 key="z", still="z")
+    totem.pop("cast", None)
+    assert combat.SkillBook.big_heal(totem) and not combat.SkillBook.magic_only(totem)
+    sb.slots[0].append(totem)
+    got = sb.emergency(me(30000), clock.now)
+    assert got is not None and got[1] == "Spring"
+
+
+def test_trouble_never_picks_a_magic_only_shield(clock: Clock) -> None:
+    _g, _b, sb = book(clock, ["Blade Strike", "Shadow Cloak"], profile={"defend_below": 40})
+    cloak = dict(sb.skill("Shadow Cloak") or {}, role="defensive")
+    wall = dict(cloak, name="Wall", text="reduce 30% of all damage taken for 5 seconds")
+
+    class View:
+        hp_share, near_me = 20.0, False
+
+        def __init__(self, skills: list[dict[str, Any]]) -> None:
+            self.skills = skills
+
+        def first(self, role: str, cond: Callable[[dict[str, Any]], bool]) -> dict[str, Any] | None:
+            return next((s for s in self.skills if s.get("role") == role and cond(s)), None)
+
+    assert sb._trouble_choice(View([cloak])) is None            # type: ignore[arg-type]  (emergency's, last)
+    got = sb._trouble_choice(View([cloak, wall]))               # type: ignore[arg-type]
+    assert got is not None and got["name"] == "Wall"
+
+
+class SpeedWalker(walking.WalkingMixin):
+    """Just what _speed_up asks before a long walk."""
+
+    def __init__(self, clock: Clock, sb: SkillBook) -> None:
+        self.clock = clock                                      # type: ignore[assignment]
+        self.skillbook = sb
+        self.in_fight = self.walk_only = False
+        self.pressed: list[str] = []
+        self.logs: list[str] = []
+
+    def dialog(self) -> dict[str, Any]:
+        return {}
+
+    def key(self, k: str, ms: int = 60) -> None:
+        self.pressed.append(k)
+
+    def log(self, line: str, speak: bool = False) -> None:
+        self.logs.append(line)
+
+
+def test_a_long_walks_shadow_steps_is_heard_at_once(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    _g, _b, sb = book(clock)
+    heard: list[str] = []
+    monkeypatch.setattr(sb, "hear_press", heard.append)
+    def no_beasts(bot: object) -> list[dict[str, Any]]:
+        return []
+    monkeypatch.setattr(walking.beasts, "owned", no_beasts)
+    w = SpeedWalker(clock, sb)
+    w._speed_up((0, 0), [(60, 0)])
+    assert len(w.pressed) == 1 and heard == ["Shadow Steps"]
+    assert any("Shadow Steps for a long walk" in line for line in w.logs)
+
+
+def test_walk_stuck_past_a_long_stun_counts_a_stuck(wclock: WalkClock, fields: list[dict[str, Any]]) -> None:
+    b = StuckBot(wclock, speed=0)
+    assert b._walk_stuck((9, 9)) is False                       # a fresh stun: no stuck
+    for _ in range(9):                                          # speed 0 read every second, 9 s in a row
+        wclock.advance(1.0)
+        b._stun_pause({"speed": 0}, wclock.now)
+    assert b._walk_stuck((9, 9)) is False                       # (returns False after its step aside)
+    assert b.stuck_in_a_row == 1 and len(b.keys) == 1           # past STUN_MOST: a stuck, stepped aside
+    assert [f["kind"] for f in fields] == ["stun"]              # still the one stun
+
+
+def test_a_long_block_is_not_paused_again_after_a_step_aside(wclock: WalkClock,
+                                                             fields: list[dict[str, Any]]) -> None:
+    w = StunWalker(wclock, walk_steps(), stun=(wclock.now + 0.5, wclock.now + 600))
+    assert w.walk_axis(0, 10.0) == "stuck"                      # 7 s paused, then a stuck
+    wclock.advance(3.0)                                         # a fight, a step aside: still at 0
+    began = wclock.now
+    assert w.walk_axis(0, 10.0) == "stuck"
+    assert wclock.now - began < 3.0                             # counted at once, not 7 s more
+    assert len(fields) == 1                                     # no second "stun" line
+    assert not w._stunned_now()
+
+
+def test_an_earlier_walks_reading_adds_nothing_to_a_new_walk(wclock: WalkClock,
+                                                             fields: list[dict[str, Any]]) -> None:
+    w = StunWalker(wclock, walk_steps(), stun=None)
+    w._stun_pause({"speed": 0}, wclock.now)                     # the last walk ended inside a stun
+    began = wclock.now + 0.8                                    # the next one began 0.8 s later
+    assert w._stun_pause({"speed": 0}, began + 0.04, began) == pytest.approx(0.04)   # not 0.84
+    assert w._stun_pause({"speed": 0}, began + 0.08, began) == pytest.approx(0.04)
+    assert w._stun_pause({"speed": 0}, began - 5.0, began) == 0.0    # never a negative pause
+
+
+def test_stunned_now_follows_the_stun(wclock: WalkClock, fields: list[dict[str, Any]]) -> None:
+    w = StunWalker(wclock, walk_steps(), stun=None)
+    assert not w._stunned_now()
+    w._stun_pause({"speed": 0}, wclock.now)
+    assert w._stunned_now()                                     # walk_to: no attempt spent on it
+    wclock.advance(walking.WalkingMixin.STUN_GAP + 0.1)
+    assert not w._stunned_now()                                 # no reading for a while: not known stunned
+    w._stun_pause({"speed": 3960}, wclock.now)
+    assert not w._stunned_now()
+
+
+def test_a_window_is_still_closed_while_stunned(wclock: WalkClock, fields: list[dict[str, Any]]) -> None:
+    w = StunWalker(wclock, walk_steps(), stun=(wclock.now + 0.5, wclock.now + 3.5))
+    during: list[float] = []
+
+    def clear_popups(force: bool = False) -> bool:
+        if w.stun is not None and w.stun[0] <= wclock.now < w.stun[1]:
+            during.append(wclock.now)
+        return False
+    w.clear_popups = clear_popups                               # type: ignore[method-assign]
+    assert w.walk_axis(0, 10.0) == "arrived"
+    assert len(during) > 5                                      # every round of the stun, not after it
+
+
+def test_a_stuns_field_line_names_the_cast_that_struck_us(wclock: WalkClock, fields: list[dict[str, Any]]) -> None:
+    from unclefarmer.engine import fieldnotes
+    w = StunWalker(wclock, walk_steps(), stun=None)
+    notes = fieldnotes.Struck()
+    notes.last = (wclock.now - 0.2, "Scare", "evil spirit")
+    w.struck_notes = notes                                      # type: ignore[attr-defined]
+    w._stun_pause({"speed": 0, "x": 4.0, "y": 7.0}, wclock.now)
+    [line] = fields
+    assert line["kind"] == "stun" and line["at"] == [4.0, 7.0]
+    assert line["struck_skill"] == "Scare" and line["struck_by"] == "evil spirit"
+    assert line["struck_ago"] == pytest.approx(0.2)

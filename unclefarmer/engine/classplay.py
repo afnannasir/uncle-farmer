@@ -317,8 +317,10 @@ ASSASSIN = ClassPlay(       # studies: reponses 2026-12-09-etude-assassin-theori
     combos=(
         {"talent": "Shadow of Erosion", "spend_cd": "Blade Fury Dance"},
     ),
-    # tried in game: Blade Fury Dance went with 14 combos (and took them all); Puncture's text says 4-20
-    combo_least={"Blade Fury Dance": 1, "Puncture": 4},
+    # tried in game: Blade Fury Dance went with 14 combos (and took them all). Not Puncture, though its text
+    # says 4-20: its debuff grows with the combos (1% defence for every 4), a weak one would hold a strong one
+    # back for its whole time, and with 4 it would eat the combos of Kidney Strike's critical window
+    combo_least={"Blade Fury Dance": 1},
 )
 
 # The other classes: how they fight and what they gather. Their skills keep the general rules,

@@ -11,16 +11,19 @@
   the bot they went off, read at once after a Shadow Steps on a walk. It was pressed again during its
   cooldown (19 of a night's 47 presses).
 - Assassin: combos come back by themselves, about one a second (measured), and the bar was full in a quarter
-  of a night's readings: Rapid Sting now goes with its own 8 combos instead of 16; Blade Fury Dance goes with
-  the combos there are and Puncture from 4 (the game takes them with fewer, tried in game). Relentless Slash's
-  +30% is counted for 4 s, as measured (it was 10).
+  of a night's readings: Rapid Sting now goes whenever it is up with its own 8 combos (16 were kept before),
+  and Blade Fury Dance with the combos there are (the game takes it with fewer, tried in game: 14). Its own
+  spend no longer cuts its own cooldown (Shadow of Erosion; not measured). Puncture still waits for 20: its
+  debuff grows with the combos. Relentless Slash's +30% is counted for 4 s, as measured (it was 10), and the
+  skill data no longer says it heals.
 - Every class: on a walk, a monster's stun (the game's walking speed at 0, measured right after Scare, Sigh of
   Death or Pester) is no longer taken for a stuck: no step aside at random (45 in 45 minutes on a ghost map).
-  Past 7 s in a row, a stop counts as before. Each stun goes to the field log.
+  Past 7 s in a row, a stop counts as before, and so does the next walk while the speed stays 0. A stun costs
+  the walk none of its attempts, and windows are still closed during it. Each stun goes to the field log.
 - Every class: when the walk to the pet's attacker stops for another monster in reach, that one is fought
   first; the pet rule no longer sends the bot back and forth between the two.
 - Every class: in an emergency, a shield against magic damage only (Shadow Cloak) comes after the other shields
-  and the big heals.
+  and the big heals; under "defend below" it is not used.
 
 **The Hunter's profile, and bosses watched during fights and walks**
 
