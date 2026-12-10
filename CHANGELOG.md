@@ -11,7 +11,8 @@
   Ignition. Their only cast report carries the game's burn mark, which the fight took for a burn's tick and left
   out (115 of a night's 127 Pyroblasts): the attack after Ignition was pressed for a whole burst and then set
   aside as refused, and a Pyroblast's critical hit never counted for Blazing Combo. The results already counted
-  them. A channelled Pyroblast's reports are left as before.
+  them. Only these four attacks of the Elf, which were measured, and only a report coming right after the
+  press; a channelled Pyroblast and every other class are left as before.
 
 **A shield for a pack that hurts**
 

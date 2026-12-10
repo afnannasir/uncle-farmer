@@ -18,7 +18,7 @@ What a rule can say, with the texts that ask for it:
             Combo, Crisp Wisdom, Wisdom, Dead Toxin Surge, Divine Nova itself): pressed next.
   before    this one goes first when the other is about to be pressed: Aimed Shot's 22% for the
             attack after it is spent on Rapid Arrows or Marked Shot, not on Arcane Shot.
-  release   spend what builders built: Ignition once Pyroblast and Blazing Storm made 3 fire
+  release   spend what builders built: Ignition once Pyroblast and Blazing Storm made 5 fire
             elements (the rule's "at"; "cap": the most that can be built).
   filler    in place of the base attack: Ice Arrow, whose Ice Spikes add 20% each to Ice Lance.
   gcd       after this skill the global cooldown is shorter (Leap Slash halves it).

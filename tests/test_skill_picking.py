@@ -624,6 +624,34 @@ def test_the_attack_after_ignition_is_cast_though_its_report_lays_a_burn(
     assert sb.press_confirmed and attack not in sb.pending and sb.used.get(attack) == clock.now
 
 
+def test_a_press_left_waiting_never_takes_a_much_later_burn_marked_report(
+    clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]],
+) -> None:
+    """A press whose report never came (refused, lost) stays waiting: a burn-marked report seconds later
+    is not its cast."""
+    sb, _snap, mob = elf_ignition
+    sb.target_id = mob["id"]
+    impact = sb.skill("Fire Impact")
+    assert impact is not None
+    sb.pressed(dict(impact, page=0), clock.now)
+    clock.advance(10.0)
+    _report(sb, clock, "Fire Impact", mob["id"], 13, 50082)
+    assert "Fire Impact" not in sb.used and not sb.press_confirmed
+
+
+def test_another_class_s_burn_marked_report_stays_a_tick(clock: Clock) -> None:
+    """Measured on the Elf only: a Warrior's bleed (Rupture) keeps the old reading, its marked report a tick."""
+    sb = combat.SkillBook(as_parts(Bot(Game(clock, ["Bash", "Rupture"]))))
+    assert sb.cls != "Elf"
+    rupture = sb.skill("Rupture")
+    assert rupture is not None
+    sb.target_id = -5
+    sb.pressed(dict(rupture, page=0), clock.now)
+    clock.advance(0.3)
+    _report(sb, clock, "Rupture", -5, 11, 4000)
+    assert "Rupture" in sb.pending and "Rupture" not in sb.used and not sb.press_confirmed
+
+
 def test_a_heal_over_time_report_never_passes_for_a_cast(
     clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]],
 ) -> None:

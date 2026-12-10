@@ -21,6 +21,10 @@ CHANNEL_SKILLS = (BLAZING_STORM, PYROBLAST)
 ELF_ATTACKS = ("Fireball", FIRE_IMPACT, "Fire Surge", *CHANNEL_SKILLS, IGNITION, "Sear", "Magma", "Dragon's Breath")
 RELEASE_AT = 5  # fire elements Ignition waits for: all of them (measured 2026-12-10: 5 burn far more than 3, no kill lost)
 FIRE_ELEMENT_CAP = 5
+# The Elf's attacks whose own cast report was seen carrying the burn mark (result & 8), one report per press
+# with a whole hit (measured 2026-12-10, an Elf's night: 115 of 127 instant Pyroblasts, every Blazing Storm,
+# the Fire Impact or Fireball pressed after Ignition). Only these, only the Elf: no other class was measured.
+BURN_MARKED_CASTS = ("Fireball", FIRE_IMPACT, PYROBLAST, BLAZING_STORM)
 
 ELF_RULES: tuple[Rule, ...] = (
     {"talent": None, "release": (IGNITION, (PYROBLAST, BLAZING_STORM)), "at": RELEASE_AT, "cap": FIRE_ELEMENT_CAP},

@@ -1092,7 +1092,7 @@ class SkillBook:
         raw: list[list[int]] = c.get("hits", [])
         direct = [hit for hit in raw if len(hit) >= 2 and not hit[1] & 24]
         if raw and not direct:
-            if not self._answers_press(name):
+            if not self._answers_press(name, t):
                 return
             direct = [hit for hit in raw if len(hit) >= 2 and not hit[1] & 16]
             if not direct:
@@ -1137,13 +1137,16 @@ class SkillBook:
         if self.play is not None:
             self.play.cast(name, t, crit)
 
-    def _answers_press(self, name: str) -> bool:
+    def _answers_press(self, name: str, t: float) -> bool:
         """Is a report of `name` whose hits all carry the burn mark (8) the answer to our press of it?
-        Yes while that press waits for its report, for a skill with no channel or one pressed without
-        its channel (Blazing Combo's instant Pyroblast). A channel's own ticks (a channelled Pyroblast
-        never measured: it may report ticks before its cast) and a report with no press waiting stay
-        ticks."""
-        if name not in self.pending:
+        Only what was measured (elf_combos.BURN_MARKED_CASTS, the Elf alone), only while that press
+        waits and soon after it (a press left waiting can't take a much later report), and for a
+        channel only when it went without its channel (Blazing Combo's instant Pyroblast): a
+        channelled one was never measured. Anything else stays a tick, as before."""
+        if self.cls != "Elf" or name not in elf_combos.BURN_MARKED_CASTS:
+            return False
+        sent = self.pending.get(name)
+        if sent is None or not 0 <= t - sent <= BURST_MAX + PENDING_CAST_WINDOW:
             return False
         x = self.skill(name) or {}
         if x.get("cast") or name in self.class_play.combo_channels:
@@ -1793,8 +1796,8 @@ class SkillBook:
 
     def pressed(self, choice: Skill, now: float) -> None:
         if choice["name"] in self.class_play.combo_channels:
-            # was it pressed without its channel (instant)? Its own report may then carry the burn mark
-            # (_answers_press), as one with a channel's ticks may not
+            # was it pressed without its channel (instant)? Only then is its burn-marked report taken for
+            # its cast (_answers_press): a channelled one was never measured
             instant: dict[str, bool] = self.__dict__.setdefault("instant_press", {})
             instant[choice["name"]] = bool(self.available_to_channel_without_penalty)
             self.available_to_channel_without_penalty = False
