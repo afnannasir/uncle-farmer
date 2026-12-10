@@ -627,7 +627,7 @@ def test_whenever_ready_and_unaffordable_and_emergency_come_first(clock: Clock, 
     monkeypatch.setattr(sb, "affordable", broke)
     assert sb.class_press(me(), clock.now, (False, 1)) is None
     _g, _b, sb = book(clock, ["Fireball", "Critical Blaze"])
-    def bad_moment(me: dict[str, Any], now: float) -> tuple[str, str]:
+    def bad_moment(me: dict[str, Any], now: float, fighting: bool = False) -> tuple[str, str]:
         return ("k", "Formless")
     monkeypatch.setattr(sb, "emergency", bad_moment)
     assert sb.support(me(), clock.now, fight=(False, 1)) == ("k", "Formless")

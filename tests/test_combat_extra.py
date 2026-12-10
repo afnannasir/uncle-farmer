@@ -408,8 +408,20 @@ def test_emergency_uses_a_big_heal_when_no_shield(clock: Clock) -> None:
     heal = skill("Light of Miracles", role="heal", targets=0, text="heals a lot")
     s = pinned(sb(slots={0: [heal]}), page=0)
     s.b.p["emergency_below"] = 50
-    r = s.emergency({"hp": 30000, "maxhp": 100000}, clock.now)
+    r = s.emergency({"hp": 30000, "maxhp": 100000}, clock.now, fighting=True)
     assert r == ("j", "Light of Miracles")
+
+
+def test_emergency_keeps_its_long_cooldowns_when_nothing_is_at_us(clock: Clock) -> None:
+    """Low HP after a fight, back from a respawn, on a walk, with nothing striking and HP not falling:
+    potions and the quick heal will do; a shield or a big heal of minutes is kept for a bad moment."""
+    heal = skill("Light of Miracles", role="heal", targets=0, text="heals a lot")
+    s = pinned(sb(slots={0: [heal]}), page=0)
+    s.b.p["emergency_below"] = 50
+    s.b.last_attacked = clock.now - 60  # type: ignore[attr-defined]
+    assert s.emergency({"hp": 30000, "maxhp": 100000}, clock.now) is None
+    s.b.last_attacked = clock.now - 1  # type: ignore[attr-defined]   # HP just fell (a burn, a poison)
+    assert s.emergency({"hp": 30000, "maxhp": 100000}, clock.now) == ("j", "Light of Miracles")
 
 
 # ---------------------------------------------------------------- press_support()
@@ -523,13 +535,13 @@ def test_support_none_when_not_ok() -> None:
 
 def test_support_returns_an_emergency(clock: Clock) -> None:
     s = sb()
-    s.emergency = lambda me, now: ("k", "Formless")
+    s.emergency = lambda me, now, fighting=False: ("k", "Formless")
     assert s.support({}, clock.now) == ("k", "Formless")
 
 
 def test_support_returns_a_heal(clock: Clock) -> None:
     s = sb()
-    s.emergency = lambda me, now: None
+    s.emergency = lambda me, now, fighting=False: None
     s.heal_now = lambda me, now: ("k", "Heal")
     assert s.support({}, clock.now) == ("k", "Heal")
 
@@ -537,7 +549,7 @@ def test_support_returns_a_heal(clock: Clock) -> None:
 def test_support_waits_out_the_global_cooldown(clock: Clock) -> None:
     s = pinned(sb(slots={0: [skill("Battle Cry", role="self_buff", text="for 2 minutes")]}),
                page=0)
-    s.emergency = lambda me, now: None
+    s.emergency = lambda me, now, fighting=False: None
     s.heal_now = lambda me, now: None
     s.confirm = True
     s.press_confirmed = True

@@ -69,6 +69,7 @@ SLOT_GAP = 0.08          # the same through agent 45's `slot`: a key's 30 ms hol
                          # server gets no more cast requests (OUT op=15, one per press) than from keys
 BURST_MAX = 1.2          # ... for at most this long (out of range, no target: the cast never comes)
 LONG_BUFF = 60.0         # a buff lasting this long (or longer) is kept up all the time
+UNDER_ATTACK = 4.0       # s: HP that fell this recently still counts as being under attack (emergency)
 BUFF_RETRY = 20.0        # a buff press the game didn't cast (no rage, no combos yet) waits this long
 SPEED_WALK_MIN = 25      # a walk on foot this many steps long or more starts with a speed skill (Wind Step)
 LEAP_PAST_REACH = 1.0    # a leap to reach a monster (Leap Slash) only from this far past our own reach...
@@ -1317,16 +1318,22 @@ class SkillBook:
             return "attack"
         return "free"
 
-    def emergency(self, me: dict[str, Any], now: float) -> Press | None:
+    def emergency(self, me: dict[str, Any], now: float, fighting: bool = False) -> Press | None:
         """(key, name) for a bad moment - HP under emergency_below, or a pack on us with HP going -
         else None: first a shield that doesn't stop us fighting (Formless...), then a big heal
         (a totem, Light of Miracles). Under 30% HP a shield that stops attacks is fine too
-        (Turtle Guardian); one that stops us moving only as the last thing, under 25%."""
+        (Turtle Guardian); one that stops us moving only as the last thing, under 25%. Out of a fight
+        (fighting False and the bot not in one) only while something is at us (under_attack)."""
         p = self.b.p
         share = hp_pct(me)
         hitting = len(self.b.attackers()) if share < 75 else 0
         bad = share < p.get("emergency_below", 50) or (hitting >= 3 and share < 75)
         if not bad:
+            return None
+        if not (fighting or getattr(self.b, "in_fight", False)) and not self.under_attack(
+                now, hitting if share < 75 else None):
+            # low HP with nothing at us (after a fight, back from a respawn, on a walk): potions and the
+            # quick heal will do; a shield or a big heal of minutes would be gone for the next bad moment
             return None
         mine = self.support_skills(urgent=True)
         ok_kinds = {"free"} | ({"attack"} if share < 30 else set[str]()) | ({"move"} if share < 25 else set[str]())
@@ -1348,6 +1355,13 @@ class SkillBook:
             if x.get("no_gcd") or not self.gcd_wait(now):
                 return self.press_support(x, now)
         return self.emergency_control(now)
+
+    def under_attack(self, now: float, hitting: int | None = None) -> bool:
+        """Something is at us now: a monster striking, or our HP fell in the last seconds (a burn, a poison,
+        a blow the cast reports missed)."""
+        if hitting is None:
+            hitting = len(self.b.attackers())
+        return hitting > 0 or now - float(getattr(self.b, "last_attacked", 0.0) or 0.0) < UNDER_ATTACK
 
     @staticmethod
     def magic_only(x: Skill) -> bool:
@@ -1643,7 +1657,7 @@ class SkillBook:
         "wait" while the global cooldown runs, or None."""
         if not self.ok:
             return None
-        urgent = self.emergency(me, now)
+        urgent = self.emergency(me, now, fighting=fight is not None)
         if urgent:
             return urgent
         heal = self.heal_now(me, now)
@@ -1856,7 +1870,7 @@ class SkillBook:
             # A panic button outside the global cooldown (Concentrated Will, Summon Spirit) still
             # goes now: emergency() lets only those through while the cooldown runs. So do the
             # free presses (free_press): the wait after every cast is their moment.
-            return (self.emergency(me, now) or self.class_press(me, now, (False, 0), free=True)
+            return (self.emergency(me, now, fighting=True) or self.class_press(me, now, (False, 0), free=True)
                     or self.free_press(me, now) or "wait")
         # 0. ourselves first: a heal while HP is down, a dispel when a debuff is on us, buffs
         from . import bosses

@@ -53,7 +53,7 @@ def emergency_pick(clock: Clock, use: str, hp: int):
     b = Bot(g, {"skill_use": {"Formless": use}})
     sb = combat.SkillBook(as_parts(b))
     me = {"id": ME, "hp": hp, "maxhp": 100000}
-    return sb.emergency(me, clock.now)
+    return sb.emergency(me, clock.now, fighting=True)
 
 
 def test_a_shield_kept_for_emergencies_comes_out_when_hp_is_low(clock: Clock):

@@ -62,7 +62,7 @@ class FakeBook:
     def support(self, me: dict[str, Any], now: float, fight: object = None) -> tuple[str, str] | None:
         return self.support_result
 
-    def emergency(self, me: dict[str, Any], now: float) -> tuple[str, str] | None:
+    def emergency(self, me: dict[str, Any], now: float, fighting: bool = False) -> tuple[str, str] | None:
         return self.emergency_result
 
 

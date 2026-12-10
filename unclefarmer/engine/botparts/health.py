@@ -313,7 +313,7 @@ class HealthMixin(Parts):
         # skill page and books the press (cooldown, a buff tried, a dispel tried), which never came.
         if self.dialog().get("open"):
             return
-        r = sb.emergency(me, now) if self.in_fight else sb.support(me, now)
+        r = sb.emergency(me, now, fighting=True) if self.in_fight else sb.support(me, now)
         if isinstance(r, tuple):
             self.key(r[0])
             self._mp_spent_at = now

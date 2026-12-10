@@ -447,6 +447,7 @@ class FarmingMixin(Parts):
         self.look_after(snap["self"])
         pets.keep_out(as_bot(self))
         pets.look_after(as_bot(self), snap)
+        xpcard.on_farm(as_bot(self))   # farming here too: the card the trip here paused runs again
         bosses.announce(as_bot(self), snap, away.dest)
         if bosses.keep_away(as_bot(self), snap, away.dest, None, leave=False):
             return
