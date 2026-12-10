@@ -145,12 +145,36 @@ def test_no_jump_with_a_wall_in_the_row_or_off_the_planned_way(grid: Map) -> Non
     assert not b._jump_ahead([(14, 10), (14, 40)]) and b.keys == []   # the way turns south after 4
 
 
-def test_no_jump_through_a_player_outside_safe_zones(grid: Map, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_jump_clears_an_outdoor_player(grid: Map, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(atlas, "safe_zones", stand_in(atlas.safe_zones, lambda mid: []))
     b = JumpBot()
     b.entities.append({"id": 1001, "kind": "player", "x": 18.0, "y": 10.0})
+    assert b._jump_ahead([(40, 10)])
+    assert b.pos == (22.0, 10.0)
+
+
+@pytest.mark.parametrize(("kind", "pid", "x"), [("player", 1001, 22.0), ("npc", -5, 18.0)])
+def test_escape_respects_occupied_landing_and_npcs(grid: Map, monkeypatch: pytest.MonkeyPatch,
+                                                   kind: str, pid: int, x: float) -> None:
+    monkeypatch.setattr(atlas, "safe_zones", stand_in(atlas.safe_zones, lambda mid: []))
+    b = JumpBot()
+    b.entities.append({"id": pid, "kind": kind, "x": x, "y": 10.0})
     assert not b._jump_ahead([(40, 10)])
     assert b.keys == []
+
+
+def test_player_steps_onto_landing_during_turn(grid: Map, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(atlas, "safe_zones", stand_in(atlas.safe_zones, lambda mid: []))
+    b = JumpBot()
+    sleep = b.sleep
+
+    def move_player(seconds: float) -> None:
+        sleep(seconds)
+        b.entities.append({"id": 1001, "kind": "player", "x": 22.0, "y": 10.0})
+
+    b.sleep = move_player
+    assert not b._jump_ahead([(40, 10)])
+    assert b.keys == [("a", b.JUMP_TAP_MS)]
 
 
 def test_no_jump_on_a_short_walk_in_a_fight_or_with_escape_not_ready(grid: Map) -> None:

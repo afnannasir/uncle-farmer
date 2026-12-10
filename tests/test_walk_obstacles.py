@@ -157,6 +157,19 @@ def test_walk_retries_when_a_player_leaves_the_only_passage(ground: MapModel) ->
     assert b.walks == [GOAL]
 
 
+def test_blocked_walk_tries_escape_and_requests_a_fresh_plan(ground: MapModel) -> None:
+    b = Crowd(ground, [player(*GAP_A), player(*GAP_B, pid=1902)])
+    tried: list[tuple[int, int]] = []
+
+    def escape(hops: list[tuple[int, int]]) -> bool:
+        tried.extend(hops)
+        return True
+
+    b._jump_ahead = escape
+    assert b._walk_plan(ground, MID, START, GOAL, True, False, replan=True) is None
+    assert tried == [GOAL]
+
+
 def test_player_moves_from_one_gap_to_the_other(ground: MapModel) -> None:
     b = Crowd(ground, [player(*GAP_A)])
     assert GAP_B in cells_walked(ground, START, plan(b, ground)[1])

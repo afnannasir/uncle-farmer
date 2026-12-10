@@ -343,8 +343,16 @@ def gouge_bot(monkeypatch: pytest.MonkeyPatch, clock: Any) -> FightBot:
     return b
 
 
-def test_the_teleport_is_waited_for_through_its_channel(monkeypatch: pytest.MonkeyPatch, clock: Any) -> None:
+@pytest.mark.parametrize("player_in_path", [False, True])
+def test_the_teleport_is_waited_for_through_its_channel(
+    monkeypatch: pytest.MonkeyPatch, clock: Any, player_in_path: bool,
+) -> None:
     b = gouge_bot(monkeypatch, clock)
+    if player_in_path:
+        b.entities.append({"id": 1001, "kind": "player", "x": 108.0, "y": b.self_["y"], "hp": 100})
+        b.clear_shot = fighting.FightingMixin.clear_shot.__get__(b)
+        b._map_id = 1041
+        b.self_["y"] = b.entities[0]["y"] = b.entities[1]["y"] = 50.0
     began = clock.now
 
     def sleep(seconds: float) -> None:
