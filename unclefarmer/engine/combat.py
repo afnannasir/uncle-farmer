@@ -124,6 +124,7 @@ SOUND_EARLY = 0.05       # a sound this much before our press time still counts 
 SOUND_PLACE = 1.0        # a sound played this far (tiles) or more from us is someone else's
 SOUND_WINDOW = PENDING_CAST_WINDOW
 SOUND_GIVE_UP = SOUND_WINDOW + 2.0   # no look for a press's sound after this (one read a moment late still finds it)
+HEARD_WAIT = 0.4         # seconds waited after a silent press on a walk before its sound is read (it comes ~0.17 s after)
 # How far inside its base attack's range a class fights: at the very edge a monster stepping back
 # makes the cast "out of range". It was 2 tiles (a Hunter shot from 18 of its 20) and the player
 # wants the class's own distance: half a tile is that, without the edge.
@@ -817,7 +818,9 @@ class SkillBook:
         have = self.points(now)
         if have is None:
             return not self.b.p.get("points_key")
-        return have >= need
+        # a skill whose text gives a range ("cost 0-20 combos") goes with the fewest the game takes it with
+        # (the class profile's combo_least, tried in game), not only with skills.json's most
+        return have >= min(need, self.class_play.combo_least.get(x["name"], need))
 
     def extended_mark_shot(self, dist: float, now: float) -> bool:
         """A Hunter can stay on a drifting target if a marked shot still reaches it."""
@@ -1109,6 +1112,11 @@ class SkillBook:
                     del self.landed[k]
         self._note_frozen(info, [h for h in hits if h[1] & 7 != 2], t)
         self._record_cast(name, t, hits, crit)
+        before = self.points(t) if t > self.pts_at else None
+        if before is not None and info.get("combo_cost") and name in self.class_play.combo_least:
+            # a "0-20 combos" skill that went with fewer took what there was, not its 20: the combos left
+            # and Shadow of Erosion's cut of Blade Fury Dance's cooldown go by what it really took
+            info = dict(info, combo_cost=min(int(info["combo_cost"]), before))
         self._count_points(name, t, info, touched, crit)
         self.used[name] = t
         if info.get("role") not in CALM_ROLES:
@@ -1302,7 +1310,10 @@ class SkillBook:
             return None
         mine = self.support_skills(urgent=True)
         ok_kinds = {"free"} | ({"attack"} if share < 30 else set[str]()) | ({"move"} if share < 25 else set[str]())
-        shields = [x for x in mine if self.shield(x) in ok_kinds and self.ready(x, now)]
+        ready = [x for x in mine if self.shield(x) in ok_kinds and self.ready(x, now)]
+        # a shield against magic damage only (the Assassin's Shadow Cloak) helps only if the blows are
+        # magic, which the bot can't tell: after the other shields and the big heals
+        shields = [x for x in ready if not self.magic_only(x)]
         if shields:
             x = max(shields, key=lambda x: (self.shield(x) == "free", x.get("cd") or 0))
             if x.get("no_gcd") or not self.gcd_wait(now):
@@ -1311,7 +1322,19 @@ class SkillBook:
         if big and not self.gcd_wait(now):
             x = min(big, key=lambda x: x.get("cd") or 0)
             return self.press_support(x, now)
+        magic = [x for x in ready if self.magic_only(x)]
+        if magic:
+            x = max(magic, key=lambda x: (self.shield(x) == "free", x.get("cd") or 0))
+            if x.get("no_gcd") or not self.gcd_wait(now):
+                return self.press_support(x, now)
         return self.emergency_control(now)
+
+    @staticmethod
+    def magic_only(x: Skill) -> bool:
+        """A shield that takes off magic damage only ("reduce 50% magic damage taken": Shadow Cloak)."""
+        t = x.get("text", "").lower()
+        return bool(re.search(r"reduc(e|ing) \d+% (of )?magic damage", t)) and not re.search(
+            r"reduc(e|ing) \d+% (of )?(all |physical )?damage", t)
 
     @staticmethod
     def trap(x: Skill) -> bool:
@@ -1513,6 +1536,7 @@ class SkillBook:
         for no global cooldown: if one still runs, the walk just starts without it."""
         if not self.ok or self.gcd_wait(now):
             return None
+        self.read_sounds()        # (a silent one pressed a moment ago: its sound may be in by now)
         cands = [dict(x, page=pg) for pg, row in self.slots.items() for x in row
                  if self.speed_skill(x) and self.allowed(x)]
         cands = [x for x in cands if self.ready(x, now) and self.affordable(x, now)
@@ -1522,6 +1546,18 @@ class SkillBook:
         x = max(cands, key=lambda x: (speed_share(x), self.duration(x) or 0))
         self.buff_tried[x["name"]] = now
         return self.press_support(x, now)
+
+    def hear_press(self, name: str) -> None:
+        """A silent skill just pressed outside a fight's look (the Assassin's Shadow Steps on a walk): read
+        its sound now. The sounds were read only with the casts, in fights: a Shadow Steps pressed on a walk
+        was never seen to go, so its cooldown was never started and it was pressed again every 10 s (19 of
+        a night's 47 presses fell in its cooldown)."""
+        if not self.silent(name):
+            return
+        sleep: Callable[[float], None] | None = getattr(self.b, "sleep", None)
+        if sleep is not None:
+            sleep(HEARD_WAIT)
+        self.read_sounds()
 
     @staticmethod
     def leap_skill(x: Skill) -> bool:

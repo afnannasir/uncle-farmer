@@ -66,8 +66,6 @@ RULES: list[Rule] = [
     {"talent": "Powerful Leap Attack", "gcd": ("Leap Slash", 0.5)},          # and +33% damage for 1 s
     # Orc
     {"talent": "Enrage", "fast": ("Bloodthirsty", 2.0, 0.5)},                # +100% attack speed, 2 s
-    # Assassin
-    {"talent": "Shadow of Erosion", "spend_cd": "Blade Fury Dance"},
     # Mage
     {"talent": None, "then": ("Frost Nova", "Ice Lance"), "window": 4.5},   # frozen: 3x damage
     {"talent": None, "filler": "Ice Arrow"},
@@ -80,7 +78,8 @@ RULES: list[Rule] = [
     {"talent": "Ice Finger", "reset": ("Ice Orb", "Ice Lance"), "keep_cd": True},
     {"talent": "Freezing Cold", "cd_less": ("Ice Storm", 1.5)},
     {"talent": "Crisp Wisdom", "reset": ("*", "Ice Orb")},
-    # (the Elf's, the Priest's, the Witcher's and the Hunter's are in their class profiles: classplay.py)
+    # (the Elf's, the Priest's, the Witcher's, the Hunter's and the Assassin's are in their class profiles:
+    # classplay.py)
 ]
 
 # what a combo is called in the log and the scan

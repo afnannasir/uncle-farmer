@@ -135,12 +135,17 @@ def test_a_window_doubles_the_critical_hits_and_forces_nothing(clock: Clock) -> 
     assert any("critical hits doubled for 10 s" in line for line in _b.lines)
 
 
-def test_rapid_sting_with_combos_to_spare_else_relentless_slash(clock: Clock) -> None:
+def test_rapid_sting_whenever_it_can_go_else_relentless_slash(clock: Clock) -> None:
+    # Combos come back by themselves (~1 a second, measured) and a night's bar was full a quarter of the
+    # time: Rapid Sting goes with its own 8 (RAPID_KEEP), no longer kept for 16
     kit = ["Blade Strike", "Relentless Slash", "Rapid Sting"]
+    assert assassin.RAPID_KEEP == 8
     _b, sb = book(clock, kit, points=assassin.RAPID_KEEP)
-    assert picked(sb) == "Rapid Sting"                               # its 8, and 8 left for a Relentless
+    assert picked(sb) == "Rapid Sting"                               # its own 8: it goes first
+    _b, sb = book(clock, kit, points=12)
+    assert picked(sb) == "Rapid Sting"                               # (16 were kept before)
     _b, sb = book(clock, kit, points=assassin.RAPID_KEEP - 1)
-    assert picked(sb) == "Relentless Slash"                          # ~4 combos a cast at half crits: cheaper
+    assert picked(sb) == "Blade Strike"                              # 7: neither spender can go
     _b, sb = book(clock, kit, points=20)
     sb.used["Rapid Sting"] = clock.now                               # on its 6 s cooldown
     assert picked(sb) == "Relentless Slash"

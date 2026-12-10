@@ -25,6 +25,9 @@ A profile holds what the skill texts alone can't say:
   mark_shots     skills that hit every marked target and take the marks away (the Hunter's Marked
                  Shot and Burst Shot): worth a press only for marks the game showed after the last
                  monster died, and weighed by how many there are.
+  combo_least    skills whose text gives a range of combos ("cost 0-20 combos"): the fewest the game
+                 takes them with (tried in game), instead of skills.json's most (the Assassin's Blade
+                 Fury Dance went with 14 of its 20).
 
 A rule here is the bot's own choice: it applies only while the player leaves the skill to the
 bot ("auto" in the profile's skill list). Never, emergency-only and whenever-ready win.
@@ -109,6 +112,7 @@ class ClassPlay:
     combo_channels: tuple[str, ...] = ()
     play: type[AssassinPlay] | None = None
     mark_shots: tuple[str, ...] = ()
+    combo_least: Mapping[str, int] = field(default_factory=dict[str, int])
 
     def use(self, skill: str) -> Use:
         return self.uses.get(skill, AUTO)
@@ -280,13 +284,50 @@ HUNTER = ClassPlay(         # study: reponses 2026-12-09-etude-hunter (7 nights 
     mark_shots=("Marked Shot", "Burst Shot"),
 )
 
+ASSASSIN = ClassPlay(       # studies: reponses 2026-12-09-etude-assassin-theorie, 2026-12-10 night of measures (level 89)
+    "Assassin", "melee", resource="combos", play=AssassinPlay,
+    uses={
+        # attacks: the Assassin's own order (assassin.Play) first, then the general picker
+        "Blade Strike": AUTO,          # base attack
+        "Rapid Sting": AUTO,           # 8 combos (fewer go too, their damage not measured yet)
+        "Relentless Slash": AUTO,      # 8 combos, back on a critical hit
+        "Kidney Strike": AUTO,         # the critical window, opened by the Assassin's order
+        "Leap Gouge": AUTO,            # the same window from 15-20 yards (leap_for)
+        # 3 targets, 4,000 mana: on one monster (142 of a night's 161 casts) it hit 20% harder than Blade
+        # Strike for ten times the mana
+        "Fan of Knives": PACK_ONLY,
+        "Blade Fury Dance": AUTO,      # 5 targets round us: the Assassin's order keeps it for 3 monsters
+        "Puncture": AUTO,              # long fights (the Assassin's order)
+        "Slit Throat": AUTO,           # long fights (the Assassin's order)
+        "Sap": NEVER_FARM,             # knocks out the monster we hit: nothing to gain alone
+        "Shattering Moon": AUTO,       # anti-heal: never pressed while farming (its role)
+        "Poison Blade": AUTO,          # the same
+        "Scorn": AUTO,                 # taunts: never pressed while farming (their role)
+        "Dark Quake": AUTO,
+        # for ourselves
+        "Piercing Shriek": AUTO,       # +50% critical hit 2 minutes, kept up (combos saved for it)
+        "Void Shift": NEVER_FARM,      # +50% dodge for the same 20 combos: it took Shriek's combos
+        "Shadow Steps": AUTO,          # +50% speed: long walks, a monster far off
+        "Shadow Cloak": AUTO,          # -50% MAGIC damage: an emergency shield after the others
+    },
+    # Measured 2026-12-09/10 (a level 89 Assassin, spectre wilderness): no cast report, the game plays this at no
+    # place ~0.17 s after the press (Shadow Steps: 28 of its 29 speed-ups; Shadow Cloak: one press). The
+    # attacks, Kidney Strike, Leap Gouge, Puncture, Slit Throat and Piercing Shriek have cast reports.
+    sounds={"Shadow Steps": 12225, "Shadow Cloak": 12247},
+    combos=(
+        {"talent": "Shadow of Erosion", "spend_cd": "Blade Fury Dance"},
+    ),
+    # tried in game: Blade Fury Dance went with 14 combos (and took them all); Puncture's text says 4-20
+    combo_least={"Blade Fury Dance": 1, "Puncture": 4},
+)
+
 # The other classes: how they fight and what they gather. Their skills keep the general rules,
-# and their combos stay in combos.RULES until each is studied like the Elf, the Priest, the Witcher
-# and the Hunter.
+# and their combos stay in combos.RULES until each is studied like the Elf, the Priest, the Witcher,
+# the Hunter and the Assassin.
 PLAYS: dict[str, ClassPlay] = {p.name: p for p in (
     ClassPlay("Warrior", "melee", follows=True, resource="rage"),
     ClassPlay("Orc", "melee", follows=True, resource="rage"),
-    ClassPlay("Assassin", "melee", resource="combos", play=AssassinPlay),
+    ASSASSIN,
     HUNTER,
     ClassPlay("Mage", "ranged"),
     ELF,

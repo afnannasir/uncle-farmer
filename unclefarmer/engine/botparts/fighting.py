@@ -1005,6 +1005,7 @@ class FightingMixin(Parts):
         if press and not self.dialog().get("open"):
             self.log(_("{skill} to reach {name}", skill=press[1], name=mob["name"]))
             self.key(press[0])
+            sb.hear_press(press[1])     # (a silent one: Shadow Steps)
 
     def note_unselectable(self, mob: dict[str, Any]) -> None:
         """The game won't let us select this monster even from as close as we got: seen, but not
@@ -1266,9 +1267,16 @@ class FightingMixin(Parts):
         this one is nearly dead (finished first), and only for an attacker we may fight at all
         (targets(): not a boss, not one left alone) by the farm's own rules (farm_filter): one the
         farm loop would leave out again (its names, the map's zones) took us out of this fight
-        and straight back into it, before a single press, 255 times in 4 s. Said once per attacker."""
+        and straight back into it, before a single press, 255 times in 4 s. Not either when the farm
+        loop picked the pet's attacker and the walk to it stopped for this one, in reach on the way
+        (_approach, "moved_to"): ending this one sent us back to the pet's attacker, the walk stopped
+        for this one again, and so on (live: 3 times in 1.4 s); this one first, the other next. Said
+        once per attacker."""
         biting = self.pet_attackers() - {f.mid}
         if not biting or f.mid in self.attackers():
+            return False
+        rec = getattr(self, "field_record", None)
+        if rec is not None and rec.get("moved_to") == f.mid and rec.get("id") in biting:
             return False
         m = f.m
         if m.get("maxhp") and m["hp"] < self.PET_FINISH * m["maxhp"]:

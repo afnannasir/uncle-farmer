@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+**The Assassin's profile, and a stun no longer taken for a stuck**
+
+- Assassin: Fan of Knives goes only on two monsters or more, or a long fight. On one monster (142 of a night's
+  161 casts) it hit 20% harder than Blade Strike for ten times the mana. Sap and Void Shift are never pressed
+  while farming (left to the bot): Void Shift took the combos Piercing Shriek was saved for.
+- Assassin: Shadow Steps and Shadow Cloak are cast with no cast report; their sounds (measured in game) now tell
+  the bot they went off, read at once after a Shadow Steps on a walk. It was pressed again during its
+  cooldown (19 of a night's 47 presses).
+- Assassin: combos come back by themselves, about one a second (measured), and the bar was full in a quarter
+  of a night's readings: Rapid Sting now goes with its own 8 combos instead of 16; Blade Fury Dance goes with
+  the combos there are and Puncture from 4 (the game takes them with fewer, tried in game). Relentless Slash's
+  +30% is counted for 4 s, as measured (it was 10).
+- Every class: on a walk, a monster's stun (the game's walking speed at 0, measured right after Scare, Sigh of
+  Death or Pester) is no longer taken for a stuck: no step aside at random (45 in 45 minutes on a ghost map).
+  Past 7 s in a row, a stop counts as before. Each stun goes to the field log.
+- Every class: when the walk to the pet's attacker stops for another monster in reach, that one is fought
+  first; the pet rule no longer sends the bot back and forth between the two.
+- Every class: in an emergency, a shield against magic damage only (Shadow Cloak) comes after the other shields
+  and the big heals.
+
 **The Hunter's profile, and bosses watched during fights and walks**
 
 - Hunter: Multi Shot and Rapid Arrows go only when they would hit two monsters or more, or on a long fight.

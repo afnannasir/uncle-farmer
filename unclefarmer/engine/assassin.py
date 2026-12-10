@@ -9,7 +9,8 @@ windows, and Relentless Slash crit 49% of the time inside them.
 
 So Relentless Slash is never free: at half the hits critical it costs about 4 combos for some
 35,000 (its +30% a cast builds up), the best use of a combo; Rapid Sting costs 8 for about 42,500,
-with its own 6 s cooldown, so it goes when it is up and combos are plenty (RAPID_KEEP); Blade
+with its own 6 s cooldown, so it goes whenever it is up with its 8 (RAPID_KEEP): combos come back by
+themselves, about one a second (measured in game), and a full bar wastes them; Blade
 Fury Dance hit 110,000-280,000 a cast on a pack; Fan of Knives costs no combos at all.
 
 The order (pick), after the player's own "whenever ready" skills:
@@ -17,7 +18,7 @@ The order (pick), after the player's own "whenever ready" skills:
      dies before it pays and no other monster is there to take the rest;
   2. a long fight: Puncture and Slit Throat when they are not on the target;
   3. three or more monsters round us: Blade Fury Dance; two or more in its arc: Fan of Knives;
-  4. Rapid Sting when it is up and RAPID_KEEP combos are there (8 stay for a Relentless Slash), or
+  4. Rapid Sting when it is up and RAPID_KEEP combos are there (its own 8), or
      with no T-key reading;
   5. Relentless Slash, else Rapid Sting.
 Then the usual picker (Blade Strike).
@@ -32,8 +33,9 @@ there are combos for its critical hits; nearer, walking up and Kidney Strike do 
 cooldown). Shadow Steps (+50% speed) starts a walk to a monster more than 12 yards off (fighting.py).
 
 Every cast goes to the field log with its critical hits and the combos before it (combat.py), so a
-player's log can settle what is still guessed: how long the +30% of Relentless Slash lasts
-(RELENTLESS_KEEP), how much the critical hits really rise, and how combos come."""
+player's log can settle what is still guessed. A level 89 Assassin's night (2026-12-09) settled two: the +30%
+of Relentless Slash lasts under 5 s (RELENTLESS_KEEP), and combos come back by themselves, about one a
+second. Still open: how much a Rapid Sting with fewer than 8 combos hits."""
 
 from __future__ import annotations
 
@@ -75,14 +77,17 @@ DETERMINATION = "Assassin's Determination"   # "Increase Maximum Combo by 2"
 SEAL_FATE = "Seal Fate"                      # "each critical hit gives you 1 additional combo"
 
 CRIT_WINDOW = 10.0       # seconds of doubled critical hit after Kidney Strike or Leap Gouge
-RELENTLESS_KEEP = 10.0   # seconds Relentless Slash's +30% is taken to wait for the next one (not in the text)
+RELENTLESS_KEEP = 4.0    # seconds Relentless Slash's +30% waits for the next one: measured, a normal hit 5 s or more after
+                         # the last one did ~20,000 as a first one, under 5 s ~26,400 (a level 89's night, 2026-12-09)
 RELENTLESS_MOST = 4      # "stacks 4 times at max"
 COMBO_MOST = 20          # the combo bar (22 with Assassin's Determination)
 KIDNEY_COMBOS = 8        # combos at hand for a critical window to be worth opening
 KIDNEY_HP = 25           # % HP under which a lone monster dies before the window pays
 KNIVES_HITS = 2          # monsters in Fan of Knives' arc for it to beat a single hit
 FURY_HITS = 3            # monsters round us for Blade Fury Dance (110,000-280,000 a cast on a pack)
-RAPID_KEEP = 16          # combos for Rapid Sting when it is up: its 8, and 8 left for Relentless Slash
+RAPID_KEEP = 8           # combos for Rapid Sting when it is up: its own 8. Combos come back by themselves
+                         # (~1 a second, measured) and the bar was full in a quarter of a night's readings:
+                         # keeping 8 more for Relentless Slash only lost them
 HOLD_MOST = 20.0         # seconds in a row combos are saved for Piercing Shriek...
 HOLD_REST = 20.0         # ... then spent this long before saving again
 LEAP_FROM = 15.0         # yards: nearer, walking up and Kidney Strike open the same critical hits
