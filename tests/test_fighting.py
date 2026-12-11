@@ -1423,6 +1423,19 @@ def test_defend_fights_attackers_then_stops(clock: Clock) -> None:
     assert any("fighting back before stopping" in line for line in b.lines)
 
 
+def test_defend_waits_while_one_about_to_die_to_someone_else_still_shoots(clock: Clock) -> None:
+    # targets() leaves it (doomed), but it still hits us: no stop before it has died
+    b = Bot(prof=profile(attack_range=6.0))
+    hits: Iterator[set[int]] = iter([{-1}] * 6)
+    b.attackers = lambda: next(hits, set[int]())
+    b.targets = lambda snap, area=None, only=None, skip=None, avoid_rects=(), limit=None: []
+    b.look_after = lambda me=None: me or {}
+    b.sleep = lambda seconds: clock.advance(seconds)
+    start = clock.now
+    b.defend(quiet=1.0, limit=100.0)
+    assert clock.now - start >= 3.0                     # 6 looks hit, then a quiet second
+
+
 # ------------------------------------------------------------------ _fight
 def near_walk(b: Bot) -> None:
     """walk_to that reports reaching the near-stop: what _fight passes as near=."""

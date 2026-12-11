@@ -309,8 +309,8 @@ def judge(world: World, pick: dict[str, Any], died: dict[int, list[tuple[float, 
         return walker.walk_dist(snap, e, limit)  # pyright: ignore[reportArgumentType]
 
     def doomed(e: dict[str, Any], steps: float) -> bool:
-        if e["id"] in notes.tagged:
-            return False
+        if e["id"] in notes.tagged or e["id"] in notes.hitting:
+            return False        # (the packets don't say who else struck an attacker: the bot fights back unless it was)
         dist = math.hypot(e["x"] - me["x"], e["y"] - me["y"])
         if dist <= rng:
             return False

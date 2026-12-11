@@ -9,6 +9,9 @@
   same monster about 16 times a second until it died, the character standing still under its shots (an
   Assassin's night: 713 times). The bot now leaves it as about to die and fights another one. One attacking us
   that nobody else is killing is always fought back, as before.
+- A monster our pet is fighting is never left as "about to be killed by someone else" any more, even when
+  another player strikes it too: the pet's hits make the kill ours. A run that stops by itself waits until
+  nothing hits it any more, a monster about to die to someone else included.
 
 **Gathering: the gang's areas used to the full, and nothing spent for nothing**
 
