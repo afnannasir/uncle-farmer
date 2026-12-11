@@ -303,7 +303,9 @@ class BagMixin(Parts):
                        pct=int(share)), speak=True)
             self.finish()
             raise Stopped(_("the bag is full"))
-        from .. import town
+        from .. import restarts, town
+        if restarts.put_off(as_bot(self)):
+            return False                   # the server restarts within minutes: the trip is made after it
         self.log(_("the bag is {pct}% full - going to sell and store by the bag manager's rules", pct=int(share)),
                  speak=True)
         self.away_reason = _("the bag trip")      # the farm loop's way back says so, not "died?"

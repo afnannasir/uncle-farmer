@@ -76,6 +76,7 @@ NO_KILL = {
 # monster: the farm loop may pick it again at once.
 LEFT_FOR = {"stuck": 120.0, "timeout": 120.0, "no damage": 120.0, "lost target": 30.0, "no mp": 20.0,
             "out of reach": 10.0, "no hit": 10.0, "follow stall": 10.0}
+NO_DAMAGE_SKIP = 1800.0     # seconds every monster of a kind that can't be attacked is left alone on its map
 
 
 class FightingMixin(Parts):
@@ -1432,7 +1433,7 @@ class FightingMixin(Parts):
             # off a dungeon's commonest monster for half an hour at a time. Never inside a
             # dungeon: its one kind of monster is what the visit is for, and one fight lost
             # at its start (out of reach, presses the game dropped) left a whole cave alone.
-            self.skip_names[(snap_map(f.snap), mob["name"].strip().lower())] = self.clock.time() + 1800
+            self.skip_names[(snap_map(f.snap), mob["name"].strip().lower())] = self.clock.time() + NO_DAMAGE_SKIP
             self.log(_("leaving every {name} here alone - it can't be attacked", name=mob["name"]))
         return True
 

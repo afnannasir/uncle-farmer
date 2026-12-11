@@ -1,19 +1,22 @@
-"""JSON through orjson: the standard library's json interface, in one place.
+"""JSON in one place, through the standard library's json.
 
-orjson is much faster on our big files (atlas, game texts, the data built from the game), but it
-differs from json in two ways that would otherwise reach every call site: dumps() returns bytes, and
-it takes its formatting as an option bitmask instead of indent/sort_keys keywords. This module keeps
-the shape the rest of the app already uses, so a module reads:
+Until 2026-12 this went through orjson, faster on our big files; unpatched advisories against
+every orjson release (PYSEC-2026-4403 to 4406) made the standard library the safer choice: no
+native code of a third party to wait on. Measured on our data, Windows, Python 3.14: atlas.json
+(2 MB, read once at start) 35 ms instead of 15, an agent's answer 59 us instead of 20 - next to a
+round trip with the game, which takes milliseconds, nothing a run notices.
+
+The files keep the shape orjson gave them, so nothing saved changes when it is saved again: no
+indent writes one compact line (no space after "," or ":"), any truthy indent two spaces,
+ensure_ascii is accepted and ignored (always UTF-8, which is what our ensure_ascii=False call sites
+wanted), what orjson wrote by itself is written the same way (_native: a dataclass as its
+fields, a date or time in ISO 8601, an Enum by its value, a UUID as text) before a caller's
+default is asked, and NaN or an infinity is null (json's NaN isn't JSON, and an older Uncle
+Farmer, reading with orjson, would refuse the file). A module reads:
 
     from . import jsonio as json
 
-and then calls json.load(f), json.dump(obj, f, indent=2), json.loads(text) as before. indent maps to
-orjson's own two-space option (orjson only offers two), sort_keys and default pass through, and
-ensure_ascii is accepted and ignored: orjson always writes UTF-8, which is what our ensure_ascii=False
-call sites wanted and never worse for the rest. A non-string key (an int, a float) is stringified the
-way json does, unless the keys are being sorted - orjson forbids the two together, and our sorted
-files have string keys. String keys stay on orjson's fast path; the non-string-key option is only
-added after orjson says a dict key isn't a string, so the usual dumps never pays for it.
+and calls json.load(f), json.dump(obj, f, indent=2), json.loads(text) as the standard json.
 
 save() and save_text() write a file atomically: a unique temporary file in the target's folder is
 flushed to the disk, then renamed over the target. A crash mid-write, or a second writer doing the
@@ -30,15 +33,19 @@ tells a file that isn't there (the default) from one that is there but can't be 
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import IO, Any, TypeGuard
+from typing import IO, Any, TypeGuard, cast
 
+import dataclasses
+import datetime as dt
+import enum
+import json
+import math
 import os
 import shutil
 import tempfile
 import threading
 import time
-
-import orjson
+import uuid
 
 from . import filelock
 
@@ -104,7 +111,7 @@ def read(path: str, default: Any = _MISSING, encoding: str = "utf-8-sig") -> Any
         if default is _MISSING:
             raise
         return default
-    return orjson.loads(text)
+    return json.loads(text)
 
 
 def aside_name(path: str) -> str:
@@ -142,33 +149,63 @@ def is_array(value: object) -> TypeGuard[list[Any]]:
 
 def loads(text: str | bytes) -> Any:
     """Text or bytes to Python objects. Any: JSON holds whatever the file or the agent wrote; the
-    callers check its shape (or validate it with Pydantic) where they use it."""
-    return orjson.loads(text)
+    callers check its shape (or validate it with Pydantic) where they use it. A file's or the
+    agent's bytes are UTF-8 (json also reads UTF-16 and UTF-32, which none of them is)."""
+    return json.loads(text)
+
+
+def _native(obj: Any) -> Any:
+    """What orjson wrote by itself and json doesn't: the same output, so a saved file keeps its shape.
+    TypeError (as json's own) for anything else."""
+    if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+        return {f.name: getattr(obj, f.name) for f in dataclasses.fields(obj)}
+    if isinstance(obj, (dt.datetime, dt.date, dt.time)):
+        return obj.isoformat()
+    if isinstance(obj, enum.Enum):
+        return obj.value
+    if isinstance(obj, uuid.UUID):
+        return str(obj)
+    raise TypeError("Object of type %s is not JSON serializable" % type(obj).__name__)
 
 
 def dumps(obj: Any, indent: int | None = None, sort_keys: bool = False, ensure_ascii: bool = True,
           default: Callable[[Any], Any] | None = None) -> str:
-    """Python objects to JSON text. indent: any truthy value means orjson's two spaces.
-
-    String keys stay on orjson's fast path; only a dict with a non-string key pays for
-    OPT_NON_STR_KEYS (orjson forbids it together with sorting, and our sorted files have
-    string keys).
-    """
-    option = orjson.OPT_SORT_KEYS if sort_keys else 0
-    if indent:
-        option |= orjson.OPT_INDENT_2
+    """Python objects to JSON text: one compact line, or two spaces a level with any truthy indent (as
+    orjson wrote them). A non-string key (an int, a float) is written as text, as json does - sorted
+    keys too. default: asked for what neither json nor _native writes."""
+    def fallback(o: Any) -> Any:
+        try:
+            return _native(o)
+        except TypeError:
+            if default is None:
+                raise
+            return default(o)
+    shape: dict[str, Any] = {"indent": 2} if indent else {"separators": (",", ":")}
     try:
-        return orjson.dumps(obj, default=default, option=option).decode("utf-8")
-    except TypeError as e:
-        if sort_keys or "Dict key must be str" not in str(e):
-            raise
-        option |= orjson.OPT_NON_STR_KEYS
-        return orjson.dumps(obj, default=default, option=option).decode("utf-8")
+        return json.dumps(obj, sort_keys=sort_keys, ensure_ascii=False, allow_nan=False, default=fallback, **shape)
+    except ValueError as e:
+        if "Out of range float" not in str(e):
+            raise                     # (a circular reference, say: json's own error)
+    # NaN and the infinities written as null, as orjson wrote them: json would write NaN, which isn't
+    # JSON - an older Uncle Farmer (orjson) refuses a file holding it. Only here: the usual dumps never pays.
+    return json.dumps(_finite(obj), sort_keys=sort_keys, ensure_ascii=False, allow_nan=False,
+                      default=lambda o: _finite(fallback(o)), **shape)
+
+
+def _finite(obj: Any) -> Any:
+    """obj with every NaN or infinite float (in lists, tuples and dicts) as None."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _finite(v) for k, v in cast(dict[Any, Any], obj).items()}
+    if isinstance(obj, (list, tuple)):
+        return [_finite(v) for v in cast(list[Any], obj)]
+    return obj
 
 
 def load(f: IO[str] | IO[bytes]) -> Any:
     """The file object's whole contents, parsed (Any: see loads)."""
-    return orjson.loads(f.read())
+    return json.loads(f.read())
 
 
 def dump(obj: Any, f: IO[str], indent: int | None = None, sort_keys: bool = False,

@@ -16,7 +16,9 @@ Maker; every step is a menu whose entries carry commands, so nothing here reads 
   - a recipe of quality always makes that quality; a normal one makes any, crude to legendary
     (players make normal pieces over and over for a legendary one). Any piece may have a bonus
     ("plus:" in its details). A crafted piece is not bound;
-  - every gang has its own fees, always below a city's (857 against 1800 for one piece).
+  - every gang has its own fees, a share of a city's set per gang for its members, its allies and
+    everyone else (857 against 1800 for one piece; seen 2026-12-11: equipment 48%, 50% and 54% in one
+    gang, but gems 170% for others there - a gang's isn't always the cheaper).
 
 The bot walks the menus by their commands, finds the recipe by its id when it is known and else by
 its quality and materials (the names in a player's notes were wrong for 8 pieces), reads the fee

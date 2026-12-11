@@ -26,6 +26,9 @@ def release(folder: Path, version: str, marker: bytes) -> Path:
             path /= "__init__.py"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(marker)
+    for name, note in updater.LEGACY_DIRS.items():
+        (folder / name).mkdir(parents=True, exist_ok=True)
+        (folder / name / "README.txt").write_text(note, encoding="utf-8")
     updater.write_build(str(folder), version, "master")
     return folder
 

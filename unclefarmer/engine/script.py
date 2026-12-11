@@ -42,8 +42,10 @@ One command per line; `#` starts a comment. Blocks end with `end`.
                                      in Tools, XP loser (check: only read the numbers and look)
     dungeon [check] [<cave>]         the cave named (Spider cave, Scorpion Cave), else the one chosen in
                                      Tools, Dungeons - one a game day: supplies first, then all 15 minutes inside
-    sell_collection [fish|ore|herb|all]   sell to the buyer for the character's gathering skill
-                                     (or the goods in the bag), unless a kind or all is specified
+    sell_collection [fish|ore|herb|all]   sell the collection in the bag: the buyer for the character's
+                                     gathering skill first, then those for the other goods in it (bought
+                                     or got any other way), never what the bag manager keeps; or only
+                                     the kind given, or all three buyers
     sell_shards                      sell the shards the bag manager says to sell, at the nearest
                                      Shard Market (this city's when it has one)
     clean_bag                        throw away, where you stand, what is on the bag manager's
@@ -118,8 +120,8 @@ from ..settings import LEVEL_KEEP_MOST
 from ..link import AgentError
 from ..clock import CLOCK, Clock, clock_for
 from ..i18n import N_, _
-from . import (activities, bosses, chores, constructionscan, dungeon, follow, keyboard, market, resume, survey, transfer,
-               teamlead, town, xpcard)
+from . import (activities, bosses, chores, constructionscan, dungeon, follow, keyboard, market, restarts, resume, survey,
+               transfer, teamlead, town, xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import GameLost, WrongCharacter
 from collections.abc import Callable, Mapping
@@ -1317,7 +1319,21 @@ class Runner:
         sub and on_stop blocks are kept aside when the script is read)."""
         do = getattr(self, "_do_" + node.kind, None)
         if do is not None:
+            job = self._holds(node)
+            if job:
+                restarts.hold(self.bot, _(job))      # (the Tools menu's jobs wait in activities.run)
             do(node, self.bot, node.opts)
+
+    # The commands that move things or money: each waits out a restart due within minutes (restarts.hold)
+    HOLDS = {"buy": N_("buying"), "sell": N_("selling"), "withdraw": N_("taking from the storehouse"),
+             "deposit": N_("storing items"), "market": N_("buying at the market"), "transfer": N_("the Arnebia transfer")}
+
+    @classmethod
+    def _holds(cls, node: Node) -> str | None:
+        """What the log calls this command when it is one that waits for a restart due within minutes."""
+        if node.kind == "market" and (node.opts.get("what") != "buy" or node.opts.get("check")):
+            return None              # a scan or a search reads, and moves nothing
+        return cls.HOLDS.get(node.kind)
 
     def _loop_turn(self, body: list[Node], began: float) -> bool:
         """One turn of a repeat or while; False when a break ended the loop."""

@@ -7103,6 +7103,12 @@ msgstr "{n} kez inşa edildi; {made} tanesi bugün zaten yapılmış"
 msgid "built {n} times; {why}"
 msgstr "{n} kez inşa edildi; {why}"
 
+msgid "buying"
+msgstr ""
+
+msgid "buying at the market"
+msgstr ""
+
 msgid "buying collection items"
 msgstr "koleksiyon eşyası alınıyor"
 
@@ -9411,6 +9417,9 @@ msgstr "seçiliyor"
 msgid "sellers"
 msgstr ""
 
+msgid "selling"
+msgstr ""
+
 msgid "selling shards"
 msgstr "parçalar satılıyor"
 
@@ -9699,6 +9708,9 @@ msgstr ""
 msgid "takes out, breaks down and sells"
 msgstr ""
 
+msgid "taking from the storehouse"
+msgstr ""
+
 msgid "taking {pet} into the dungeons (Tools, Dungeons)"
 msgstr "{pet} zindanlara götürülüyor (Araçlar, Zindanlar)"
 
@@ -9773,6 +9785,9 @@ msgstr ""
 msgid "the Animal Shed has nothing to feed now"
 msgstr "Hayvan Kulübesi'nde şu an beslenecek bir şey yok"
 
+msgid "the Arnebia transfer"
+msgstr ""
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr ""
 
@@ -9830,6 +9845,9 @@ msgid ""
 "the Gang Entrance has no way into a gang's inner hall - is this character in a gang?"
 msgstr ""
 "Çete Girişi'nde bir çetenin iç salonuna giriş yok - bu karakter bir çetede mi?"
+
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
+msgstr ""
 
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
 msgstr ""
@@ -10686,6 +10704,9 @@ msgstr "sunucu {n} saatte geri gelmedi"
 msgid "the server didn't come back, and the day's farming is over"
 msgstr "sunucu geri gelmedi ve günün farmı bitti"
 
+msgid "the server didn't restart: {job} goes on"
+msgstr ""
+
 msgid "the server doesn't answer"
 msgstr "sunucu yanıt vermiyor"
 
@@ -10709,6 +10730,9 @@ msgstr "sunucu {n} dakika sonra geri geldi: devam ediliyor"
 msgid "the server is back, but logging in to it fails"
 msgstr "sunucu geri geldi, ama giriş yapılamıyor"
 
+msgid "the server is back: {job} goes on"
+msgstr ""
+
 msgid "the server is restarting, as announced: waiting for it to come back"
 msgstr "sunucu duyurulduğu gibi yeniden başlıyor: geri gelmesi bekleniyor"
 
@@ -10722,6 +10746,12 @@ msgstr ""
 msgid "the server restarts at {time} - not going into {cave} now"
 msgstr "sunucu {time} saatinde yeniden başlıyor - şimdi {cave} içine girilmiyor"
 
+msgid "the server restarts at {time}: no trip to town until it is back"
+msgstr ""
+
+msgid "the server restarts at {time}: {job} waits until it is back"
+msgstr ""
+
 msgid "the server sent nothing"
 msgstr "sunucu hiçbir şey göndermedi"
 
@@ -10732,6 +10762,9 @@ msgstr ""
 
 msgid "the server's restart is cancelled, its announcement says"
 msgstr "duyuruya göre sunucunun yeniden başlatılması iptal edildi"
+
+msgid "the server's restart is cancelled, the game says"
+msgstr ""
 
 msgid "the setting menu didn't open"
 msgstr ""
@@ -11072,6 +11105,9 @@ msgstr ""
 
 msgid "travel to {map} didn't arrive"
 msgstr "{map} yolculuğu varmadı"
+
+msgid "tried again: {names} (written off as the server went away)"
+msgstr ""
 
 msgid "trying the {npc} once more"
 msgstr "{npc} bir kez daha deneniyor"
