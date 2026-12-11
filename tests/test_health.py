@@ -526,6 +526,17 @@ def test_look_after_healer_drinks_red_only_below_the_backup(clock: Clock) -> Non
     assert h.keys_pressed == []                              # the heal skill covers 70%
 
 
+def test_in_a_town_after_a_flee_a_healer_drinks_as_anyone_does(clock: Clock) -> None:
+    # the game takes no skill in a town: holding red potions back for the heal skill left a Priest at
+    # 50% for the whole wait after each flee
+    h = low_red(H(), hp=700)                                 # 70%
+    h._heals = True
+    h.p["heal_potion_below"] = 50
+    h.skills_blocked = True
+    h.look_after()
+    assert h.keys_pressed != []
+
+
 def test_look_after_stops_on_panic(clock: Clock) -> None:
     h = low_red(H({"stop_on_panic": True, "panic_below": 25, "panic_after": 10}), hp=200)
     h.low_since = clock.now - 20

@@ -56,6 +56,14 @@ class Fleer(Farm):
     def set_modes(self) -> None:
         self.mode_sets += 1
 
+    red: tuple[str | None, str | None] = (None, None)          # the red potion on a key (none: no potion)
+
+    def potion(self, kind: str) -> tuple[str | None, str | None]:
+        return self.red if kind == "hp" else (None, None)
+
+    def potion_plan(self, kind: str, top: float) -> tuple[float, float, dict[str, Any] | None]:
+        return 82.0, 11.0, None                                  # drink below 82%, as the game's potion says
+
     may_flee = HealthMixin.may_flee
 
 
@@ -95,6 +103,24 @@ def test_a_flee_goes_home_heals_restocks_and_goes_back(clock: Clock) -> None:
     assert b.travels == [(5281, None)] and b.map == 5281
     assert any("leaving the fight: hearthstone to town" in line for line in b.spoken)
     assert b.mode_sets == 1
+
+
+def test_healing_in_town_takes_the_skills_off_and_ends_at_the_potions_mark(clock: Clock) -> None:
+    b = Fleer([40, 60, 83, 85])
+    b.red = ("1", "Large Red Potion")
+    blocked: list[bool] = []
+    real = b.look_after
+
+    def look_after(me: dict[str, Any] | None = None) -> dict[str, Any]:
+        blocked.append(bool(getattr(b, "skills_blocked", False)))
+        return real(me)
+    b.look_after = look_after                                # type: ignore[method-assign]
+    b.sleep = lambda s: clock.advance(s)                     # type: ignore[method-assign]
+    start = clock.now
+    b._flee(5281)                                            # pyright: ignore[reportPrivateUsage]
+    assert blocked and all(blocked) and b.skills_blocked is False     # no skill in town, back on after
+    assert clock.now - start < 5                             # 83% is past the potion's mark: no 90% wait
+    assert b.travels == [(5281, None)]
 
 
 def test_healing_in_town_gives_up_after_a_while(clock: Clock) -> None:

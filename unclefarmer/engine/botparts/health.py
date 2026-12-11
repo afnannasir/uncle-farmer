@@ -279,6 +279,8 @@ class HealthMixin(Parts):
         p = self.p
         if self.walk_only or not p.get("heal_with_skill", True) or not p.get("smart_skills", True):
             return False     # (a Swift beast turns every skill off)
+        if getattr(self, "skills_blocked", False):
+            return False     # a town after a flee: the game takes no skill there, the red potions heal
         if self.skillbook is None:
             if share >= p.get("heal_below", 85) and not self.resting:
                 return bool(getattr(self, "_heals", False))
@@ -297,8 +299,8 @@ class HealthMixin(Parts):
         """Out of a fight the skill picker doesn't run, so heal, dispel and keep long buffs up here
         (every class: buffs and dispels aren't only for healers). Never into a menu of ours."""
         p = self.p
-        if self.walk_only or not p.get("smart_skills", True):
-            return           # a Swift beast turns every skill off
+        if self.walk_only or not p.get("smart_skills", True) or getattr(self, "skills_blocked", False):
+            return           # a Swift beast turns every skill off; a town takes none
         # Inside a fight the skill picker presses everything - except while we walk up to the
         # target: then only shields and big heals, here. Walking into a pack is when a melee
         # character takes the most damage, and the picker isn't running then.
@@ -771,8 +773,8 @@ class HealthMixin(Parts):
         if not (hp_key or hp_name):
             return
         below, gap, _inf = self.potion_plan("hp", top)
-        if healer:
-            below = min(below, self.p.get("heal_potion_below", 50))   # the heal skill does the rest
+        if healer and not getattr(self, "skills_blocked", False):
+            below = min(below, self.p.get("heal_potion_below", 50))   # the heal skill does the rest (not in a town)
         if share < below and now - self.last_hp_key >= gap and (hp_key or self.bag_in_fight()):
             self.log(_("HP {hp}/{max} ({pct}%) - {item}", hp=hp, max=top, pct=int(share),
                        item=hp_key or hp_name))

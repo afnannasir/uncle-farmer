@@ -632,12 +632,25 @@ class FarmingMixin(Parts):
         self.set_modes()
 
     def _heal_in_town(self) -> None:
+        """Heal up in town after a flee: red potions up to FLEE_HEALED (or as high as a potion goes:
+        its mark), never held back for a heal skill - the game takes no skill in a town. A Priest whose
+        red potions waited for 50% (heal_potion_below) drank one, sat at 50% for the whole wait, and
+        three of those in half an hour ended the run as "too hard"."""
         end = self.clock.time() + self.FLEE_HEAL_MOST
-        while self.clock.time() < end:
-            me = self.look_after()
-            if 100.0 * me.get("hp", 0) / (me.get("maxhp") or 1) >= self.FLEE_HEALED:
-                return
-            self.sleep(1.0)
+        self.skills_blocked = True
+        try:
+            while self.clock.time() < end:
+                me = self.look_after()
+                top = me.get("maxhp") or 1
+                share = 100.0 * me.get("hp", 0) / top
+                key, name = self.potion("hp")
+                mark = min(float(self.FLEE_HEALED), self.potion_plan("hp", top)[0]) if (key or name) \
+                    else float(self.FLEE_HEALED)
+                if share >= mark:
+                    return
+                self.sleep(1.0)
+        finally:
+            self.skills_blocked = False
 
     def _patrol_cell(self, snap: dict[str, Any], map_id: int, area: Sequence[float] | None,
                      avoid: list[tuple[float, float, float, float]], loop: list[tuple[int, int]] | None,

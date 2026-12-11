@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+**Healers: healed up in town after a flee, and their own heal before a teammate's**
+
+- A Priest or a Sorceress that fled a lost fight drank one red potion in town and sat there: its red potions
+  waited for 50% (its heal skill does the rest), and the game takes no skill in a town. Three such flees in half
+  an hour ended the run as "this map is too hard". In town the red potions now heal as anyone's do, up to where
+  a potion still helps (or 90%), and the heal skills aren't pressed there.
+- Following a player, a healer whose own heal is due (under its "heal below" mark) heals a teammate first only
+  when the teammate is worse off. A teammate whose HP never moves at all, in a fight too, is a reading the game
+  doesn't refresh: after five such heals the teammate heals rest five minutes (a player's Priest healed a leader
+  at full HP over and over while its own HP went).
+
 **No more spinning on a monster shooting at us while someone else kills it**
 
 - A monster attacking us from afar while another player (a teammate too) is about to kill it was picked, turned

@@ -142,16 +142,18 @@ def _problem(b: Bot, why: str) -> None:
 
 def _missed(b: Bot, h: dict[str, Any], team: list[dict[str, Any]], tried: tuple[float, int, int, bool],
             now: float) -> bool:
-    """Judge the last heal by the teammate's HP. A miss counts only out of a fight (in one, the
-    monsters may take more than the heal gave) and only with them in sight. True when misses ran
-    to TEAM_MISSES: then the heals rest TEAM_REST seconds, said plainly."""
+    """Judge the last heal by the teammate's HP. Out of a fight any heal that raised nothing is a
+    miss; in one only HP that hasn't moved at all (the monsters may take more than the heal gave,
+    but not exactly as much: an HP that stays the very same is a reading the game doesn't refresh -
+    a player's Priest healed a leader at full HP over and over while its own HP went). Only with
+    them in sight. True when misses ran to TEAM_MISSES: then the heals rest TEAM_REST seconds."""
     mate = next((e for e in team if e["id"] == tried[1]), None)
     if mate is None:
         return False                      # out of sight: nothing learned either way
     if mate["hp"] > tried[2]:
         b.team_heal_misses = 0
         return False
-    if tried[3]:
+    if tried[3] and mate["hp"] != tried[2]:
         return False
     b.team_heal_misses = getattr(b, "team_heal_misses", 0) + 1
     if b.team_heal_misses < TEAM_MISSES:
@@ -191,13 +193,17 @@ def look_after(b: Bot, snap: dict[str, Any]) -> bool:
         if _missed(b, h, team, tried, now):
             return False
     me = snap["self"]
-    if combat.hp_pct(me) < max(b.p.get("emergency_below", 50), 50):
+    mine = combat.hp_pct(me)
+    if mine < max(b.p.get("emergency_below", 50), 50):
         return False
     below = b.p.get("team_heal_below", 70)
     below = 70.0 if potions.auto(below) else float(below)
     reach = (h.get("range") or REACH) + 0.5
     low = [e for e in team if 100.0 * e["hp"] / e["maxhp"] < below
            and math.hypot(e["x"] - me["x"], e["y"] - me["y"]) <= reach]
+    if mine < float(b.p.get("heal_below", 85)):
+        # our own heal is due: a teammate goes first only when worse off than we are (by share of HP)
+        low = [e for e in low if 100.0 * e["hp"] / e["maxhp"] < mine]
     if not low or now - getattr(b, "team_healed_at", 0.0) < HEAL_GAP:
         return False
     mate = min(low, key=lambda e: e["hp"] / e["maxhp"])

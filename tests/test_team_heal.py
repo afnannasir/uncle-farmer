@@ -151,11 +151,31 @@ def test_heals_that_raise_nobodys_hp_rest_then_are_tried_again(clock: Clock) -> 
 def test_heals_in_a_fight_that_the_monsters_outdo_are_no_misses(clock: Clock) -> None:
     b = Healer(clock)
     b.in_fight = True
-    for _round in range(teamheal.TEAM_MISSES + 2):
-        teamheal.look_after(as_bot(b), snap(player(LEADER, "Leader", 5000)))
+    for n in range(teamheal.TEAM_MISSES + 2):
+        teamheal.look_after(as_bot(b), snap(player(LEADER, "Leader", 5000 - 100 * n)))   # still going down
         clock.advance(teamheal.HEAL_CHECK + teamheal.HEAL_GAP)
     assert b.team_heal_misses == 0 and not any("didn't raise" in line for line in b.lines)
     assert b.pressed == ["alt+3"] * (teamheal.TEAM_MISSES + 2)
+
+
+def test_in_a_fight_an_hp_that_never_moves_is_a_reading_the_game_doesn_t_refresh(clock: Clock) -> None:
+    # a player's Priest healed its leader at full HP over and over: the HP the bot read never moved
+    b = Healer(clock)
+    b.in_fight = True
+    for _round in range(teamheal.TEAM_MISSES + 2):
+        teamheal.look_after(as_bot(b), snap(player(LEADER, "Leader", 5000)))
+        clock.advance(teamheal.HEAL_CHECK + teamheal.HEAL_GAP)
+    assert any("didn't raise" in line for line in b.lines)
+    assert len(b.pressed) == teamheal.TEAM_MISSES             # then the heals rest
+
+
+def test_our_own_heal_comes_first_unless_the_teammate_is_worse_off(clock: Clock) -> None:
+    b = Healer(clock)
+    b.p["heal_below"] = 85
+    assert not teamheal.look_after(as_bot(b), snap(player(LEADER, "Leader", 6800), my_hp=6500))   # 68% vs our 65%
+    assert b.pressed == []
+    assert teamheal.look_after(as_bot(b), snap(player(LEADER, "Leader", 3000), my_hp=6500))       # 30%: worse off
+    assert b.pressed == ["alt+3"]
 
 
 def test_why_a_teammate_isn_t_healed_is_said_once(clock: Clock) -> None:
