@@ -192,6 +192,8 @@ class FightingMixin(Parts):
                 self.fight(close[0])
                 calm = self.clock.time()
             else:
+                if hitting:               # still hit, by one targets() leaves (about to die to someone else)
+                    calm = self.clock.time()
                 self.sleep(0.5)
 
     def select_target(self, mob: dict[str, Any], by_keys: bool = False) -> bool:
@@ -542,9 +544,9 @@ class FightingMixin(Parts):
         share of the kill needs - and leaves only those that will be dead before it lands. It
         used to leave none: one night, a Hunter walked 1,007 times to a monster that was gone
         when it got there. Without it, half a second's slack on top leaves the close calls too."""
-        if (self.kill_tracker.tagged(e["id"]) or self.kill_tracker.pets_alone(e["id"])
+        if (self.kill_tracker.tagged(e["id"]) or e["id"] in self.kill_tracker.pet_struck
                 or (e["id"] in self.attackers() and not self.kill_tracker.claimed(e["id"]))):
-            return False        # partly ours, our pet's alone, or attacking us/our pet unclaimed
+            return False        # partly ours (our hits or our pet's: either makes the kill ours), or attacking us/our pet unclaimed
         if getattr(self, "following", None):
             return False        # following: the team's monster is ours to help with, however fast it dies
         rng = self.reach() if rng is None else rng

@@ -2,6 +2,71 @@
 
 ## Unreleased
 
+**Healers: healed up in town after a flee, and their own heal before a teammate's**
+
+- A Priest or a Sorceress that fled a lost fight drank one red potion in town and sat there: its red potions
+  waited for 50% (its heal skill does the rest), and the game takes no skill in a town. Three such flees in half
+  an hour ended the run as "this map is too hard". A healer now walks out of the safe zone, as an Elf does to cast
+  a teleport, and heals there with its skill up to 90%; with no MP, attacked, or no way out near enough, its red
+  potions heal as anyone's do, back in town. It doesn't walk out with monsters near, and goes back into town if
+  attacked. In a city, a village or the strips by a map's exits (the game's own map table), the bot now knows no
+  skill works: red potions aren't held back for a heal skill and no heal, buff or dispel is pressed between fights.
+- Following a player, a healer whose own heal is due (under its "heal below" mark) heals a teammate first only
+  when the teammate is worse off. A teammate whose HP never moves at all, in a fight too, is a reading the game
+  doesn't refresh: after five such heals the teammate heals rest five minutes (a player's Priest healed a leader
+  the game kept showing low, over and over, while its own HP went). The pet's heal follows the same rule.
+
+**No more spinning on a monster shooting at us while someone else kills it**
+
+- A monster attacking us from afar while another player (a teammate too) is about to kill it was picked, turned
+  down on the way as "about to be killed by someone else", and picked again at once because it attacks us: the
+  same monster about 16 times a second until it died, the character standing still under its shots (an
+  Assassin's night: 713 times). The bot now leaves it as about to die and fights another one. One attacking us
+  that nobody else is killing is always fought back, as before.
+- A monster our pet is fighting is never left as "about to be killed by someone else" any more, even when
+  another player strikes it too: the pet's hits make the kill ours. A run that stops by itself waits until
+  nothing hits it any more, a monster about to die to someone else included.
+
+**Gathering: the gang's areas used to the full, and nothing spent for nothing**
+
+- A gang's production area is now left through its Teleportation circle ("Return to Main mansion"). Its Action
+  menu has no "leave": with a full bag the bot waited there for the half hour to end, and the way to the buyer
+  from inside failed.
+- Vitality is looked at before paying for a gang's area and before setting out to gather outside: with none
+  left the bot no longer walks there, pays the entry and hears "lack of vitality". With less than a half hour's
+  worth (about 53 of 100) it says so and still goes in, but never pays an entry fee with under 10 left.
+- In a gang's area a start that brings nothing is tried again every 30 seconds until the half hour ends, instead
+  of walking out after three tries; the bag counts as full there only at its whole load (or "overweight"), not at
+  the farm's "bag full" mark, which gave up the rest of the half hour bought.
+- Outside, a start the bot itself missed (the bag's Profession skills panel not reached, its question not come)
+  no longer marks the place as refusing us until the next rank.
+- Whatever says no to a gang's area is read before anything is done for it, a sale first included: a fee found
+  earlier today, a saturation found too low in the last two hours (it fills up again), a gang the Gang
+  Entrance's lists didn't have in two runs today, a gang seen without the area on two days after both of its
+  hall's entrances were looked at (looked at again after a week). Each area's level is kept from day to day, in
+  the character's profile apart from its settings: a run no longer undoes what the player changed in Tools,
+  Gathering meanwhile, nor the window what the run learnt (the places that refused us are kept the same way,
+  moved there from the settings the next time they are saved). Neither goes with an exported profile.
+  Settings that don't read as numbers (a file edited by hand) fall back to the defaults instead of stopping.
+- New box, Tools, Gathering, Gangs: go to the highest-level area first (the list's order otherwise). A half hour
+  takes about half the day's Vitality, so the first area is the one gathered in full.
+- A character whose gathering settings were never saved now skips gang areas under 80% saturation (0% before);
+  settings already saved keep their own minimum (0% for those saved before it existed).
+- A run that starts inside a gang's area marks that gang's visit as done, by the area's name, and no longer walks
+  to its entrance again afterwards. A member standing in their own gang's outer hall goes in by the entrance
+  there, without the inner hall's guard. A stay in an area is never waited out for more than 45 minutes. Leaving
+  a dungeon or an area, a slow "are you sure?" is waited for instead of being missed.
+- Herb gatherers have places outside at last, shown by a player, each near a map's way in from a town: Abundant
+  green hills (level 30), Valley of Luxuriant forests (60) and forest in the deep mountain (90). Fishers get the
+  level-30 lake of beauty of river and mountain, by Giant rock City's side and by Tulip City's, and a second place
+  on thousand miles of rivers. Miners get Lifting Platforms No. 2 and No. 3 and the underground mine (level 30), a place by
+  each of its ways in (the three Lifting Platforms and Ancient Ruins); the Lifting Platforms have no level any more
+  (any character mines there, as any fishes in central plains), Ancient Ruins is level 60 with a second place, and portal of the demon world (level 90) is new.
+- Among places of the same level, the bot now goes to the one with the shortest trip from where it stands: by
+  Tulip City's way in from Tulip City, by Giant rock City's from there (it always took the list's first).
+- The Gangs page's shortcut keys are no longer doubled ("order" and "own gang" both took O), and seven Urdu
+  messages about heals and caves are no longer written twice over.
+
 **Skills that lay a burn are seen, and Ignition waits for five fire elements**
 
 - Elf: Ignition now waits for five fire elements (three before). Measured on a farm, its burn after five

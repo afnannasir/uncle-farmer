@@ -526,6 +526,67 @@ def test_look_after_healer_drinks_red_only_below_the_backup(clock: Clock) -> Non
     assert h.keys_pressed == []                              # the heal skill covers 70%
 
 
+def test_in_a_town_after_a_flee_a_healer_drinks_as_anyone_does(clock: Clock) -> None:
+    # the game takes no skill in a town: holding red potions back for the heal skill left a Priest at
+    # 50% for the whole wait after each flee
+    h = low_red(H(), hp=700)                                 # 70%
+    h._heals = True
+    h.p["heal_potion_below"] = 50
+    h.skills_blocked = True
+    h.look_after()
+    assert h.keys_pressed != []
+
+
+def test_in_any_safe_zone_a_healer_drinks_as_anyone_does(clock: Clock) -> None:
+    # Tulip City's (1081) safe zone holds 31,31 to 66,66: the game takes no skill there
+    h = low_red(H(), hp=700)
+    h._heals = True
+    h.p["heal_potion_below"] = 50
+    h.map_id = lambda: 1081                                  # type: ignore[method-assign]
+    h._me = {"hp": 700, "maxhp": 1000, "x": 40.0, "y": 40.0}
+    assert h.skills_off(h._me)
+    h.look_after()
+    assert h.keys_pressed == ["5"]
+    h = low_red(H(), hp=700)
+    h._heals = True
+    h.p["heal_potion_below"] = 50
+    h.map_id = lambda: 1081                                  # type: ignore[method-assign]
+    h._me = {"hp": 700, "maxhp": 1000, "x": 10.0, "y": 10.0}   # out of it: the heal skill covers 70%
+    assert not h.skills_off(h._me)
+    h.look_after()
+    assert h.keys_pressed == []
+
+
+def test_a_whole_instance_marked_safe_isn_t_counted_on(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer import atlas
+    h = H()
+    h.map_id = lambda: 4706                                  # type: ignore[method-assign]  # land of ice and snow
+    def kind(mid: int) -> str:
+        return "instance"
+
+    def in_safe_zone(mid: int, x: float, y: float) -> bool:
+        return True
+    monkeypatch.setattr(atlas, "kind", kind)
+    monkeypatch.setattr(atlas, "in_safe_zone", in_safe_zone)
+    assert not h.skills_off({"x": 10.0, "y": 10.0})
+
+
+def test_the_map_is_read_once_every_few_seconds_for_skills_off(clock: Clock) -> None:
+    h = H()
+    reads: list[int] = []
+
+    def map_id() -> int:
+        reads.append(1)
+        return 1081
+    h.map_id = map_id                                        # type: ignore[method-assign]
+    for _i in range(5):
+        h.skills_off({"x": 40.0, "y": 40.0})
+    assert len(reads) == 1
+    clock.now += h.ZONE_MAP_EVERY
+    h.skills_off({"x": 40.0, "y": 40.0})
+    assert len(reads) == 2
+
+
 def test_look_after_stops_on_panic(clock: Clock) -> None:
     h = low_red(H({"stop_on_panic": True, "panic_below": 25, "panic_after": 10}), hp=200)
     h.low_since = clock.now - 20

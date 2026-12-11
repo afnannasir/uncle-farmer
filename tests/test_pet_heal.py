@@ -25,6 +25,11 @@ class Book:
     def healer(self) -> dict[str, Any]:
         return self.heal
 
+    own_mark: float | None = 85.0          # heal_now's mark (None: no skill heals us)
+
+    def own_heal_mark(self) -> float | None:
+        return self.own_mark
+
     def gcd_wait(self, now: float) -> bool:
         return self.cooling
 
@@ -163,6 +168,21 @@ def test_in_a_fight_no_pet_heal_while_our_own_hp_needs_it(clock: Clock) -> None:
     s["self"]["hp"] = 30000                      # a third of ours: the picker heals us first
     assert pets.heal_in_fight(as_bot(b), s) is False
     assert b.a.sent == [] and acts(b) == []
+
+
+def test_in_a_fight_our_own_heal_comes_first_unless_the_pet_is_worse_off(clock: Clock) -> None:
+    b = Healer(clock, in_fight=True)
+    s = snap(hp=84000)                           # the pet at 70%
+    s["self"]["hp"] = 54000                      # we are at 60%: our own heal (85% mark) is due
+    assert pets.heal_in_fight(as_bot(b), s) is False and acts(b) == []
+    s = snap(hp=36000)                           # the pet at 30%: worse off than us - healed first
+    s["self"]["hp"] = 54000
+    assert pets.heal_in_fight(as_bot(b), s) is True
+    b = Healer(clock, in_fight=True)
+    b.skillbook.own_mark = None                  # no skill heals us (heal_with_skill off): nothing waits
+    s = snap(hp=84000)
+    s["self"]["hp"] = 54000
+    assert pets.heal_in_fight(as_bot(b), s) is True
 
 
 def test_a_heal_in_a_fight_that_the_monsters_outdo_is_no_miss(clock: Clock) -> None:

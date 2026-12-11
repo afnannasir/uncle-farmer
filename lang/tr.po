@@ -2603,8 +2603,8 @@ msgstr "Çeteler"
 msgid "Gangs' production areas (a Lake, Mining Area or Herbal Garden)"
 msgstr "Çetelerin üretim alanları (Göl, Maden Alanı veya Bitki Bahçesi)"
 
-msgid "Gangs, in &order (the bot goes to each in turn):"
-msgstr "Sırayla çeteler (b&ot her birine sırayla gider):"
+msgid "Gangs, in or&der (the bot goes to each in turn):"
+msgstr "Sırayla çeteler (bot her birine sırayla gider) (&D):"
 
 msgid "Gathe&ring"
 msgstr "Toplama (&R)"
@@ -2698,6 +2698,9 @@ msgstr "Bir kez dolaş, sonra bitir"
 
 msgid "Go to a &cell on the map"
 msgstr "Haritada bir hü&creye git"
+
+msgid "Go to the &highest-level area first (the list's order otherwise)"
+msgstr ""
 
 msgid "Go to town with the hearthstone, heal and come back (while farming)"
 msgstr "Kalp taşıyla şehre git, iyileş ve geri gel (farm sırasında)"
@@ -6474,6 +6477,16 @@ msgstr ""
 msgid "Vitality is used up for today"
 msgstr "Bugünkü Canlılık tükendi"
 
+msgid "Vitality is used up for today - no gang's area"
+msgstr ""
+
+msgid "Vitality is used up for today - not setting out"
+msgstr ""
+
+msgid ""
+"Vitality {n}: not enough for the whole half hour in the gang's area (about {need})"
+msgstr ""
+
 msgid "Voice message sent to {where} in {n} parts."
 msgstr "Sesli mesaj {where} kanalına {n} parça halinde gönderildi."
 
@@ -7506,6 +7519,9 @@ msgstr "{place} yerine ulaşılamadı: {why}"
 msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr "çetenin alanından çıkılamadı - yarım saatinin bitmesi bekleniyor"
 
+msgid "couldn't look for the {npc} all over the hall"
+msgstr ""
+
 msgid "couldn't message {name}: {why}"
 msgstr "{name} adlı oyuncuya mesaj gönderilemedi: {why}"
 
@@ -7594,6 +7610,9 @@ msgstr "bir ifade ayarlanamadı: {why}"
 
 msgid "couldn't set the mode to {mode} with the {key} key"
 msgstr "{key} tuşuyla mod {mode} yapılamadı"
+
+msgid "couldn't start {skill} from the bag's Profession skills panel"
+msgstr ""
 
 msgid "couldn't stay on guard either: {err}"
 msgstr "nöbette de kalınamadı: {err}"
@@ -7959,6 +7978,9 @@ msgstr "çete bağışı"
 
 msgid "gang map"
 msgstr "çete haritası"
+
+msgid "gangs' areas, highest level first: {gangs}"
+msgstr ""
 
 msgid "gathered at {place}"
 msgstr "{place} yerinde toplandı"
@@ -9121,6 +9143,10 @@ msgstr "yalnızca Uncle Farmer'da"
 msgid "only {names}"
 msgstr "yalnızca {names}"
 
+msgid ""
+"only {n} Vitality left: not paying {fee} arnebia for a few minutes in the gang's area"
+msgstr ""
+
 msgid "only {n} left (you asked for {want})"
 msgstr ""
 
@@ -9620,6 +9646,13 @@ msgid "still broken after the repair: {items}"
 msgstr "onarımdan sonra hâlâ bozuk: {items}"
 
 msgid "still dead - the after-farming list is left out"
+msgstr ""
+
+msgid "still in the gang's area after {n} minutes - leaving it"
+msgstr ""
+
+msgid ""
+"still in the gang's area after {n} minutes and its way out didn't take us"
 msgstr ""
 
 msgid ""
@@ -10308,9 +10341,6 @@ msgid ""
 "the game didn't show the 5000 contribution price, so nothing was confirmed"
 msgstr ""
 
-msgid "the game didn't start {skill} in the gang's area"
-msgstr "oyun çetenin alanında {skill} başlatmadı"
-
 msgid "the game didn't take the construction report"
 msgstr ""
 
@@ -10471,6 +10501,9 @@ msgstr ""
 msgid "the gang has no {npc}"
 msgstr "çetede {npc} yok"
 
+msgid "the gang has no {npc} (seen {day})"
+msgstr ""
+
 msgid "the gang's area costs {fee} arnebia, more than your limit of {max}"
 msgstr "çetenin alanı {fee} arnebia tutuyor, {max} sınırından fazla"
 
@@ -10478,6 +10511,9 @@ msgid "the gang's area didn't let us in: {why}"
 msgstr "çetenin alanı içeri almadı: {why}"
 
 msgid "the gang's area is under your {least}% saturation ({about})"
+msgstr ""
+
+msgid "the gang's area is under your {least}% saturation ({sat}%)"
 msgstr ""
 
 msgid "the gang's area we were in"
@@ -10972,6 +11008,9 @@ msgid ""
 msgstr ""
 "{npc} beni ücretsiz götürmedi - VIP'inin hâlâ etkin olduğunu kontrol et. Bu çalışmanın geri kalanında ücretler ödenecek"
 
+msgid "the {npc} didn't take us out - asking once more"
+msgstr ""
+
 msgid "the {npc} has no Fire entry"
 msgstr ""
 
@@ -11287,6 +11326,9 @@ msgstr "{cell} hücresine yürünüyor"
 msgid "walking out of the safe zone to cast {skill}"
 msgstr "{skill} kullanmak için güvenli bölgeden çıkılıyor"
 
+msgid "walking out of the safe zone to heal with {skill}"
+msgstr ""
+
 msgid "walking to monsters"
 msgstr "canavarlara yürünüyor"
 
@@ -11601,6 +11643,9 @@ msgstr ""
 msgid "{gang}: already today ({note})"
 msgstr "{gang}: bugün zaten yapıldı ({note})"
 
+msgid "{gang}: the area we were in"
+msgstr ""
+
 msgid "{gang}: {about}"
 msgstr "{gang}: {about}"
 
@@ -11755,6 +11800,9 @@ msgstr ""
 
 msgid "{map}: leaving through the Action menu"
 msgstr "{map}: Eylem menüsünden çıkılıyor"
+
+msgid "{map}: leaving through the {npc}"
+msgstr ""
 
 msgid "{map}: taking the {npc} to {dest}"
 msgstr "{map}: {dest} için {npc} kullanılıyor"
@@ -12361,6 +12409,10 @@ msgstr ""
 msgid "{skill} doesn't list {place} for this character"
 msgstr "{skill} bu karakter için {place} yerini listelemiyor"
 
+msgid ""
+"{skill} doesn't start in the gang's area - trying again every {n} seconds until its half hour ends"
+msgstr ""
+
 msgid "{skill} for a long walk"
 msgstr ""
 
@@ -12602,6 +12654,9 @@ msgstr "{w} x {h} kare, {n} çıkış."
 #~ msgid "Couldn't set the quick phrase on {key}."
 #~ msgstr "{key} tuşuna hızlı ifade konamadı."
 
+#~ msgid "Gangs, in &order (the bot goes to each in turn):"
+#~ msgstr "Sırayla çeteler (b&ot her birine sırayla gider):"
+
 #~ msgid "Gem Maker, Equipment Enhancer and chores"
 #~ msgstr "Mücevher Yapıcı, Ekipman Geliştirici ve günlük işler"
 
@@ -12698,6 +12753,9 @@ msgstr "{w} x {h} kare, {n} çıkış."
 #~ "survey cities, survey all, survey everything, survey here, or survey <map>"
 #~ msgstr ""
 #~ "survey cities, survey all, survey everything, survey here ya da survey <harita>"
+
+#~ msgid "the game didn't start {skill} in the gang's area"
+#~ msgstr "oyun çetenin alanında {skill} başlatmadı"
 
 #~ msgid "the game said nothing about {item} - look in the bag"
 #~ msgstr "oyun {item} için hiçbir şey demedi - çantaya bak"

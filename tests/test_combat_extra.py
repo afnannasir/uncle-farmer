@@ -602,6 +602,22 @@ def test_heal_now_waits_while_resting(clock: Clock) -> None:
     assert s.heal_now({"hp": 10, "maxhp": 100}, clock.now) == ("j", "Heal")
 
 
+def test_own_heal_mark_is_heal_now_s(clock: Clock) -> None:
+    assert sb(slots={}).own_heal_mark() is None                       # no quick heal on our keys
+    s = sb(slots={0: [_healer()]})
+    s.b.p["heal_below"] = 85
+    assert s.own_heal_mark() == 85.0
+    s.b.resting = True
+    s.b.p["rest_until"] = 90
+    assert s.own_heal_mark() == 91.0                                  # a rest waits for this much HP
+    s.b.heal_up_to = 95.0                                            # healing up out of town after a flee
+    assert s.own_heal_mark() == 95.0
+    assert s.heal_now({"hp": 92, "maxhp": 100}, clock.now) is not None
+    s.b.heal_up_to = None
+    s.b.p["heal_with_skill"] = False
+    assert s.own_heal_mark() is None                                  # the player heals us with potions
+
+
 def test_heal_now_emergency_only_skill_needs_low_hp(clock: Clock) -> None:
     em = skill("Heal", role="heal", targets=1, cast=0, cd=0, use="emergency")
     s = sb(slots={0: [em]})

@@ -272,6 +272,35 @@ class HealthMixin(Parts):
             return self.use_item(name)
         return False
 
+    def skills_off(self, me: dict[str, Any]) -> bool:
+        """The game takes no skill where we stand: a safe zone (every city and village, the strips in
+        front of exits - atlas.in_safe_zone, from the game's own map table; "Safe zone disabled skills"),
+        or skills_blocked set by the caller. There a healer's red potions aren't held back for its heal
+        skill, and no support skill is pressed. HP doesn't come back by itself there either (said by a
+        player, 2026-12-11)."""
+        if getattr(self, "skills_blocked", False):
+            return True
+        x, y = me.get("x"), me.get("y")
+        if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+            return False
+        now = self.clock.time()
+        seen: tuple[int, float] | None = getattr(self, "_zone_map", None)
+        if seen is None or now - seen[1] >= self.ZONE_MAP_EVERY:
+            seen = (self.map_id(), now)   # (look_after runs many times a second: one map read every few)
+            self._zone_map = seen
+        mid = seen[0]
+        try:
+            if atlas.kind(mid) in self.ZONE_KINDS_UNSURE:
+                return False              # a whole instance or arena marked safe: not checked in the game
+            return atlas.in_safe_zone(mid, x, y)
+        except (KeyError, ValueError, TypeError):
+            return False
+
+    ZONE_MAP_EVERY = 2.0      # seconds between two map reads for skills_off
+    # map kinds whose safe-zone rows aren't counted on: some mark a whole instance or arena safe, monsters and
+    # all (land of ice and snow, Competing Square), and the game hasn't been seen refusing skills there
+    ZONE_KINDS_UNSURE = ("instance", "dungeon", "dungeon?", "arena", "event", "secret_room", "wedding")
+
     def heal_with_skill(self, me: dict[str, Any], share: float, now: float) -> bool:
         """A class with its own quick heal (Sorceress, Priest) heals with it (the skill picker in
         fights, support_between_fights otherwise); red potions are then only the backup under
@@ -279,6 +308,8 @@ class HealthMixin(Parts):
         p = self.p
         if self.walk_only or not p.get("heal_with_skill", True) or not p.get("smart_skills", True):
             return False     # (a Swift beast turns every skill off)
+        if self.skills_off(me):
+            return False     # a safe zone (towns, villages): the game takes no skill there, the red potions heal
         if self.skillbook is None:
             if share >= p.get("heal_below", 85) and not self.resting:
                 return bool(getattr(self, "_heals", False))
@@ -297,8 +328,8 @@ class HealthMixin(Parts):
         """Out of a fight the skill picker doesn't run, so heal, dispel and keep long buffs up here
         (every class: buffs and dispels aren't only for healers). Never into a menu of ours."""
         p = self.p
-        if self.walk_only or not p.get("smart_skills", True):
-            return           # a Swift beast turns every skill off
+        if self.walk_only or not p.get("smart_skills", True) or self.skills_off(me):
+            return           # a Swift beast turns every skill off; a safe zone takes none
         # Inside a fight the skill picker presses everything - except while we walk up to the
         # target: then only shields and big heals, here. Walking into a pack is when a melee
         # character takes the most damage, and the picker isn't running then.
@@ -734,7 +765,9 @@ class HealthMixin(Parts):
 
         # Keep HP near full: drink as soon as one potion's worth is missing (potion_plan), as
         # often as the potion's cooldown allows.
-        healer = self.heal_with_skill(me, share, now)
+        # (heal_with_skill says no in a safe zone too; asked here as well, cheaply, so the rule stands
+        # whatever heal_with_skill is - skills_off reads the map once every few seconds)
+        healer = self.heal_with_skill(me, share, now) and not self.skills_off(me)
         self.support_between_fights(me, now)
         self._hp_potion(hp, top, share, now, healer)
         self._mp_potion(me, now)

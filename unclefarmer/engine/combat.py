@@ -1856,6 +1856,21 @@ class SkillBook:
             self.used[choice["name"]] = now
             self.used[self.cd_group(choice)] = now
 
+    def own_heal_mark(self) -> float | None:
+        """The HP percent under which heal_now heals us with the quick heal (heal_below, a rest's
+        rest_until + 1), or None when no skill heals us (no quick heal on our keys, heal_with_skill off,
+        or a class rule that keeps it back)."""
+        h = self.healer()
+        if not h or not self.b.p.get("heal_with_skill", True) or not self.b.p.get("smart_skills", True):
+            return None
+        if not self.allowed(h, True):
+            return None
+        mark = float(self.b.p.get("heal_below", 85))
+        if getattr(self.b, "resting", False):
+            mark = max(mark, float(self.b.p.get("rest_until", 90)) + 1)
+        up_to: float | None = getattr(self.b, "heal_up_to", None)
+        return max(mark, up_to) if up_to else mark
+
     def heal_now(self, me: dict[str, Any], now: float) -> Press | str | None:
         """(key, name) of our quick heal when HP is under the profile's heal_below, "wait" while
         the global cooldown runs, else None."""
@@ -1865,6 +1880,9 @@ class SkillBook:
         mark = self.b.p.get("heal_below", 85)
         if getattr(self.b, "resting", False):
             mark = max(mark, self.b.p.get("rest_until", 90) + 1)   # a rest waits for this much HP
+        up_to: float | None = getattr(self.b, "heal_up_to", None)
+        if up_to:
+            mark = max(mark, up_to)                                # healing up out of town after a flee
         if hp_pct(me) >= mark or not self.allowed(h, self.low_hp(me)):
             return None
         if self.gcd_wait(now):

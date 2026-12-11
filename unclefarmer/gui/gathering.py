@@ -54,10 +54,12 @@ class GatheringDialog(Dialog):
         f = group(panel, box, _("Gangs' production areas (a Lake, Mining Area or Herbal Garden)"), 1)
         self.gang = f.check(_("Gather in &gangs' areas first, each once a game day (30 minutes inside)"), c["gang"])
         self.gangs: list[str] = list(gathering.gangs(c))
-        self.gang_list = labeled(f.parent, f.box, _("Gangs, in &order (the bot goes to each in turn):"),
+        self.gang_list = labeled(f.parent, f.box, _("Gangs, in or&der (the bot goes to each in turn):"),
                                  lambda w: wx.ListBox(w, size=wx.Size(-1, 110)), 1)
         buttons(f.parent, f.box, (_("Add our &own gang"), self.on_add_own),
                 (opens(_("Add a gang by &name")), self.on_add_gang))
+        self.prefer = f.check(_("Go to the &highest-level area first (the list's order otherwise)"),
+                              bool(c.get("gang_prefer_level")))
         f = group(panel, box, _("Saturation"))
         self.saturation = f.number(_("Skip an area whose &saturation is under this percent:"),
                                    int(c["gang_min_saturation"]), 0, 100)
@@ -276,6 +278,7 @@ class GatheringDialog(Dialog):
             self.gang_list.SetFocus()
             return
         self.cfg.update(gang=self.gang.GetValue(), gangs=self.gangs, gang_fee_max=self.fee.GetValue(),
+                        gang_prefer_level=self.prefer.GetValue(),
                         gang_min_saturation=self.saturation.GetValue(),
                         outside=self.outside.GetValue(),
                         known_places=self.known.GetValue(), above=self.above.GetValue(),
@@ -284,7 +287,9 @@ class GatheringDialog(Dialog):
                         when_full=WHEN_FULL[self.full.GetSelection()],
                         free_load=self.free.GetValue(), stop_vitality=self.vitality.GetValue(),
                         minutes=self.minutes.GetValue())
-        self.p["gathering"] = self.cfg
+        if gathering.refusals({"gathering": self.p.get("gathering")}):   # refusals of an older version: moved to their own key
+            self.p[gathering.REFUSED_KEY] = gathering.refusals(self.p)
+        self.p["gathering"] = gathering.saved_settings(self.cfg)    # (what runs learnt stays theirs)
         self.p["gem_keep_arnebia"] = self.keep_arnebia.GetValue()
         if save_file(self, settings.save_profile, self.character, self.p):
             self.EndModal(code)

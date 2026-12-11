@@ -110,6 +110,29 @@ def test_following_never_leaves_the_teams_monster_as_doomed(clock: Clock) -> Non
     assert [e["id"] for e in b.targets(snap)] == [-1]
 
 
+def test_one_shooting_at_us_that_someone_else_is_killing_is_left_not_picked_again_and_again(clock: Clock) -> None:
+    # live: a Lizardman Shaman shot an Assassin from 15 tiles while a teammate killed it; the walk turned
+    # it down as doomed, its attack had the skip forgiven at once: the same monster 16 times a second
+    b = Fighter()
+    snap = seen(b, clock, [1000, 800, 600])
+    b._attackers = {-1}
+    b.kill_tracker.struck[-1] = [(1, 600.0)]           # someone else is striking it
+    assert b.doomed(snap["entities"][0], snap["self"])
+    assert b.targets(snap) == [] and b.left_out == {"doomed": 1}
+    b.kill_tracker.struck.clear()                       # nobody else at it: ours to fight back, as ever
+    assert not b.doomed(snap["entities"][0], snap["self"])
+    assert [e["id"] for e in b.targets(snap)] == [-1]
+
+
+def test_one_our_pet_is_on_with_someone_else_is_never_doomed(clock: Clock) -> None:
+    # our pet's hits make the kill ours (kills._ours), whoever else strikes it too
+    b = Fighter()
+    snap = seen(b, clock, [1000, 800, 600])
+    b.kill_tracker.struck[-1] = [(1, 600.0)]
+    b.kill_tracker.pet_struck[-1] = 1
+    assert not b.doomed(snap["entities"][0], snap["self"])
+
+
 def test_one_that_holds_its_hp_is_worth_the_walk(clock: Clock) -> None:
     b = Fighter()
     snap = seen(b, clock, [1000, 1000, 1000])

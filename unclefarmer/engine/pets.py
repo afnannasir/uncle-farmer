@@ -489,12 +489,16 @@ def heal_in_fight(b: Bot, snap: dict[str, Any]) -> bool:
     timed to fit before the next press - so a heal tried there never went off in a fight, and a
     Priest's or Sorceress' pet lived on potions. Not while our own HP needs the heal (the skill
     picker heals us first). True when the heal was pressed."""
-    if not chosen(b) or combat.hp_pct(snap["self"]) < max(b.p.get("emergency_below", 50), 50):
+    mine = combat.hp_pct(snap["self"])
+    if not chosen(b) or mine < max(b.p.get("emergency_below", 50), 50):
         return False
     pet = entity(b, snap)
     if not pet or not pet.get("maxhp"):
         return False
-    return heal(b, pet, 100.0 * pet["hp"] / pet["maxhp"], clock_for(b).time())
+    share = 100.0 * pet["hp"] / pet["maxhp"]
+    if teamheal.own_heal_due(b, mine) and share >= mine:
+        return False                # our own heal is due and the pet is better off: ours first
+    return heal(b, pet, share, clock_for(b).time())
 
 
 def watch(b: Bot, snap: dict[str, Any], pet: dict[str, Any] | None, now: float) -> None:

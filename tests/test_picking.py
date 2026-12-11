@@ -106,6 +106,14 @@ def test_an_attacker_s_old_skips_are_forgiven_by_the_caller_not_by_choose() -> N
     assert choose(s, notes=refused).left == {"skip": 1}
 
 
+def test_an_attacker_the_bot_judges_doomed_is_left_as_doomed() -> None:
+    # (doomed() itself keeps an attacker nobody else claims: choose asks it about attackers too)
+    s = snap(mob(-1, 60), mob(-2, 70))
+    n = picking.Notes(now=100.0, hitting=frozenset({-1, -2}))
+    c = choose(s, notes=n, doomed=lambda e, steps: e["id"] == -1)
+    assert ids(c) == [-2] and c.left == {"doomed": 1}
+
+
 def test_an_attacker_outside_the_area_or_past_the_chase_is_still_fought() -> None:
     s = snap(mob(-1, 95))
     n = picking.Notes(now=100.0, hitting=frozenset({-1}))

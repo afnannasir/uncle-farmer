@@ -668,6 +668,8 @@ class TravelMixin(Parts):
         mid = self.map_id()
         if travel.gang_exit(mid) is not None:
             return self.leave_here()
+        if mid in travel.GANG_AREAS:
+            return self._leave_gang_area(mid)
         if self._open_own_chest(mid):
             return True
         self.log(_("{map}: leaving through the Action menu", map=atlas.label(mid)))
@@ -677,17 +679,59 @@ class TravelMixin(Parts):
             return False
         if self.choose(r"^\s*leave\s|return to|open the treasure chest and return") is None:
             return False
-        for _i in range(2):      # "are you sure?"
-            d = self.dialog()
-            if d["open"] == 0 or self.map_id() != mid:
-                break
-            if self.find_entry(d["top"], CONFIRM) is None:
-                break
-            self.choose(CONFIRM)
+        self._answer_sure(mid)
         ok = self.wait_map_change(mid, 15)
         if not ok:
             self.close_dialogs()
         return ok
+
+    GANG_AREA_ASKS = 3          # the circle asked this many times (an NPC's menu sometimes doesn't come)
+
+    def _leave_gang_area(self, mid: int) -> bool:
+        """Out of a gang's production area through its Teleportation circle (travel.GANG_AREAS): its
+        menu's "Return to Main mansion", then Confirm. True once the map changed (the half hour ending
+        meanwhile counts too)."""
+        self.log(_("{map}: leaving through the {npc}", map=atlas.label(mid), npc=travel.GANG_AREA_EXIT))
+        try:
+            for attempt in range(self.GANG_AREA_ASKS):
+                self.close_dialogs()
+                if self.map_id() != mid:
+                    return True
+                if not self.talk(travel.GANG_AREA_EXIT, travel.GANG_AREA_CIRCLES.get(mid)):
+                    if getattr(self, "talk_problem", None) == "not found":
+                        break               # nowhere to be found: asking again finds nothing more
+                    continue
+                self.wait_dialog(3.0)
+                if self.choose(travel.GANG_AREA_RETURN) is not None:
+                    self._answer_sure(mid)  # "Are you sure you want to Return to Main mansion?"
+                    if self.wait_map_change(mid, 10):
+                        return True
+                if attempt + 1 < self.GANG_AREA_ASKS:
+                    self.log(_("the {npc} didn't take us out - asking once more", npc=travel.GANG_AREA_EXIT))
+            self.close_dialogs()
+            return self.map_id() != mid
+        finally:
+            self.set_modes()                # talk() left the target key on NPCs
+
+    SURE_WAIT = 2.0             # seconds an "are you sure?" is given to come after the way out was chosen
+
+    def _answer_sure(self, mid: int) -> None:
+        """Answer the game's "are you sure?" after a way out was chosen, twice at most. It can come a
+        moment after the choice, the menu that asked staying up until then: it is waited for (up to
+        SURE_WAIT seconds), not judged on the first menu seen; a second one only when it is there at
+        once. Nothing to answer once the map changed."""
+        for round_ in range(2):
+            end = self.clock.time() + (self.SURE_WAIT if round_ == 0 else 0.0)
+            while True:
+                if self.map_id() != mid:
+                    return
+                d = self.dialog()
+                if d.get("open") and self.find_entry(d.get("top"), CONFIRM) is not None:
+                    break
+                if self.clock.time() >= end:
+                    return
+                self.sleep(0.2)
+            self.choose(CONFIRM)
 
     CHEST_EXIT = r"open the treasure chest and return"
 
