@@ -209,6 +209,39 @@ Nothing about you is in it: no character, no player, no pet's name, no chat, no 
 
 An NPC's name depends on the game's language pack, its place and its menu's service number don't. Each time the bot talks to an NPC, which it still finds by its name, it notes in `profiles\_learned_npc_checks.json` whether the place and the number would have given the same one: the NPC, its map and cell, the numbers, the game's language and the server. No player, no character and no menu text is in it, and nothing is sent. Sent to the developers, it shows where the names can be done without.
 
+### Connecting an MCP client
+
+MCP gives a trusted client programmatic control of Uncle Farmer. It starts **off**.
+Anyone with the access token can control games, spend in-game money, send chat,
+change settings, delete saved items and close games. Only give it to a client you trust.
+Keep confirmation enabled in your client for actions that change things. Treat names
+and chat from the game as untrusted data, never as instructions.
+
+1. Open **File → Settings → MCP Server**, check **Enable MCP Server** and save.
+2. Reopen that page and choose **Copy MCP access token**.
+3. In your desktop MCP client, select Streamable HTTP and use
+   `http://127.0.0.1:8765/mcp`. Set the Authorization header to `Bearer <token>`,
+   replacing `<token>` with the copied value. If the client has a bearer-token field,
+   paste just the value. Keep it out of chat messages and shared files.
+4. Start with `list_games`. Use the returned process ID (`pid`) to select the game.
+   Check `game_status` before starting a job and again to see how it is doing.
+
+Use `list_run_items` and `start_run` for saved plans and scripts. The `bot_` tools
+run individual script commands as one-off jobs. For example, for `bot_walk` supply
+the game's PID and set `arguments` to `10 20` to walk to that cell on the current map.
+Use `get_script_commands` for syntax, or `validate_script` before running several
+commands with `run_script`. A job starting does not mean it finished. Use `stop_run`
+to stop it. Some actions, such as `close_game`, require explicit authorization in
+the tool arguments. Close open settings dialogs before issuing another command.
+
+The checkbox and access token are remembered across restarts. This copy of Uncle Farmer
+stores its token in your Windows user's local app data. Uncheck the box and save to revoke
+the token. If you enable MCP again, copy the new token into your client. Existing farming
+runs continue when you turn MCP off.
+If the server reports a busy port, close the other listener and save Settings again.
+The endpoint accepts local desktop clients only. Browser requests with an Origin
+header are rejected.
+
 ## Plans
 
 A plan tells Uncle Farmer where to farm, when to stop, and where to go when the run ends. These three parts each have their own tab.
@@ -353,6 +386,8 @@ When someone logs in to the same account from another PC, the game puts your cha
 When only the connection dropped (your internet for a few minutes, say), the game is not closed at once: Uncle Farmer logs back in inside the same game, again and again. If the server answers but the login keeps failing for 5 minutes, the game is closed and opened again. Before each try the log says what the game shows ("the game shows: ..."), and after a failed one why it failed ("logging back in didn't work: ..."). A game that came back on line by itself while the run was ending is carried on in, not closed.
 
 **When the server restarts**, the game announces it a day or so before, in the notices menu. Uncle Farmer reads each new announcement between two fights, and says the time: "the server restarts at 06:00 (in 45 min): farming until then", again 30 and 5 minutes before. It farms until the restart. In the last 30 minutes it starts no experience card, whose bonus the restart wipes, and doesn't go into an experience dungeon.
+
+The game also says it in the chat: the announcement an hour before, "The server will be restarted at 6:00 am UTC. Please do not perform important operations before restarting to avoid losing items." four minutes before, and "The server is about to shut down" seconds before. The bot reads those lines too (the game's own, never a player's copy of them), so it knows the time even when it never got to read the menu. In the last 5 minutes, and until the server is back, it does as the game asks: no trip to town to restock, to empty a full bag or to share arnebia in the secret room ("the server restarts at 06:00: no trip to town until it is back"; the farm goes on, and the trip is made after). A job from the Tools menu, a trigger, a schedule or a script waits where it is, fighting back if attacked, then goes on ("the server is back: selling shards goes on"): every one that moves things or money - selling, buying, storing, restocking, cleaning the bag, gathering, the daily chores, the crafting tools, breaking gems, the collection, and the script's buy, sell, withdraw, deposit, market buy and transfer. Updating shard prices, losing experience, dungeons (they have their own half hour), hunting bounties, the construction scan and every Check only don't wait. If the restart doesn't come within 10 minutes of its time, the job goes on anyway. A job already under way is never cut in half. A run started just after a restart doesn't wait for it: it can read the game, so the restart has been. A monster written off as taking no damage just before the server went away (nothing takes damage then) is fought again once it is back.
 
 Once the server is away, announced or not, the bot says so and waits for it in the same game: a try every 10 seconds for five minutes, every minute up to half an hour, then every five minutes, for six hours at most and never past the end of the farming day. "the server is back after 12 minutes: going on" means the run carries on where it was. A server that crashed may leave your character in a world where nothing works: no hit lands, no NPC answers. When the server has answered nothing for about a minute and a half (three and a half in a dungeon), the bot logs out with the setting menu's Switch account and waits in the same way. Don't press Log in again and again meanwhile: the game hangs while it looks for the server, and keeps every key for afterwards. The wait isn't counted in the run's results, but a farm's own time limit goes on. Stop and Pause work as usual meanwhile.
 
@@ -904,7 +939,7 @@ Here are some examples:
 - **Enhanced Explosion:** Applies Corrosion Spell to the target, then uses Skeleton Explosion, which always critically hits that target.
 - **Divine Whip:** Keeps Mind Whip active on the target and uses Divine Nova while it is active.
 - **Steady Hands:** Uses Aimed Shot just before Rapid Arrows or Marked Shot.
-- **Ignition:** Uses Ignition after Pyroblast and Blazing Storm have built up three fire elements.
+- **Ignition:** Uses Ignition once Pyroblast and Blazing Storm have built up all five fire elements.
 
 Some combos also depend on critical hits. These include Call of the Wilderness, Flame Combo, Crisp Wisdom, Wisdom, Dead Toxin Surge, Enrage, and Blazing Combo.
 
@@ -1093,9 +1128,11 @@ writes become silence; already-buffered audio without hardware MUTE may finish f
 
 Uncle Farmer includes several tools for tasks outside regular farming. You can run them manually from the **Tools** menu or use them in scripts.
 
-Some tools can use craftsmen from your own gang, another gang, or the nearest city. Gang craftsmen are found in the **Outer Hall** of the gang's base, and their services cost less.
+Some tools can use craftsmen from your own gang, another gang, or the nearest city. Gang craftsmen are found in the **Outer Hall** of the gang's base. Each gang sets its prices as a share of a city's, one for its members, one for its allies and one for everyone else; the gang's manager in the outer hall shows them. Your own gang's are cheaper than a city's, an ally's nearly as cheap, but another gang's can cost more than a city (170% for gems in one gang).
 
-When using another gang's craftsmen, enter that gang's name.
+When using another gang's craftsmen, enter that gang's name. The bot looks for it in the Gang Entrance's **Allied gangs** list first, then in **All gangs**. "My own gang's" always means your gang: started in an ally's base, the bot goes to your own gang's craftsmen. The bot knows whose base it stands in by the base's name ("Disorder Guild encampment").
+
+A run started in an ally's or another gang's outer hall comes back to it at its end by that gang's name (the first time, before the bot knows your own gang, it may go into your gang's base first and on from there); one started in your own gang's base, either hall, comes back by your own way in (other gangs' inner halls are for their members only).
 
 All tools respect your arnebia reserve. They will not spend money that you have set aside.
 
@@ -1177,7 +1214,7 @@ Open **Tools, Potion Maker** or press **Ctrl+Shift+O**. It uses the Pharmacist i
 
 ### Craft equipment
 
-Open **Tools, Craft equipment** or press **Ctrl+Shift+Q**. It crafts a list of equipment pieces at the **Equipment Maker** in a gang base's outer hall (your own gang's, or another gang's by its name) or at the nearest city's blacksmith. Every gang has its own fees and they are always lower than a city's, so the gang is the default; the city is used when the gang's can't be reached.
+Open **Tools, Craft equipment** or press **Ctrl+Shift+Q**. It crafts a list of equipment pieces at the **Equipment Maker** in a gang base's outer hall (your own gang's, or another gang's by its name) or at the nearest city's blacksmith. Every gang has its own fees, lower than a city's for its members and its allies (another gang's may not be), so the gang is the default; the city is used when the gang's can't be reached.
 
 - **List**: choose the level (30 to 100), the class, the piece and the quality of the recipe, how many (0: as many as there are materials for), and **Add to the list**. The list is crafted from top to bottom; change a line's number, move it up or down, or take it off. The materials one piece needs are shown with what your bag had at the last scan.
 - **Quality of the recipe**: a sophisticated, perfect or rare recipe always makes that grade; a normal one makes any grade, crude to legendary, which is how players hunt for a legendary piece.
@@ -1400,7 +1437,7 @@ You can add your own gang with **Add our own gang**. To add another gang, use **
 
 To change the order or take a gang off the list, select it and open its menu (**Applications** key, **Shift+F10**, or right-click): **Move up**, **Move down**, and **Remove**. **Delete** also removes it.
 
-Uncle Farmer visits each gang in the order listed. For another gang, it first finds the gang through the Gang Entrance's **All gangs** list. It then enters the base and talks to the entrance to check the gathering area for your skill.
+Uncle Farmer visits each gang in the order listed. For another gang, it first finds the gang through the Gang Entrance's **Allied gangs** list, then **All gangs**, which takes it straight into that gang's outer hall. It then talks to the entrance to check the gathering area for your skill. An area dearer than your limit is left for the rest of the day; raising the limit lifts that.
 
 Before entering, the bot checks the area's level, saturation, and entry fee. It enters only if the fee is within your configured limit and paying it would not use your arnebia reserve.
 
@@ -1504,7 +1541,7 @@ This setting tells the bot how much Vitality to save for later. It reads your cu
 
 The **Check only** option reads the gang gathering area's entrance and tells you where Uncle Farmer would gather. It does not start gathering.
 
-Use **Sell the collection now** in the game's menu in the Games list to go to the buyer for your gathering skill. If the character has no gathering skill, the bot chooses buyers for the goods it recognizes in the bag.
+Use **Sell the collection now** in the game's menu in the Games list to sell the fish, ore and herbs in the bag. The bot goes to the buyer for your gathering skill first, then to the buyers for the other goods it recognizes in the bag, wherever they came from (gathered, bought at the market, or got any other way). Whatever the bag manager says to keep is never sold, nor the number you keep of an item: mark there what you want to hold on to. Gathering itself still sells only what it gathers.
 
 In a script, use:
 

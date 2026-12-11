@@ -1092,6 +1092,9 @@ msgstr "Accepter leurs &commandes"
 msgid "Accept their team &invites"
 msgstr "Accepter leurs &invitations d'équipe"
 
+msgid "Access token:"
+msgstr ""
+
 msgid "Accumulation points"
 msgstr "Points d'accumulation"
 
@@ -1918,6 +1921,9 @@ msgstr "Copier &depuis :"
 msgid "Copy &selection"
 msgstr "Copier la &sélection"
 
+msgid "Copy MCP access token"
+msgstr ""
+
 msgid "Copy from another character"
 msgstr "Copier depuis un autre personnage"
 
@@ -2269,8 +2275,14 @@ msgstr "Elite"
 msgid "Empty the l&ist"
 msgstr "&Vider la liste"
 
+msgid "Enable MCP Server"
+msgstr ""
+
 msgid "Enable Team Monster Hunting"
 msgstr "Activer la chasse aux monstres en équipe"
+
+msgid "Enable the server, save, and reopen Settings to copy the access token."
+msgstr ""
 
 msgid "Enable/&disable"
 msgstr "Activer/&désactiver"
@@ -3347,6 +3359,9 @@ msgstr "Annonce"
 msgid "Loading the changelog…"
 msgstr "Chargement du journal des modifications…"
 
+msgid "Local connection"
+msgstr ""
+
 msgid "Location:"
 msgstr "Position :"
 
@@ -3406,6 +3421,9 @@ msgstr "Bip grave"
 
 msgid "M&P potion:"
 msgstr "Potion M&P :"
+
+msgid "MCP Server"
+msgstr ""
 
 msgid "MP"
 msgstr "MP"
@@ -4973,6 +4991,9 @@ msgstr ""
 msgid "Send wait and 1 to 999 minutes, for example: wait 45"
 msgstr "Envoyez wait et 1 à 999 minutes, par exemple : wait 45"
 
+msgid "Server URL:"
+msgstr ""
+
 msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr "Réglez d'abord le transfert d'arnebia : Tools, Arnebia transfer."
 
@@ -5605,6 +5626,12 @@ msgid ""
 msgstr ""
 "L'onglet Journal de la fenêtre principale affiche toujours les lignes d'une partie. Ce niveau concerne les fichiers journaux, qui reçoivent aussi les avertissements du programme et les plantages avec leur trace."
 
+msgid "The MCP server is unavailable."
+msgstr ""
+
+msgid "The MCP server stopped, but its saved token couldn't be removed: {err}"
+msgstr ""
+
 msgid "The Shard Broker only"
 msgstr "Le Shard Broker seulement"
 
@@ -5787,6 +5814,9 @@ msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 "Le personnage est sur {here}, pas sur {map} : aller d'abord sur la carte de ce spot."
 
+msgid "The character signed out before the job started."
+msgstr ""
+
 msgid "The character's plan"
 msgstr "Le plan du personnage"
 
@@ -5949,6 +5979,9 @@ msgstr ""
 msgid "The listener is busy or disconnected. Try again."
 msgstr "L'écoute est occupée ou déconnectée. Réessayez."
 
+msgid "The logged-in character changed before the job started."
+msgstr ""
+
 msgid "The main character's Gem C&raftsman:"
 msgstr "Gem Craftsman du perso principa&l :"
 
@@ -6045,6 +6078,9 @@ msgstr ""
 msgid "The script's login character is not a known saved character: {name}"
 msgstr ""
 "Le personnage de connexion du script n'est pas un personnage enregistré connu : {name}"
+
+msgid "The server is unavailable. Save Settings to try starting it again."
+msgstr ""
 
 msgid "The settings couldn't be saved: {err}"
 msgstr "Les réglages n'ont pas pu être enregistrés : {err}"
@@ -7296,6 +7332,12 @@ msgstr "{n} constructions faites ; {made} déjà faites aujourd'hui"
 
 msgid "built {n} times; {why}"
 msgstr "{n} constructions faites ; {why}"
+
+msgid "buying"
+msgstr "achat"
+
+msgid "buying at the market"
+msgstr "achat au marché"
 
 msgid "buying collection items"
 msgstr "achat d'objets de collection"
@@ -9680,6 +9722,9 @@ msgstr "sélection"
 msgid "sellers"
 msgstr "vendeurs"
 
+msgid "selling"
+msgstr "vente"
+
 msgid "selling shards"
 msgstr "vente des shards"
 
@@ -9972,6 +10017,9 @@ msgstr "take out"
 msgid "takes out, breaks down and sells"
 msgstr "sort, casse et vend"
 
+msgid "taking from the storehouse"
+msgstr "retrait du Storehouse"
+
 msgid "taking {pet} into the dungeons (Tools, Dungeons)"
 msgstr "{pet} emmené dans les donjons (Outils, Donjons)"
 
@@ -10046,6 +10094,9 @@ msgstr "il resterait {n} {item}"
 msgid "the Animal Shed has nothing to feed now"
 msgstr "l'Animal Shed n'a rien à nourrir pour l'instant"
 
+msgid "the Arnebia transfer"
+msgstr "transfert d'arnebia"
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr "le Blacksmith n'a pas demandé de confirmer"
 
@@ -10106,6 +10157,9 @@ msgid ""
 "the Gang Entrance has no way into a gang's inner hall - is this character in a gang?"
 msgstr ""
 "la Gang Entrance ne propose aucun accès à l'inner hall d'un gang : ce personnage est-il dans un gang ?"
+
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
+msgstr "la Gang Entrance a mené à {now}, pas au gang {gang}"
 
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
 msgstr "la Gang Entrance a mené à {now}, pas à {was} : le bot reste ici"
@@ -10999,6 +11053,9 @@ msgstr "le serveur n'est pas revenu en {n} heures"
 msgid "the server didn't come back, and the day's farming is over"
 msgstr "le serveur n'est pas revenu, et le farming du jour est terminé"
 
+msgid "the server didn't restart: {job} goes on"
+msgstr "le serveur n'a pas redémarré, on reprend : {job}"
+
 msgid "the server doesn't answer"
 msgstr "le serveur ne répond pas"
 
@@ -11022,6 +11079,9 @@ msgstr "le serveur est revenu après {n} minutes : la partie continue"
 msgid "the server is back, but logging in to it fails"
 msgstr "le serveur est revenu, mais la connexion échoue"
 
+msgid "the server is back: {job} goes on"
+msgstr "le serveur est revenu, on reprend : {job}"
+
 msgid "the server is restarting, as announced: waiting for it to come back"
 msgstr "le serveur redémarre, comme annoncé : attente de son retour"
 
@@ -11035,6 +11095,12 @@ msgstr ""
 msgid "the server restarts at {time} - not going into {cave} now"
 msgstr "le serveur redémarre à {time} : pas d'entrée dans {cave} maintenant"
 
+msgid "the server restarts at {time}: no trip to town until it is back"
+msgstr "le serveur redémarre à {time} : aucun voyage en ville avant son retour"
+
+msgid "the server restarts at {time}: {job} waits until it is back"
+msgstr "le serveur redémarre à {time} : {job} après son retour"
+
 msgid "the server sent nothing"
 msgstr "le serveur n'a rien envoyé"
 
@@ -11045,6 +11111,9 @@ msgstr ""
 
 msgid "the server's restart is cancelled, its announcement says"
 msgstr "le redémarrage du serveur est annulé, d'après son annonce"
+
+msgid "the server's restart is cancelled, the game says"
+msgstr "le redémarrage du serveur est annulé, d'après le jeu"
 
 msgid "the setting menu didn't open"
 msgstr "le menu des réglages ne s'est pas ouvert"
@@ -11399,6 +11468,9 @@ msgstr "transfer quoi ? give ou take"
 msgid "travel to {map} didn't arrive"
 msgstr "le trajet vers {map} n'est pas arrivé"
 
+msgid "tried again: {names} (written off as the server went away)"
+msgstr "de nouveau combattus : {names} (abandonnés quand le serveur est parti)"
+
 msgid "trying the {npc} once more"
 msgstr "nouvel essai avec {npc}"
 
@@ -11734,8 +11806,15 @@ msgstr "{bonus} % d'expérience en plus, {m} min {s} s restantes"
 msgid "{boss} (a boss) is {n} steps away - keeping {keep} steps from it"
 msgstr "{boss} (un boss) est à {n} pas - maintien à {keep} pas"
 
+msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
+msgstr "{boss} (un boss) est à {n} pas - abandon du combat contre {name}"
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr "{boss} (un boss) revient sans cesse - départ vers {map} pour {n} s"
+
+msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
+msgstr ""
+"{boss} (un boss) nous a tués sur {map} - attente de {n} s avant d'y retourner"
 
 msgid "{buffer} ({n} new)"
 msgstr "{buffer} ({n} nouveaux)"

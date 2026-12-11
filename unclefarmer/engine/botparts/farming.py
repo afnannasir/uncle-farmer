@@ -159,69 +159,79 @@ class FarmingMixin(Parts):
         map_id = int(map_id)
         if not instance and self.map_id() == map_id and dungeonhold.kept(map_id) == "dungeon":
             instance = True       # standing in a dungeon: no trip out for the bag, supplies or drop time
-        if not self.restocked_once and not instance:
+        if not self.restocked_once and not instance and not restarts.put_off(as_bot(self), fresh=True):
             # Before setting out: only what is down to its min (a full top-up of everything under
-            # its stock made a trip to town for 199 potions of 200).
+            # its stock made a trip to town for 199 potions of 200). (Not with the server restarting
+            # within minutes: the farm's own checks restock once it is back.)
             self.restocked_once = True
             self.restock_now()
         if getattr(self, "bag_start", None) is None:
             from .. import town
             town.note_bag_start(as_bot(self))   # what was ours before the run: never sold or stored
         gearthrow.note_start(as_bot(self))       # and its equipment, piece by piece: never thrown
-        if not instance:
-            self.on_farm_run = True       # travel checks the restock rules on the way (restock_on_the_way)
-            self.travel(map_id)
-        self.farmed = True        # only a run that got to its map closes the game or the PC when it ends
-        area = list(area) if area else atlas.monster_area(map_id)
-        avoid: list[tuple[float, float, float, float]] = []
-        if avoid_elites:
-            avoid += [z["rect"] for z in atlas.zones(map_id, ("elite",))]
-        if avoid_bosses:
-            avoid += [z["rect"] for z in atlas.zones(map_id, ("boss",))]
-        loop = atlas.patrol_loop(map_id, patrol) if patrol in ("full", "quick", "short") else None
-        if patrol == "points" and points:
-            loop = self._patrol_points(map_id, points)
-        self.spot_no_go = [(float(c[0]), float(c[1]), float(c[2])) for c in nogo]
-        # On a patrol loop, only what is within chase_range walking steps is chased: the loop
-        # passes near the rest (a short loop keeps nearly the whole map that close). Wandering at
-        # random, the nearest is taken however far.
-        steps = chase or self.p.get("chase_range", 40)
-        chase = steps if loop else None
-        self.farm_filter = (area, only, skip, avoid)
-        self.farm_top_hp = 0          # what this farm fights, for a wait away from a boss (farm_away)
-        if self.timing is None:
-            self.timing = {"_since": self.clock.time(), "_kills": self.kills, "_contribution": self.contribution_now()}
-        start, start_kills = self.clock.time(), self.kills
-        self.log(_("farming {map}", map=atlas.label(map_id)))
-        if not instance and self.p.get("shoot_while_walking", False):
-            # once a farm: a character that fights from close by can't use it, and must hear why
-            if self.reach() >= MOVE_SHOT_REACH:
-                self.log(_("shooting monsters in reach on the way to the next one"))
-            else:
-                self.log(_("shooting while walking is on, but this character fights from close by - "
-                           "it stops for each monster"))
-        self.set_modes()
-        self.modes_done = True
-        refusals.start(as_bot(self))     # the game's "out of range" sound: stop pressing, take the nearest
+        # What the farm sets for itself before its loop: a death, a stop or a trip that fails on the way
+        # (the travel below) must not leave them set for what the run does next (after-farming lists,
+        # on_stop blocks, tools: restock_on_the_way, the experience card, the fight-back rules).
+        held_run, held_filter = getattr(self, "on_farm_run", False), getattr(self, "farm_filter", None)
+        held_no_go, held_on = getattr(self, "spot_no_go", []), getattr(self, "farming_on", None)
+        held_inside, held_pack = getattr(self, "in_instance", False), getattr(self, "pack_min", 3)
+        held_timing = getattr(self, "timing", None)
+        try:
+            if not instance:
+                self.on_farm_run = True       # travel checks the restock rules on the way (restock_on_the_way)
+                self.travel(map_id)
+            self.farmed = True        # only a run that got to its map closes the game or the PC when it ends
+            area = list(area) if area else atlas.monster_area(map_id)
+            avoid = self._farm_avoid(map_id, avoid_elites, avoid_bosses)
+            loop = atlas.patrol_loop(map_id, patrol) if patrol in ("full", "quick", "short") else None
+            if patrol == "points" and points:
+                loop = self._patrol_points(map_id, points)
+            self.spot_no_go = [(float(c[0]), float(c[1]), float(c[2])) for c in nogo]
+            # On a patrol loop, only what is within chase_range walking steps is chased: the loop
+            # passes near the rest (a short loop keeps nearly the whole map that close). Wandering at
+            # random, the nearest is taken however far.
+            steps = chase or self.p.get("chase_range", 40)
+            chase = steps if loop else None
+            self.farm_filter = (area, only, skip, avoid)
+            self.farm_top_hp = 0          # what this farm fights, for a wait away from a boss (farm_away)
+            if self.timing is None:
+                self.timing = {"_since": self.clock.time(), "_kills": self.kills, "_contribution": self.contribution_now()}
+            start, start_kills = self.clock.time(), self.kills
+            self.log(_("farming {map}", map=atlas.label(map_id)))
+            if not instance and self.p.get("shoot_while_walking", False):
+                # once a farm: a character that fights from close by can't use it, and must hear why
+                if self.reach() >= MOVE_SHOT_REACH:
+                    self.log(_("shooting monsters in reach on the way to the next one"))
+                else:
+                    self.log(_("shooting while walking is on, but this character fights from close by - "
+                               "it stops for each monster"))
+            self.set_modes()
+            self.modes_done = True
+            refusals.start(as_bot(self))     # the game's "out of range" sound: stop pressing, take the nearest
 
-        def done():
-            if minutes and (self.clock.time() - start) / 60.0 >= minutes:
-                return True
-            if kills and self.kills - start_kills >= kills:
-                return True
-            return bool(until and until())
+            def done():
+                if minutes and (self.clock.time() - start) / 60.0 >= minutes:
+                    return True
+                if kills and self.kills - start_kills >= kills:
+                    return True
+                return bool(until and until())
 
-        def sighted(_me: dict[str, Any]) -> bool:
-            snap = self.snap()
-            return teamhunt.interrupt_patrol(as_bot(self), snap) or bool(
-                self.targets(snap, area, only, skip, avoid, limit=chase))
+            def sighted(_me: dict[str, Any]) -> bool:
+                snap = self.snap()
+                return teamhunt.interrupt_patrol(as_bot(self), snap) or self._boss_stops_walk(snap) or bool(
+                    self.targets(snap, area, only, skip, avoid, limit=chase))
 
-        last_supply_check = self.clock.time()
-        was = (self.in_instance, self.pack_min)
-        self.in_instance, self.pack_min = instance, int(pack or 3)
-        self.farming_on = None if instance else map_id      # where a lost fight may flee from (may_flee)
-        watchdog.start(as_bot(self), map_id)
-        tally = self._farm_begins(map_id, instance)
+            last_supply_check = self.clock.time()
+            was = (self.in_instance, self.pack_min)
+            self.in_instance, self.pack_min = instance, int(pack or 3)
+            self.farming_on = None if instance else map_id      # where a lost fight may flee from (may_flee)
+            watchdog.start(as_bot(self), map_id)
+            tally = self._farm_begins(map_id, instance)
+        except BaseException:
+            self.on_farm_run, self.farm_filter, self.spot_no_go = held_run, held_filter, held_no_go
+            self.farming_on, self.in_instance, self.pack_min = held_on, held_inside, held_pack
+            self.timing = held_timing      # (a timing it started counts no phase outside a farm)
+            raise
         try:
             self._farm_loop(map_id, area, only, skip, avoid, loop, chase, done, sighted, last_supply_check)
         finally:
@@ -235,14 +245,24 @@ class FarmingMixin(Parts):
             self.timing = None
         self.log(_("finished farming {map}", map=atlas.label(map_id)))
 
+    @staticmethod
+    def _farm_avoid(map_id: int, elites: bool, bosses: bool) -> list[tuple[float, float, float, float]]:
+        """The map's elite and boss zones a farm keeps out of, as the plan says."""
+        avoid: list[tuple[float, float, float, float]] = []
+        if elites:
+            avoid += [z["rect"] for z in atlas.zones(map_id, ("elite",))]
+        if bosses:
+            avoid += [z["rect"] for z in atlas.zones(map_id, ("boss",))]
+        return avoid
+
     def _farm_begins(self, map_id: int, instance: bool) -> Any:
         """A farm sets out: the results count this map from now (Tally.on_map, returned for the
         end), and outside a dungeon the team we lead hears requests and takes the waiting ones."""
-        tally = getattr(self, "tally", None)
-        if tally is not None:
-            tally.on_map(map_id)          # the results, map by map
         if not instance:
             teamlead.start_farm(as_bot(self))
+        tally = getattr(self, "tally", None)
+        if tally is not None:
+            tally.on_map(map_id)          # the results, map by map (last: nothing after it can fail)
         return tally
 
     def _farm_ends(self, tally: Any) -> None:
@@ -291,26 +311,22 @@ class FarmingMixin(Parts):
                 self.explain_left_out(map_id)
                 seen = self.sight_note()      # before the walk's own looks replace it
                 me = snap["self"]
-                mine = list(getattr(self, "spot_no_go", ()))   # the player's no-go circles: never walked into
-                no_go = bosses.no_go(as_bot(self), snap) + mine   # and the bosses and elites, in sight or just seen
-                if loop:
-                    if loop_i is None:
-                        loop_i = min(range(len(loop)), key=lambda i: math.hypot(loop[i][0] - me["x"], loop[i][1] - me["y"]))
-                    cell, loop_i = _next_clear(loop, loop_i, no_go)
-                else:
-                    cell = (self.random_cell(map_id, area, me, clear_of=no_go, keep_out=avoid)
-                            or (self.random_cell(map_id, area, me, clear_of=mine) if mine
-                                else self.random_cell(map_id, area, me)))
+                cell, loop_i, left = self._patrol_cell(snap, map_id, area, avoid, loop, loop_i, done)
+                if left:
+                    continue          # no cell clear of a boss: we left it behind instead of walking at random
                 if cell is None:
                     self.sleep(1.0)
                     continue
+                boss = bosses.nearest(snap)
+                if boss is not None:
+                    seen["boss"] = round(boss[1], 1)   # (the field record: how far the nearest boss stood)
                 started = self.clock.time()
                 with self.timed("search"):
                     result = self.walk_to(cell, near=sighted)
                 self.note_search(map_id, me, cell, started, result, seen)
             except (Respawned, LosingFight) as setback:
                 loop_i = None
-                if self._set_back(map_id, setback):
+                if self._set_back(map_id, setback, done):
                     break
 
     def _farm_fight(self, snap: dict[str, Any], mobs: list[dict[str, Any]]) -> bool:
@@ -434,6 +450,7 @@ class FarmingMixin(Parts):
         self.look_after(snap["self"])
         pets.keep_out(as_bot(self))
         pets.look_after(as_bot(self), snap)
+        xpcard.on_farm(as_bot(self))   # farming here too: the card the trip here paused runs again
         bosses.announce(as_bot(self), snap, away.dest)
         if bosses.keep_away(as_bot(self), snap, away.dest, None, leave=False):
             return
@@ -529,6 +546,8 @@ class FarmingMixin(Parts):
         dungeon: its visit can't be left and taken up again. Returns when it last looked."""
         if self.in_instance or self.clock.time() - last <= self.p.get("restock_check_every", 30):
             return last
+        if restarts.put_off(as_bot(self)):
+            return self.clock.time()       # the server restarts within minutes: after it
         with self.timed("town"):
             if self.restock_now():
                 self.log(_("back to {map}", map=atlas.label(map_id)))
@@ -547,7 +566,8 @@ class FarmingMixin(Parts):
         why, self.away_reason = getattr(self, "away_reason", None), None
         with self.timed("town"):
             if why:
-                self.restock_now()
+                if not restarts.put_off(as_bot(self)):     # (the server restarts within minutes: after it)
+                    self.restock_now()
                 teamlead.after_trip(as_bot(self))    # members gone offline, when checked in town only
                 self.log(_("back to {map} after {why}", map=atlas.label(map_id), why=why))
             else:
@@ -597,7 +617,8 @@ class FarmingMixin(Parts):
                     stop = Stopped(_("fled too many lost fights"))
                     stop.stay = True
                     raise stop
-                self.restock_now()
+                if not restarts.put_off(as_bot(self)):     # (the server restarts within minutes: after it)
+                    self.restock_now()
                 self.log(_("back to {map} after fleeing a lost fight", map=atlas.label(map_id)))
                 self.travel(map_id)
         except Respawned:
@@ -618,14 +639,49 @@ class FarmingMixin(Parts):
                 return
             self.sleep(1.0)
 
-    def _set_back(self, map_id: int, setback: Exception) -> bool:
+    def _patrol_cell(self, snap: dict[str, Any], map_id: int, area: Sequence[float] | None,
+                     avoid: list[tuple[float, float, float, float]], loop: list[tuple[int, int]] | None,
+                     loop_i: int | None, done: Callable[[], bool]) -> tuple[tuple[int, int] | None, int | None, bool]:
+        """The patrol's next cell (the loop's next one, or one at random), clear of the player's no-go
+        circles and of the bosses and elites in sight or just seen: (cell, the loop's next index, left).
+        With every cell in a boss's circle the walk used to go anywhere, next to the boss too: the boss
+        is left behind for a while instead (bosses.boxed_in), and left is True. None: no cell turned up."""
+        me = snap["self"]
+        mine = list(getattr(self, "spot_no_go", ()))   # the player's no-go circles: never walked into
+        no_go = bosses.no_go(as_bot(self), snap) + mine   # and the bosses and elites, in sight or just seen
+        boxed = len(no_go) > len(mine)                    # (a boss or an elite kept away from)
+        if loop:
+            if loop_i is None:
+                loop_i = min(range(len(loop)), key=lambda i: math.hypot(loop[i][0] - me["x"], loop[i][1] - me["y"]))
+            if boxed and not any(bosses.clear_of(c, no_go) for c in loop) and bosses.boxed_in(
+                    as_bot(self), snap, map_id, done):
+                return None, None, True
+            cell, loop_i = _next_clear(loop, loop_i, no_go)
+            return cell, loop_i, False
+        cell = self.random_cell(map_id, area, me, clear_of=no_go, keep_out=avoid)
+        if cell is None and boxed and bosses.boxed_in(as_bot(self), snap, map_id, done):
+            return None, loop_i, True
+        cell = cell or (self.random_cell(map_id, area, me, clear_of=mine) if mine
+                        else self.random_cell(map_id, area, me))
+        return cell, loop_i, False
+
+    def _boss_stops_walk(self, snap: dict[str, Any]) -> bool:
+        """A patrol walk stops when a boss comes within boss_distance (bosses.coming), so the farm
+        loop walks off from it (keep_away) instead of walking on for seconds while it closes in."""
+        got = bosses.coming(as_bot(self), snap)
+        if got is None:
+            return False
+        bosses.note(as_bot(self), "walk", got[0], got[1])
+        return True
+
+    def _set_back(self, map_id: int, setback: Exception, done: Callable[[], bool] | None = None) -> bool:
         """A death (Respawned) or a lost fight (LosingFight) broke into the farm loop. True: stop."""
         if isinstance(setback, LosingFight):
             self._flee(map_id)
             return False
-        return self._respawned(map_id)
+        return self._respawned(map_id, done)
 
-    def _respawned(self, map_id: int) -> bool:
+    def _respawned(self, map_id: int, done: Callable[[], bool] | None = None) -> bool:
         """After a death: back to the map. In a dungeon there is no going back once outside (True:
         stop); back on its spawn point inside, it goes on."""
         if self.in_instance:
@@ -633,6 +689,7 @@ class FarmingMixin(Parts):
                 self.log(_("died and came back outside {map}", map=atlas.label(map_id)), speak=True)
                 return True
             return False
+        bosses.after_death(as_bot(self), map_id, done)    # a boss killed us there: a wait in town first
         self.log(_("going back to {map}", map=atlas.label(map_id)))
         try:
             with self.timed("town"):
@@ -656,8 +713,8 @@ class FarmingMixin(Parts):
         before a half hour, so one visit shares arnebia in two of them), then go back. True when
         it went."""
         from .. import chores          # chores uses the town errands, which use the whole Bot
-        if not chores.trip_due(as_bot(self)):
-            return False
+        if not chores.trip_due(as_bot(self)) or restarts.put_off(as_bot(self)):
+            return False               # (the server restarting within minutes: the next half hour's)
         self.log(_("off to the secret room to share arnebia"))
         me = self.me()
         farm = (map_id, (float(me.get("x", 0)), float(me.get("y", 0))))     # where the trip comes back to
@@ -974,7 +1031,8 @@ class FarmingMixin(Parts):
         if now - getattr(self, "restock_looked", 0.0) <= self.p.get("restock_check_every", 30):
             return
         self.restock_looked = now
-        self.restock_now()
+        if not restarts.put_off(as_bot(self)):     # (the server restarts within minutes: after it)
+            self.restock_now()
 
     POINT_NEAR = 20       # cells a patrol point may be moved to reach walkable ground
 

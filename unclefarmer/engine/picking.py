@@ -188,6 +188,9 @@ def left_out(e: dict[str, Any], map_id: Any, rules: Rules, notes: Notes, boss_li
     area = rules.area
     if area and not hit and not (area[0] - 3 <= e["x"] <= area[2] + 3 and area[1] - 3 <= e["y"] <= area[3] + 3):
         return "area"
-    if any(r[0] <= e["x"] <= r[2] and r[1] <= e["y"] <= r[3] for r in rules.avoid_rects):
+    if not hit and any(r[0] <= e["x"] <= r[2] and r[1] <= e["y"] <= r[3] for r in rules.avoid_rects):
+        # the map's elite and boss zones: one striking at us or our pet from there is still fought
+        # (a Hunter died taking 226,000 in a minute from monsters inside one, never shooting back;
+        # and the farm then dropped the pet's attacker that _pet_needs_us had turned to, 255 times in 4 s)
         return "avoid"
     return None

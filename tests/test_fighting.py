@@ -1004,6 +1004,23 @@ def read_field_log() -> list[dict[str, Any]]:
     return rows
 
 
+def test_a_fight_inside_a_fight_leaves_the_outer_one_in_a_fight(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A fight on the way runs inside another: when it ends, the outer one still fights (requests and the
+    between-fights support wait for it)."""
+    monkeypatch.setattr(fighting.beasts, "ensure", stand_in(fighting.beasts.ensure, lambda b, purpose: None))
+    b = target_bot([monster(-1, x=110.0), monster(-2, x=105.0)])
+    seen: list[bool] = []
+    inner = monster(-2, x=105.0)
+
+    def fake_fight(mob: dict[str, Any]) -> None:
+        if mob["id"] == -1:
+            b.fight(inner)              # attacked on the way: fought inside this one
+            seen.append(b.in_fight)
+    b._fight = fake_fight
+    b.fight(monster(-1, x=110.0))
+    assert seen == [True] and b.in_fight is False
+
+
 def test_a_picked_fight_goes_to_the_field_log(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
     monkeypatch.setattr(fighting.beasts, "ensure", stand_in(fighting.beasts.ensure, lambda b, purpose: None))
     b = target_bot([monster(-1, x=130.0, hp=900), monster(-2, x=105.0)], attack_range=10.0)
@@ -1536,7 +1553,8 @@ def test_fight_takes_the_other_monster_its_walk_stopped_for() -> None:
     b._fight(monster(-1, x=120.0))
     assert b.walked == []                    # the near() stop happened inside walk_to
     assert b.selects == [-2] and b.hit_calls == [-2]
-    assert b.field_record["moved_to"] == -2 and "why" not in b.field_record and "reach_at" in b.field_record
+    assert b.field_record["moved_to"] == b.field_record["stopped_for"] == -2
+    assert "why" not in b.field_record and "reach_at" in b.field_record
 
 
 def test_the_walk_turns_to_a_nearer_monster_that_attacks_us() -> None:
@@ -1562,7 +1580,7 @@ def test_the_walk_turns_to_a_nearer_monster_that_attacks_us() -> None:
     b._fight(monster(-1, x=140.0))
     assert walks == [(140.0, 100.0), (105.5, 100.0)]  # turned to it, then walked up to it
     assert b.selects == [-2] and b.hit_calls == [-2]
-    assert b.field_record["moved_to"] == -2
+    assert b.field_record["moved_to"] == b.field_record["stopped_for"] == -2
     assert any("attacks us on the way - fighting it first" in line for line in b.lines)
 
 

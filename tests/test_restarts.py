@@ -6,6 +6,7 @@ announced or not, for as long as it may come back."""
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import os
 import types
@@ -13,13 +14,15 @@ from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
-from conftest import as_bot, Clock
+from conftest import as_bot, Clock, stand_in
 from test_reading import clock as _clock, Read
 from test_runner import reconnecting, ReconnectLink
 
 from unclefarmer import paths, settings
-from unclefarmer.engine import dungeon, restartnotice as notice, restarts, runner as R, takeback, xpcard
-from unclefarmer.engine.botparts.base import GameLost, Stopped
+from unclefarmer.engine import activities, dungeon, restartnotice as notice, restarts, runner as R, script as S, takeback, xpcard
+from unclefarmer.engine.botparts.bag import BagMixin
+from unclefarmer.engine.botparts.base import GameLost, PausedUnread, Stopped
+from unclefarmer.engine.botparts.farming import FarmingMixin
 
 clock = _clock           # the fixture that moves the bot's clock by hand
 
@@ -167,7 +170,7 @@ class Game:
             return {"ok": True, "announcement": max(self.texts), "read": 0, "quiet_ms": 45000}
         if line.startswith("chat "):
             since = int(line.split()[1])
-            return {"last": len(self.chat), "chat": self.chat[since:] if since else []}
+            return {"last": len(self.chat), "chat": self.chat[since:]}      # (as the agent: everything it kept)
         raise AssertionError(line)
 
     def send(self, line: str) -> str:
@@ -723,3 +726,461 @@ def test_a_first_start_or_another_failure_doesnt_wait(monkeypatch: pytest.Monkey
     with pytest.raises(Stopped):
         run._login_saved_character(ReconnectLink(), R.AGENT_LOGIN)      # type: ignore[arg-type]
     assert waits == []
+
+
+# ------------------------------------------------------------------ the chat's lines (seen 2026-12-11)
+DEC11 = utc(2026, 12, 11, 6, 0)
+LONG = "We will reboot the server for maintenance at 6:00 am on Dec 11, Coordinated Universal Time." + TAIL
+FOUR = ("The server will be restarted at 6:00 am UTC. Please do not perform important operations before restarting to "
+        "avoid losing items.")
+DOWN = "The server is about to shut down"
+
+
+def test_the_chats_lines_as_the_game_had_them() -> None:
+    """An hour, four minutes and seconds before the cut, with no player's name."""
+    assert notice.restart_in(LONG, utc(2026, 12, 11, 4, 56, 59), restarts.CHAT_NEAR) == DEC11
+    assert notice.restart_in(FOUR, utc(2026, 12, 11, 5, 56, 3), restarts.CHAT_NEAR) == DEC11
+    assert notice.shutting_down(DOWN)
+    assert not notice.shutting_down(LONG) and not notice.shutting_down(FOUR) and notice.restart_in(DOWN, DEC11) is None
+
+
+def test_an_hour_read_after_it_isnt_tomorrows() -> None:
+    """The menu's rule (an hour gone by is the next day's) would make a line read late tell of tomorrow."""
+    assert notice.restart_in(FOUR, DEC11 + 30, restarts.CHAT_NEAR) is None
+    assert notice.restart_in(FOUR, DEC11 + 30) == DEC11 + 86400
+    assert notice.restart_in(LONG, DEC11 - 30 * 3600, restarts.CHAT_NEAR) == DEC11       # a date: no limit
+
+
+@pytest.mark.parametrize("text", ["The server is about to restart", "The server is now restarting",
+                                  "Server is shutting down now!", "The servers are about to be shut down.",
+                                  "The server will be restarted now.", "The server is shutting down."])
+def test_other_ways_of_saying_it_is_now(text: str) -> None:
+    assert notice.shutting_down(text)
+
+
+@pytest.mark.parametrize("text", [
+    SORRY, NOV, "The server is shutting down at 6:00 am.", "The server will shut down at 6:00 am UTC.",
+    "We apologize: the server is about to restart after the compensation.", "The event is about to begin",
+    "Hero got 6 Yellow pearl", "The server is shutting down tomorrow.", "The server has now restarted",
+    "The server is now restarted, thank you for your patience.", "The server is restarting soon.",
+    "The server is restarting for maintenance on Thursday.", "The server is rebooting tonight for maintenance.",
+    "The server is shutting down for maintenance tomorrow", "The server has been restarted now.",
+    "The server has restarted now, thanks for waiting", "Server restarted now! Have fun"])
+def test_not_now(text: str) -> None:
+    assert not notice.shutting_down(text)
+
+
+def heard(g: Game, *lines: tuple[str, str, float]) -> None:
+    """Lines of the chat (name, text, seconds ago), then a look ten seconds on."""
+    g.chat += [{"name": name, "text": text, "age_ms": int(ago * 1000)} for name, text, ago in lines]
+    later(g, restarts.HEAR_EVERY)
+
+
+def chat_game(now: float) -> Game:
+    """A run with no announcement of this restart in the menu: only the chat tells of it."""
+    g = Game(now)
+    g.texts, g.issued = {452: "old"}, {452: "Oct 29, 06:07:11, 2026"}
+    restarts.look(as_bot(g))
+    return g
+
+
+def test_the_time_is_heard_in_the_chat_never_from_a_player(profiles: str) -> None:
+    g = chat_game(DEC11 - 600)
+    b = as_bot(g)
+    heard(g, ("Bob", "Transmision;" + FOUR, 1))                            # a player copied it (seen, 5 s after)
+    assert restarts.next_at(b) is None
+    heard(g, ("", FOUR, 120))                                              # read two minutes late
+    assert restarts.next_at(b) == DEC11 and restarts.soon(b) == DEC11
+    assert any(x.startswith("the server restarts at %s" % restarts.hour(DEC11)) for x in g.spoken)
+    assert restarts.holding(b) is None                                     # (ten minutes before)
+    g.clock.now = DEC11 - restarts.HOLD
+    assert restarts.holding(b) == DEC11
+
+
+def test_the_same_restart_from_the_menu_and_the_chat_is_said_once(profiles: str) -> None:
+    g = Game(DEC11 - 3 * 3600)
+    g.texts, g.issued = {460: LONG}, {460: "Dec 10, 06:08:31, 2026"}
+    restarts.look(as_bot(g))
+    heard(g, ("", LONG, 0))
+    assert restarts.next_at(as_bot(g)) == DEC11
+    assert len([x for x in g.spoken if x.startswith("the server restarts at")]) == 1
+
+
+def test_about_to_shut_down_is_the_restart_now_even_unannounced(profiles: str) -> None:
+    g = chat_game(DEC11 + 8)
+    b = as_bot(g)
+    assert not restarts.expected(b)
+    heard(g, ("", DOWN, 2))
+    assert restarts.expected(b) and restarts.holding(b) is not None and restarts.soon(b) is not None
+    g.clock.now += restarts.LATE                                           # ... and no cut came
+    assert restarts.holding(b) is None and restarts.next_at(b) is None
+
+
+def test_the_lines_from_before_the_run_tell_the_time_not_the_log(profiles: str) -> None:
+    g = Game(DEC11 - 200)
+    g.texts, g.issued = {452: "old"}, {452: "Oct 29, 06:07:11, 2026"}
+    g.chat = [{"name": "", "text": FOUR, "age_ms": 60000}]
+    restarts.look(as_bot(g))
+    assert restarts.next_at(as_bot(g)) == DEC11
+    assert not any(x.startswith("the game says") for x in g.lines)
+
+
+def test_the_lines_of_a_restart_come_and_gone_say_nothing(profiles: str) -> None:
+    g = Game(DEC11 + 3600)
+    g.texts, g.issued = {452: "old"}, {452: "Oct 29, 06:07:11, 2026"}
+    g.chat = [{"name": "", "text": LONG, "age_ms": 7_000_000}, {"name": "", "text": DOWN, "age_ms": 3_590_000}]
+    restarts.look(as_bot(g))
+    assert not restarts.state(as_bot(g)).heard_at and not restarts.expected(as_bot(g))
+
+
+def test_a_run_started_just_after_the_restart_waits_for_nothing(profiles: str) -> None:
+    """The agent keeps the chat through the restart, and the file keeps its time: a run started at 06:04
+    (Stop and Start, a tool, a run carried on) can read the game, so the restart has come and gone."""
+    restarts.keep("S1", 460, {460: DEC11}, set(), DEC11 - 7200)
+    g = Game(DEC11 + 240)
+    g.texts, g.issued = {460: LONG}, {460: "Dec 10, 06:08:31, 2026"}
+    g.chat = [{"name": "", "text": FOUR, "age_ms": 241_000}, {"name": "", "text": DOWN, "age_ms": 232_000}]
+    b = as_bot(g)
+    restarts.look(b)
+    assert restarts.holding(b) is None and restarts.next_at(b) is None and not restarts.expected(b)
+    restarts.put_off(b)
+    assert not any("restarts at" in x for x in g.spoken)
+
+
+def test_the_last_line_read_only_after_a_short_restart_says_nothing(profiles: str) -> None:
+    g = chat_game(DEC11 - 100)
+    heard(g, ("", FOUR, 0))
+    g.clock.now = DEC11 + 290                                              # back after five minutes ...
+    restarts.came_through(as_bot(g), DEC11 + 10)
+    heard(g, ("", DOWN, 290))                                              # ... and the last line read only now
+    assert restarts.holding(as_bot(g)) is None and not restarts.expected(as_bot(g))
+
+
+def test_a_moments_cut_minutes_before_isnt_the_restart() -> None:
+    """The player's internet, or a character taken back from elsewhere, minutes before: the restart is still
+    to come and still held for. Only a cut that began near its time, lasted and ended after it was it."""
+    h = holding(DEC11 - 240)
+    b = as_bot(h)
+    restarts.came_through(b, DEC11 - 250)                                  # ten seconds
+    restarts.came_through(b, DEC11 - 290)                                  # 140 s from 5:55:10, back before 6:00
+    restarts.came_through(b, DEC11 - 600)                                  # taken back after six minutes
+    h.clock.now = DEC11 + 30
+    restarts.came_through(b, DEC11 + 10)                                   # 20 s around the time: a moment's
+    assert restarts.holding(b) == DEC11
+    h.clock.now = DEC11 + 500
+    restarts.came_through(b, DEC11 - 120)                                  # began a little early, back after
+    assert restarts.holding(b) is None
+
+
+def test_about_to_shut_down_doesnt_say_the_restart_twice() -> None:
+    h = holding(DEC11 - 60)
+    b = as_bot(h)
+    restarts.put_off(b)
+    restarts.state(b).now_at = {DEC11 - 6}                                 # "about to shut down", 6 s early
+    assert restarts.holding(b) == DEC11 - 6 and restarts.put_off(b)
+    assert h.spoken == ["the server restarts at %s: no trip to town until it is back" % restarts.hour(DEC11)]
+
+
+def test_a_restart_moved_in_the_chat(profiles: str) -> None:
+    g = chat_game(DEC11 - 1200)
+    heard(g, ("", FOUR, 0))
+    heard(g, ("", "The server maintenance has been postponed to 8:00 am UTC.", 0))
+    assert restarts.next_at(as_bot(g)) == DEC11 + 7200
+
+
+def test_a_restart_from_the_menu_cancelled_in_the_chat(profiles: str) -> None:
+    g = Game(DEC11 - 3 * 3600)
+    g.texts, g.issued = {460: LONG}, {460: "Dec 10, 06:08:31, 2026"}
+    restarts.look(as_bot(g))
+    assert restarts.next_at(as_bot(g)) == DEC11
+    heard(g, ("", "The server restart at 6:00 am UTC has been cancelled.", 0))
+    later(g, restarts.LOOK_EVERY)                                          # (the file still has it)
+    assert restarts.next_at(as_bot(g)) is None
+    assert "the server's restart is cancelled, the game says" in g.spoken
+
+
+def test_a_cancel_said_before_a_cut_and_read_after_it_still_counts(profiles: str) -> None:
+    g = chat_game(DEC11 - 1200)
+    heard(g, ("", FOUR, 0))
+    restarts.came_through(as_bot(g), g.clock.now - 5)                     # the player's internet, a moment
+    heard(g, ("", "The server restart at 6:00 am UTC has been cancelled.", 20))
+    assert restarts.next_at(as_bot(g)) is None
+
+
+def test_a_cancel_from_before_the_run_finds_the_files_time(profiles: str) -> None:
+    """The first look reads the file before the chat: a cancel line from before the run finds the time."""
+    restarts.keep("S1", 460, {460: DEC11}, set(), DEC11 - 7200)
+    g = Game(DEC11 - 1200)
+    g.texts, g.issued = {460: LONG}, {460: "Dec 10, 06:08:31, 2026"}
+    g.chat = [{"name": "", "text": "The server restart at 6:00 am UTC has been cancelled.", "age_ms": 60_000}]
+    restarts.look(as_bot(g))
+    assert restarts.next_at(as_bot(g)) is None
+
+
+def test_a_restart_cancelled_then_announced_again_by_another_character(profiles: str) -> None:
+    restarts.keep("S1", 460, {460: DEC11}, set(), DEC11 - 7200)
+    g = Game(DEC11 - 3 * 3600)
+    g.texts, g.issued = {460: LONG}, {460: "Dec 10, 06:08:31, 2026"}
+    restarts.look(as_bot(g))
+    heard(g, ("", "The server restart at 6:00 am UTC has been cancelled.", 0))
+    assert restarts.next_at(as_bot(g)) is None
+    restarts.keep("S1", 461, {461: DEC11}, set(), g.clock.now)            # another character read a new one
+    g.texts[461], g.issued[461] = LONG, "Dec 11, 04:00:00, 2026"
+    later(g, restarts.LOOK_EVERY)
+    assert restarts.next_at(as_bot(g)) == DEC11
+
+
+def test_a_chat_answer_that_isnt_one_is_nothing() -> None:
+    from unclefarmer.engine import teamlead
+    answer: object = "busy"
+
+    def json(_line: str) -> object:
+        return answer
+    odd = types.SimpleNamespace(a=types.SimpleNamespace(json=json))
+    assert teamlead.game_chat_aged(as_bot(odd), 7) == (7, [])
+    answer = {"last": 9, "chat": [None, {"name": "", "text": "x", "age_ms": "?"}]}
+    assert teamlead.game_chat_aged(as_bot(odd), 7) == (9, [("x", 0.0)])
+
+
+def test_a_game_opened_again_counts_its_lines_from_nothing(profiles: str) -> None:
+    g = chat_game(DEC11 - 600)
+    heard(g, *[("Bob", "hello %d" % n, 0) for n in range(5)])
+    g.chat = [{"name": "", "text": FOUR, "age_ms": 0}]                     # the new game's agent: one line so far
+    later(g, restarts.HEAR_EVERY)
+    assert restarts.next_at(as_bot(g)) == DEC11
+
+
+def test_a_restart_cancelled_in_the_chat(profiles: str) -> None:
+    g = chat_game(DEC11 - 1200)
+    heard(g, ("", FOUR, 0))
+    heard(g, ("", "The server restart at 6:00 am UTC has been cancelled.", 0))
+    assert restarts.next_at(as_bot(g)) is None
+    assert "the server's restart is cancelled, the game says" in g.spoken
+
+
+# ------------------------------------------------------------------ the important operations
+class Hold:
+    """A character about to sell: the server goes away at cut_at, the reading waits for it (snap) and
+    it is back at back_at."""
+
+    def __init__(self, now: float, cut_at: float | None = None, back_at: float = 0.0) -> None:
+        self.clock = Clock(now)
+        self.a = self
+        self.p: dict[str, Any] = {}
+        self.cut_at, self.back_at = cut_at, back_at
+        self.stop_at: float | None = None
+        self.lines: list[str] = []
+        self.spoken: list[str] = []
+        self.snaps = 0
+        self.hitting: set[int] = set()
+        self.fought = 0
+
+    def json(self, line: str) -> dict[str, Any]:
+        assert line.startswith("chat ")
+        return {"last": 0, "chat": []}
+
+    def snap(self) -> dict[str, Any]:
+        self.snaps += 1
+        if self.cut_at is not None and self.clock.now >= self.cut_at:
+            self.cut_at = None
+            self.clock.now = self.back_at
+            restarts.came_through(as_bot(self))
+        return {}
+
+    def attackers(self) -> set[int]:
+        return self.hitting
+
+    def fight_back(self) -> None:
+        self.fought += 1
+        self.hitting = set()
+
+    def sleep(self, seconds: float) -> None:
+        if self.stop_at is not None and self.clock.now >= self.stop_at:
+            raise Stopped("Stop")
+        self.clock.now += seconds
+
+    def log(self, line: str, speak: bool = False) -> None:
+        self.lines.append(line)
+        if speak:
+            self.spoken.append(line)
+
+
+def holding(now: float, cut_at: float | None = None, back_at: float = 0.0) -> Hold:
+    h = Hold(now, cut_at, back_at)
+    restarts.state(as_bot(h)).heard_at = {DEC11}
+    return h
+
+
+def test_a_sale_waits_for_the_restart_and_goes_on_once_the_server_is_back() -> None:
+    h = holding(DEC11 - 120, cut_at=DEC11 + 10, back_at=DEC11 + 1060)
+    restarts.hold(as_bot(h), "selling shards")
+    assert h.clock.now >= DEC11 + 1060
+    assert h.spoken == ["the server restarts at %s: selling shards waits until it is back" % restarts.hour(DEC11)]
+    assert h.lines[-1] == "the server is back: selling shards goes on"
+
+
+def test_nothing_waits_when_no_restart_is_due_within_minutes() -> None:
+    for h in (holding(DEC11 - restarts.HOLD - 60), Hold(DEC11)):
+        restarts.hold(as_bot(h), "selling shards")
+        assert h.snaps == 0 and h.lines == []
+    late = holding(DEC11 + restarts.LATE + 1)                              # it never came: long over
+    assert restarts.holding(as_bot(late)) is None
+
+
+def test_a_restart_that_doesnt_come_is_waited_for_no_longer() -> None:
+    h = holding(DEC11 - 60)
+    restarts.hold(as_bot(h), "storing items")
+    assert DEC11 + restarts.LATE <= h.clock.now <= DEC11 + restarts.LATE + restarts.HOLD_STEP
+    assert h.lines[-1] == "the server didn't restart: storing items goes on"
+
+
+def test_a_monster_meanwhile_is_fought_and_stop_ends_the_wait() -> None:
+    h = holding(DEC11 - 100)
+    h.hitting = {7}
+    h.stop_at = DEC11 - 50
+    with pytest.raises(Stopped):
+        restarts.hold(as_bot(h), "selling shards")
+    assert h.fought == 1 and h.clock.now < DEC11
+
+
+def test_the_farms_town_trips_wait_said_once() -> None:
+    h = holding(DEC11 - 100)
+    b = as_bot(h)
+    assert restarts.put_off(b) and restarts.put_off(b)
+    assert h.spoken == ["the server restarts at %s: no trip to town until it is back" % restarts.hour(DEC11)]
+    assert not restarts.put_off(as_bot(holding(DEC11 - restarts.HOLD - 1)))
+
+
+class Farm(Hold):
+    in_instance = False
+    on_farm_run = True
+    walk_only = False
+    restock_looked = 0.0
+    away_reason: str | None = "the bag trip"
+
+    def restock_now(self, start: bool = False) -> bool:
+        raise AssertionError("went to town just before the restart")
+
+    def timed(self, _phase: str) -> contextlib.nullcontext[None]:
+        return contextlib.nullcontext()
+
+    def travel(self, _map_id: int) -> None:
+        pass
+
+    def set_modes(self) -> None:
+        pass
+
+
+def test_no_restock_trip_just_before_the_restart() -> None:
+    f = Farm(DEC11 - 100)
+    restarts.state(as_bot(f)).heard_at = {DEC11}
+    f.p["restock_check_every"] = 30
+    assert FarmingMixin._restock_check(as_bot(f), 5361, f.clock.now - 31) == f.clock.now
+    FarmingMixin.restock_on_the_way(as_bot(f))
+    assert f.spoken == ["the server restarts at %s: no trip to town until it is back" % restarts.hour(DEC11)]
+
+
+def test_no_restock_back_in_town_nor_arnebia_share_just_before_the_restart(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import chores, teamlead
+    f = Farm(DEC11 - 100)
+    restarts.state(as_bot(f)).heard_at = {DEC11}
+    monkeypatch.setattr(teamlead, "after_trip", stand_in(teamlead.after_trip, lambda b: None))
+    assert FarmingMixin._off_map(as_bot(f), 5361) is False                 # back from the bag trip: no restock
+    monkeypatch.setattr(chores, "trip_due", stand_in(chores.trip_due, lambda b: True))
+    assert FarmingMixin.share_trip(as_bot(f), 5361) is False                # the secret room waits too
+
+
+def test_no_bag_trip_just_before_the_restart(monkeypatch: pytest.MonkeyPatch) -> None:
+    from test_bag import Bot as BagBot
+    from unclefarmer.engine import town
+    b = BagBot()
+    b.__dict__["clock"] = Clock(DEC11 - 100)
+    restarts.state(as_bot(b)).heard_at = {DEC11}
+    b.p.update(when_bag_full="trip", bag_full_at=50)
+    b._sheet_queue = [{"load": 100, "maxload": 100}, {"load": 100, "maxload": 100}]
+    b.throw_by_rules = lambda: False
+
+    def trip(_b: Any) -> int:
+        raise AssertionError("went to sell just before the restart")
+    monkeypatch.setattr(town, "unload", trip)
+    assert BagMixin.bag_check(cast(Any, b)) is False
+
+
+def test_the_jobs_that_move_things_wait_never_a_check_or_a_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+    held: list[str] = []
+    monkeypatch.setattr(restarts, "hold", stand_in(restarts.hold, lambda b, job: held.append(job)))
+    ran: list[bool] = []
+    job = activities.Activity("x_sell", "selling shards", lambda _b, check, _o: ran.append(check), farms=True)
+    monkeypatch.setitem(activities.BY_KEY, "x_sell", job)
+    activities.run(as_bot(Hold(DEC11)), "x_sell")
+    activities.run(as_bot(Hold(DEC11)), "x_sell", check=True)
+    assert held == ["selling shards"] and ran == [False, True]
+    by = activities.BY_KEY
+    assert all(by[k].holds for k in ("sell_shards", "store_items", "restock", "gem_breaker", "chores", "buy_collection",
+                                     "sell_collection", "gather", "craft_equipment"))
+    assert not any(by[k].holds for k in ("update_shard_prices", "lose_xp", "dungeon", "bounties", "construction_scan"))
+
+
+def node(kind: str, **opts: Any) -> S.Node:
+    n = S.Node(kind, 1)
+    n.opts = dict(opts)
+    return n
+
+
+def test_the_script_commands_that_move_things_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert S.Runner._holds(node("sell", item="Pelt", count=2)) == "selling"
+    assert S.Runner._holds(node("market", what="buy")) == "buying at the market"
+    assert S.Runner._holds(node("transfer", what="give")) == "the Arnebia transfer"
+    assert S.Runner._holds(node("market", what="scan")) is None
+    assert S.Runner._holds(node("market", what="buy", check=True)) is None
+    assert S.Runner._holds(node("travel")) is None
+    held: list[str] = []
+    sold: list[str] = []
+    monkeypatch.setattr(restarts, "hold", stand_in(restarts.hold, lambda b, job: held.append(job)))
+    monkeypatch.setattr(S.town, "sell", stand_in(S.town.sell, lambda b, item, n=None: sold.append(item) or n))
+    run = S.Runner.__new__(S.Runner)
+    run.bot = as_bot(Hold(DEC11))
+    run.step(node("sell", item="Pelt", count=2))
+    assert held == ["selling"] and sold == ["Pelt"]
+
+
+def test_monsters_written_off_as_the_server_went_away_are_fought_again(clock: Clock) -> None:
+    """Nothing took damage once the server had stopped answering (seen: a Flaming Wolf, seconds before)."""
+    b = Away(clock, 600)
+    just, long_ago = (5241, "flaming wolf"), (5241, "duck")
+    b.__dict__["skip_names"] = {just: clock.now - 30 + 1800, long_ago: clock.now - 900 + 1800}
+    assert b._read("mem self", good) == HERE
+    assert list(b.__dict__["skip_names"]) == [long_ago]
+    assert any(x.startswith("tried again: flaming wolf") for x in b.lines)
+
+
+def test_the_write_offs_count_from_when_the_connection_was_found_closed(clock: Clock) -> None:
+    """The outage begins only after a first login that failed, which may take two minutes on a server
+    that doesn't answer: a write-off just before the cut counts from the cut itself."""
+    b = Away(clock, 600)
+    b.__dict__["lost_at"] = clock.now - 150                                # found closed 150 s before the outage
+    wolf = (5241, "flaming wolf")
+    b.__dict__["skip_names"] = {wolf: clock.now - 200 + 1800}
+    assert b._read("mem self", good) == HERE
+    assert b.__dict__["skip_names"] == {} and "lost_at" not in b.__dict__
+
+
+def test_logged_back_in_with_no_outage_counts_the_cut_from_when_it_was_found(clock: Clock) -> None:
+    """A restart whose logins failed with no word of the server being away (no Outage): the cut is
+    judged from when the connection was found closed - a long one around the time was it, a moment's not."""
+    b = Away(clock, 0)
+    restarts.state(as_bot(b)).heard_at = {clock.now - 400}
+    b.__dict__["lost_at"] = clock.now - 10
+    b._server_back()
+    assert restarts.holding(as_bot(b)) == clock.now - 400 and "lost_at" not in b.__dict__
+    b.__dict__["lost_at"] = clock.now - 420
+    b._server_back()
+    assert restarts.holding(as_bot(b)) is None
+
+
+def test_a_paused_read_marks_no_lost_connection(clock: Clock) -> None:
+    b = Away(clock, 600)
+    b._once = "pause"
+    with pytest.raises(PausedUnread):
+        b._read("mem self", good)
+    assert "lost_at" not in b.__dict__

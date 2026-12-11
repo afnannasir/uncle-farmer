@@ -58,6 +58,7 @@ class H(HealthMixin):
         self._use_item: list[str] = []
         self._potions_stopped = False
         self._potions_had = {}
+        self.farm_filter: Any = ([], None, None, [])   # a farm run (watch_potions), unless a test says otherwise
         self._potions_warned = set()
         self._potions_warned_out = set()
         self._potions_out = {}
@@ -285,6 +286,44 @@ def test_watch_potions_stop_after_reading_twice(clock: Clock) -> None:
     with pytest.raises(Stopped):
         h.watch_potions(clock.now)
     assert h._potions_stopped is True
+
+
+def test_watch_potions_never_stops_a_run_that_does_not_farm(clock: Clock) -> None:
+    """A tool that stores or sells the potions, a walk, an errand: none fights on without them."""
+    h = H()
+    h.farm_filter = None
+    h.potion_slots = (0.0, {}, {}, {"large red potion": 0})
+    h._potions_had["hp"] = True
+    h.watch_potions(clock.now)
+    clock.advance(4)
+    h.watch_potions(clock.now)
+    assert h._potions_stopped is False
+
+
+def test_watch_potions_still_warns_outside_a_farm(clock: Clock) -> None:
+    h = H()
+    h.farm_filter = None
+    h.potion_slots = (0.0, {}, {}, {"large red potion": 2})
+    h.watch_potions(clock.now)
+    assert any("only 2 red potions left" in line for line in h.lines)
+
+
+@pytest.mark.parametrize(("role", "stops"), [("both", True), ("attack", True), ("heal", False)])
+def test_watch_potions_stops_a_follower_that_fights(clock: Clock, role: str, stops: bool) -> None:
+    """Following a player as a fighter fights for hours: out of potions, it stops as a farm does."""
+    h = H({"follow_role": role})
+    h.farm_filter = None
+    h.following = "Bob"  # type: ignore[attr-defined]
+    h.potion_slots = (0.0, {}, {}, {"large red potion": 0})
+    h._potions_had["hp"] = True
+    h.watch_potions(clock.now)
+    clock.advance(4)
+    if stops:
+        with pytest.raises(Stopped):
+            h.watch_potions(clock.now)
+    else:
+        h.watch_potions(clock.now)
+        assert h._potions_stopped is False
 
 
 def test_watch_potions_leaves_restocked_potions_alone(clock: Clock) -> None:

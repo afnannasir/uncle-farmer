@@ -2,6 +2,172 @@
 
 ## Unreleased
 
+**Skills that lay a burn are seen, and Ignition waits for five fire elements**
+
+- Elf: Ignition now waits for five fire elements (three before). Measured on a farm, its burn after five
+  elements took far more HP than after three, and Ignition brings no kill more either way: pressed less
+  often, it spends less mana. It still goes right before Pyroblast or Blazing Storm.
+- Every class: the fight now sees its own skills that lay a burn, a poison or a bleed. The game marks the
+  hit that lays one, and the fight took every such cast report for a burn's tick and left it out, while the
+  results counted it: 115 of an Elf's 127 Pyroblasts and every Blazing Storm, nearly every Corrosion Spell,
+  Mind Whip and Slit Throat, half the Divine Fires, and the Fire Impact or Fireball after Ignition. The fight
+  then never knew these skills' cooldowns, took the attack after Ignition for refused after a whole burst,
+  and never counted a Pyroblast's critical hit for Blazing Combo. A marked report now counts as the cast
+  when it answers a press of that skill made just before (its channel included); any other stays a tick.
+
+**Each automatic action where it belongs**
+
+- Stuck again and again, the bot no longer leaves the map by its exit or its hearthstone in a dungeon or a
+  wedding hall (the day's visit was lost): there it only pushes and walks elsewhere on the map. In a town it no
+  longer uses the hearthstone (it only lands in a town again); the town's exit still gets a trip going.
+- Long buffs (a Hunter's auras, 2 minutes with a 5-minute cooldown) go up between fights only on the farm, at a
+  dungeon's door, or following a player who asked for them. A tool at an NPC (a player's Hunter put up both auras
+  while breaking gems), the end of every run, gathering, a script's talk or walk and town after a flight no
+  longer spend them before the farm, nor does a town (a boss waited out there); any fight still puts them up.
+- A chest hunt walks as a trip but on the farm map: its walk now stops for a boss coming, as a patrol does, and a
+  lost fight may still flee.
+- Private-message requests wait for the fight to end (a wait logged out, a come walked off between two attacks);
+  a fight on the way inside another no longer leaves the outer one counted as over.
+- With a menu of ours open, no skill is chosen at all: the page turned and a buff or a dispel was booked as tried
+  though nothing was pressed, so the dispel could be taken for refused.
+- Low HP with nothing striking and HP not falling (after a fight, back from a respawn) no longer spends an
+  emergency shield or a big heal of minutes: potions and the quick heal do.
+- The wait away from a boss runs the experience card the trip there paused. Running out of potions stops only a
+  farm or a follower that fights (no longer a tool that stores or sells them; the warnings stay everywhere).
+  The repair reads no sheet while a menu of ours is open and spends no toolbox while the experience loser dies
+  on purpose. An item used by the arrow keys no longer browses a menu of ours.
+- No corpse harvest in a timed experience dungeon (its minutes are its kills). A follower that fights keeps its
+  pet out; one that only heals leaves it in.
+- A farm that stops on its way (a death, a stop, a trip that fails) no longer leaves its own state set for the rest
+  of the run; a survey, a follow's buffs-on and a dungeon held inside a trip put theirs back too.
+
+**Gang bases: an ally's or another gang's told apart from ours**
+
+- A run started in an ally's or another gang's outer hall (to craft, fish, mine or garden there) comes back to
+  it by the gang's name at the Gang Entrance. It used to go through "Enter the Outer hall of the gang", which
+  is always our own gang's, and then stop there ("led to ..., not ... - staying here"); back in our own base
+  of the same style (two gangs may share one), it took that for the start. A character in no gang goes back
+  by the name too.
+- The bot knows which gang's base it stands in from the base's name ("Disorder Guild encampment": the map
+  number is only the base's style, which two gangs may share) and learns the character's own gang. "My own
+  gang's" in the crafting tools now means ours, not the ally's base we happen to stand in (arnebia went at the ally's
+  rates); a named gang's base we already stand in isn't left and entered again; a way in that leads to
+  another gang's base than the one asked for is said and not used.
+- "Allied gangs" is looked at before "all gangs" (one short page against twenty gangs a page), and its rows
+  ("GoldStars; level 5") are recognised: an ally was only ever found through the long list. Choosing a gang
+  there goes straight into its outer hall; gathering no longer asks for an inner hall afterwards (only our
+  own gang's can be entered).
+- "No Entry" from another gang's Inner hall Guard is heard at once (it was a 5 s wait), and no guard is asked
+  in a base known to be another gang's; "You have fed today" ends the wait for the feed's arnebia.
+- A gang's production area dearer than the gathering limit is left for the rest of the day (70,000 and
+  90,000 seen): later runs no longer walk there only to read the fee again. Raising the limit lifts it.
+- "river gangster" (a dungeon) is no longer taken for a gang base because of its name.
+
+**JSON through Python's own library: orjson is gone**
+
+- Four advisories published in December 2026 (PYSEC-2026-4403 to 4406) cover every orjson release, with no
+  fix. Uncle Farmer now reads and writes JSON with Python's standard library, through the same one module
+  (jsonio): no native code of a third party left to patch, one dependency less. Measured on our data: the atlas
+  (2 MB, read once at start) in 35 ms instead of 15, an agent's answer in 59 µs instead of 20 - nothing a run
+  notices. Saved files keep their shape (one compact line, or two spaces a level) and their content (NaN
+  is written null, as before: an older version would refuse a file holding NaN).
+- The build still ships an `orjson` folder holding only a note: every release up to this one refuses an update
+  without it.
+
+**Sell the collection sells all of it**
+
+- Sell the collection now (and a trigger, a schedule or a script's bare `sell_collection`) went only to the
+  buyer for the character's gathering skill: a fisher's ore or herbs, bought at the market or got any other
+  way, stayed in the bag. It now goes to that buyer first, then to the buyers for the other goods in the bag,
+  and only to those with something to sell. Whatever the bag manager keeps is never sold, as before. Gathering
+  still sells only what it gathers.
+
+**Gem Breaker asks for what fits**
+
+- When the Gem Craftsman refuses an amount (a bag too full for all it would leave), the amount that went is
+  asked for again, not all that is left: a player's log showed 42 refusals for 14 breaks. After a sale for room
+  the rest goes at once again.
+
+**A planned restart, from the game's own chat lines**
+
+- The game says a planned restart in the chat too, with no player's name (seen on a real one): its announcement
+  an hour before, "The server will be restarted at 6:00 am UTC. Please do not perform important operations
+  before restarting to avoid losing items." four minutes before, and "The server is about to shut down" seconds
+  before the cut. The bot now takes the time from those lines as well as from the notices menu, every 10 seconds
+  between fights (it was every minute, for the log only); a player copying them into Global changes nothing.
+  "About to shut down" makes the coming cut a restart even with no time known.
+- For the last 5 minutes, and until the server is back, no trip to town to restock, empty the bag or share
+  arnebia (the farm goes on, the trip comes after), and a job that moves things or money - Tools, triggers,
+  schedules, scripts: selling, buying, storing, restocking, crafting, breaking gems, gathering, the chores, the
+  collection, the market's buy, the Arnebia transfer - waits where it is, fighting back, then goes on. Shard
+  prices, losing experience, dungeons, bounties, the construction scan and Check only never wait. One whose
+  restart doesn't come within 10 minutes of its time goes on anyway; a job under way is never cut; a run started
+  just after a restart doesn't wait for it.
+- A monster written off as "takes no damage" in the two minutes before the game's connection was found closed
+  is fought again once the server is back: nothing took damage then (seen: a Flaming Wolf, seconds before the cut).
+
+**A shield for a pack that hurts**
+
+- Elf and Witcher: Magic Shield and Undying Resolve no longer go up just because three monsters strike at us:
+  the pack must also have taken HP under 90% (or HP under 70%, as before, whatever the pack). On a night, three
+  monsters hitting an Elf for 29-33 each (of 186,000 HP) sent Magic Shield up four times for nothing.
+
+**The Assassin's profile, and a stun no longer taken for a stuck**
+
+- Assassin: Fan of Knives goes only on two monsters or more, or a long fight. On one monster (142 of a night's
+  161 casts) it hit 20% harder than Blade Strike for ten times the mana. Sap and Void Shift are never pressed
+  while farming (left to the bot): Void Shift took the combos Piercing Shriek was saved for.
+- Assassin: Shadow Steps and Shadow Cloak are cast with no cast report; their sounds (measured in game) now tell
+  the bot they went off, read at once after a Shadow Steps on a walk. It was pressed again during its
+  cooldown (19 of a night's 47 presses).
+- Assassin: combos come back by themselves, about one a second (measured), and the bar was full in a quarter
+  of a night's readings: Rapid Sting now goes whenever it is up with 3 combos or more (16 were kept before;
+  tried in game, it hits about as hard with 3 as with 8), so Kidney Strike's critical window opens from 3 combos
+  too (8 before: the bar would seldom get there), and Blade Fury Dance with the combos there are
+  (the game takes it with fewer, tried in game: 14). Its own
+  spend no longer cuts its own cooldown (Shadow of Erosion; not measured). Puncture still waits for 20: its
+  debuff grows with the combos. Relentless Slash's +30% is counted for 4 s, as measured (it was 10), and the
+  skill data no longer says it heals.
+- Every class: on a walk, a monster's stun (the game's walking speed at 0, measured right after Scare, Sigh of
+  Death or Pester) is no longer taken for a stuck: no step aside at random (45 in 45 minutes on a ghost map).
+  Past 7 s in a row, a stop counts as before, and so does the next walk while the speed stays 0. A stun costs
+  the walk none of its attempts, and windows are still closed during it. Each stun goes to the field log.
+- Every class: when the walk to the pet's attacker stops for another monster in reach, that one is fought
+  first; the pet rule no longer sends the bot back and forth between the two.
+- Every class: in an emergency, a shield against magic damage only (Shadow Cloak) comes after the other shields
+  and the big heals; under "defend below" it is not used.
+
+**The Hunter's profile, and bosses watched during fights and walks**
+
+- Hunter: Multi Shot and Rapid Arrows go only when they would hit two monsters or more, or on a long fight.
+  On one monster they hit no harder than Arcane Shot and Aimed Shot for seven to eighteen times the mana
+  (a week of a Hunter's nights: three casts in four on a single monster, over half of the attacks' mana).
+- Hunter: Marked Shot and Burst Shot go only on marks the game showed after the last monster died (a mark
+  dies with its monster: 24 of 64 Burst Shots hit nothing), weighed by how many marks there are. Their
+  names now come from the Hunter's profile, and the reach past which the longer shot is worth it from the
+  base attack on the keys.
+- Hunter: Vine Trap goes down at our feet when a monster striking at us stands within it and HP is under
+  80%. Concussive Shot, Throw Hunting Net and Tar Trap are never pressed while farming (left to the bot).
+  Throw Hunting Net's range (15 yards) is in the skill data.
+- Hunter: Vine Trap, Tar Trap, Bull's Eye and Turtle Guardian are cast with no cast report; their sounds
+  (measured in game) now tell the bot they went off.
+- Hunter: Escape jumps away from the selected target, and only with one selected (seen in game). The jump
+  on a long walk is pressed only with a monster selected behind us, so that it lands on the way (it was
+  pressed with nothing selected: 5,654 presses gave 424 jumps in a week); the jump away from a monster on
+  top of us aims away from the target, not from where we face.
+- Every class: a control skill the player set to Emergency (a trap, a stun) is used in an emergency; only
+  shields and heals were.
+- Every class: a monster striking at us or our pet from inside one of the map's elite or boss zones is
+  fought, as from an elite's or a no-go circle (one Hunter died never shooting back); and the pet's
+  attacker is judged by the farm's own rules, which ends a loop of hundreds of "fighting ..." lines.
+- Every class: while farming, a boss within the steps kept from it now stops the fight under way or the
+  patrol walk, and the bot walks off at once (it looked only between two fights); fighting back on a walk
+  goes on as before. With no patrol spot clear of a boss near us, the boss is left behind for a while
+  instead of walking anywhere. After a death in which a boss's hit was among the last ones (within 15 s),
+  the bot waits in town before going back, as a wait away from a boss (a Hunter died six times in a night
+  to the same boss); not when the game brings it back on that map itself. The field log says where the
+  boss stood.
+
 **Class profiles: the Elf and the Priest fight by their own rules, and silent skills are counted**
 
 - Each class now has a profile: how close it fights, what the T key reads for it, its talent combos,

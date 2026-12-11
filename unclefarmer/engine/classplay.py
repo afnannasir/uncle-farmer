@@ -22,6 +22,12 @@ A profile holds what the skill texts alone can't say:
   combo_channels channels a combo of the class can free of their channel (the Elf's Blazing Combo
                  for Pyroblast and Blazing Storm): no check of the monsters' swings, no press burst,
                  ready and pressed past their range once freed - combos on or off, as before.
+  mark_shots     skills that hit every marked target and take the marks away (the Hunter's Marked
+                 Shot and Burst Shot): worth a press only for marks the game showed after the last
+                 monster died, and weighed by how many there are.
+  combo_least    skills whose text gives a range of combos ("cost 0-20 combos"): the fewest the game
+                 takes them with (tried in game), instead of skills.json's most (the Assassin's Blade
+                 Fury Dance went with 14 of its 20).
 
 A rule here is the bot's own choice: it applies only while the player leaves the skill to the
 bot ("auto" in the profile's skill list). Never, emergency-only and whenever-ready win.
@@ -29,11 +35,18 @@ bot ("auto" in the profile's skill list). Never, emergency-only and whenever-rea
 Rules (each skill gets at most one):
   every_fight      pressed in every fight whenever it is ready and not still on us.
   struck           pressed in a fight once a monster is striking at us.
-  struck_hurt      the same, but only under `below` % HP or with `pack` monsters striking.
+  struck_hurt      the same, but only under `below` % HP, or with `pack` monsters striking once HP is
+                   under PACK_HURT % (a pack whose blows do nothing is no reason: 29-33 a hit on an
+                   Elf's 186,000 HP sent Magic Shield up 4 times in a night).
   last_resort      pressed in a fight only under `below` % HP (a guard that stops us fighting).
 A skill outside the global cooldown (Scorch, Concentrated Will) is pressed while that cooldown runs,
 so it never takes an attack's place; the others between two attacks.
+  struck_near      pressed in a fight under `below` % HP once a monster striking at us (or our pet)
+                   stands within the skill's own range of us: a trap put down at our feet.
   long_fight_only  an attack kept for a long fight (a target with LONG_FIGHT_HP times our HP).
+  pack_only        an area attack pressed only when it would hit two monsters or more, or on a long
+                   fight: on one monster it costs far more mana than a single-target attack for
+                   no more damage.
   never_farm       never pressed while farming (it pushes the monster away, or does nothing alone).
 """
 
@@ -62,21 +75,29 @@ AUTO = Use("auto")
 EVERY_FIGHT = Use("every_fight")
 STRUCK = Use("struck")
 LONG_FIGHT_ONLY = Use("long_fight_only")
+PACK_ONLY = Use("pack_only")
 NEVER_FARM = Use("never_farm")
+PACK_HITS = 2            # pack_only: the monsters an area attack must be about to hit
+PACK_HURT = 90           # struck_hurt: % HP under which its pack of strikers counts
 
 
 def struck_hurt(below: int, pack: int) -> Use:
     return Use("struck_hurt", below=below, pack=pack)
 
 
+def struck_near(below: int) -> Use:
+    return Use("struck_near", below=below)
+
+
 def last_resort(below: int) -> Use:
     return Use("last_resort", below=below)
 
 
-USE_KINDS = ("auto", "every_fight", "struck", "struck_hurt", "last_resort", "long_fight_only", "never_farm")
+USE_KINDS = ("auto", "every_fight", "struck", "struck_hurt", "struck_near", "last_resort", "long_fight_only",
+             "pack_only", "never_farm")
 # rules pressed on their own, for us (SkillBook.class_press), the most urgent first when several are due
 # (Magic Shield's struck_hurt before Lava Armor's struck), and those that shape the attack choice
-PRESSED = ("last_resort", "struck_hurt", "struck", "every_fight")
+PRESSED = ("last_resort", "struck_hurt", "struck_near", "struck", "every_fight")
 RESOURCES = ("rage", "marks", "combos", "elements")
 
 
@@ -93,6 +114,8 @@ class ClassPlay:
     module: type[ElfChain] | None = None
     combo_channels: tuple[str, ...] = ()
     play: type[AssassinPlay] | None = None
+    mark_shots: tuple[str, ...] = ()
+    combo_least: Mapping[str, int] = field(default_factory=dict[str, int])
 
     def use(self, skill: str) -> Use:
         return self.uses.get(skill, AUTO)
@@ -114,7 +137,7 @@ ELF = ClassPlay(
         "Sear": AUTO,                  # a debuff for long fights (the general rule)
         "Pyroblast": AUTO,             # a channel, instant once Blazing Combo allows it
         "Blazing Storm": AUTO,         # the same for a pack
-        IGNITION: AUTO,                # spends 3 fire elements on the planned channel
+        IGNITION: AUTO,                # spends all 5 fire elements on the planned channel
         "Magma": AUTO,                 # control: never chosen to attack (combat.py)
         "Dragon's Breath": AUTO,       # control: the same
         # for ourselves
@@ -222,13 +245,97 @@ WITCHER = ClassPlay(        # the game's Sorceress (study: reponses 2026-12-08-e
     ),
 )
 
+HUNTER = ClassPlay(         # study: reponses 2026-12-09-etude-hunter (7 nights of a level 100 Hunter, game tests)
+    "Hunter", "ranged", resource="marks",
+    uses={
+        # attacks: Arcane Shot ~44% of a night's damage, Aimed Shot ~30%
+        "Arcane Shot": AUTO,           # base attack
+        "Aimed Shot": AUTO,
+        # area attacks that cost 3,000 and 5,000 mana: on one monster (76% and 83% of their casts) Multi
+        # Shot hit as hard as Arcane Shot (400 mana) and Rapid Arrows less than Aimed Shot (280)
+        "Multi Shot": PACK_ONLY,
+        "Rapid Arrows": PACK_ONLY,
+        # hit every marked target (mark_shots): only on marks shown after the last monster died, by how many
+        "Marked Shot": AUTO,
+        "Burst Shot": AUTO,
+        # control
+        "Concussive Shot": NEVER_FARM,     # stuns beasts only, and costs an attack's global cooldown
+        "Throw Hunting Net": NEVER_FARM,   # a slowed monster takes longer to come to us
+        "Tar Trap": NEVER_FARM,            # slows the first 3 that come: the same
+        # the first monster to come near can't strike for 6 s; put down at our feet (seen in game), so
+        # only once one striking at us stands within its 3 yards, and we are hurt
+        "Vine Trap": struck_near(80),
+        # for ourselves
+        "Bull's Eye": AUTO,            # +100 accuracy 10 s: a hard fight's buff; hardly a miss in a night
+        "Turtle Guardian": AUTO,       # -30% damage 8 s but no attacks: the general emergency under 30% HP
+        "Escape": AUTO,                # a jump away from the target, only with one selected (seen in game)
+        "Strong-Arm Aura": AUTO,       # 2-minute party buffs, kept up all the time
+        "Tranquility Aura": AUTO,
+        # debuffs for a long fight (one cooldown for the three)
+        "Viper Sting": AUTO,
+        "Adder Sting": AUTO,
+        "Scorpion Sting": AUTO,
+    },
+    # Measured 2026-12-09 (a Hunter in Margit Rainforest, one press each): no cast report, the game plays this
+    # at no place ~0.17 s after the press; a trap then shows as our own entity at our feet. Escape, the net and
+    # the attacks have cast reports.
+    sounds={"Vine Trap": 12277, "Tar Trap": 12275, "Bull's Eye": 12268, "Turtle Guardian": 12279},
+    combos=(
+        {"talent": "Call of the Wilderness", "reset": ("Arcane Shot", "Rapid Arrows")},
+        {"talent": "Steady Hands", "before": ("Aimed Shot", ("Rapid Arrows", "Burst Shot", "Marked Shot"))},
+    ),
+    mark_shots=("Marked Shot", "Burst Shot"),
+)
+
+ASSASSIN = ClassPlay(       # studies: reponses 2026-12-09-etude-assassin-theorie, 2026-12-10 night of measures (level 89)
+    "Assassin", "melee", resource="combos", play=AssassinPlay,
+    uses={
+        # attacks: the Assassin's own order (assassin.Play) first, then the general picker
+        "Blade Strike": AUTO,          # base attack
+        "Rapid Sting": AUTO,           # 0-8 combos: from 3 (combo_least), as hard as with 8 or nearly
+        "Relentless Slash": AUTO,      # 8 combos, back on a critical hit
+        "Kidney Strike": AUTO,         # the critical window, opened by the Assassin's order
+        "Leap Gouge": AUTO,            # the same window from 15-20 yards (leap_for)
+        # 3 targets, 4,000 mana: on one monster (142 of a night's 161 casts) it hit 20% harder than Blade
+        # Strike for ten times the mana
+        "Fan of Knives": PACK_ONLY,
+        "Blade Fury Dance": AUTO,      # 5 targets round us: the Assassin's order keeps it for 3 monsters
+        "Puncture": AUTO,              # long fights (the Assassin's order)
+        "Slit Throat": AUTO,           # long fights (the Assassin's order)
+        "Sap": NEVER_FARM,             # knocks out the monster we hit: nothing to gain alone
+        "Shattering Moon": AUTO,       # anti-heal: never pressed while farming (its role)
+        "Poison Blade": AUTO,          # the same
+        "Scorn": AUTO,                 # taunts: never pressed while farming (their role)
+        "Dark Quake": AUTO,
+        # for ourselves
+        "Piercing Shriek": AUTO,       # +50% critical hit 2 minutes, kept up (combos saved for it)
+        "Void Shift": NEVER_FARM,      # +50% dodge for the same 20 combos: it took Shriek's combos
+        "Shadow Steps": AUTO,          # +50% speed: long walks, a monster far off
+        "Shadow Cloak": AUTO,          # -50% MAGIC damage: an emergency shield after the others
+    },
+    # Measured 2026-12-09/10 (a level 89 Assassin, spectre wilderness): no cast report, the game plays this at no
+    # place ~0.17 s after the press (Shadow Steps: 28 of its 29 speed-ups; Shadow Cloak: one press). The
+    # attacks, Kidney Strike, Leap Gouge, Puncture, Slit Throat and Piercing Shriek have cast reports.
+    sounds={"Shadow Steps": 12225, "Shadow Cloak": 12247},
+    combos=(
+        {"talent": "Shadow of Erosion", "spend_cd": "Blade Fury Dance"},
+    ),
+    # tried in game (2026-12-10): Blade Fury Dance went with 14 combos and took them all (with 22 it took 20);
+    # Rapid Sting went with 3-6 and took them all, 26,100 with 3 and 27,500-29,800 with 4-6 against a night's
+    # median of 30,600 with 8 or more: 3 is the fewest tried. Not Puncture, though it went with 5 and its text
+    # says 4-20: its debuff grows with the combos (1% defence for every 4), a weak one would hold a strong one
+    # back for its whole time, and with 4 it would eat the combos of Kidney Strike's critical window
+    combo_least={"Blade Fury Dance": 1, "Rapid Sting": 3},
+)
+
 # The other classes: how they fight and what they gather. Their skills keep the general rules,
-# and their combos stay in combos.RULES until each is studied like the Elf, the Priest and the Witcher.
+# and their combos stay in combos.RULES until each is studied like the Elf, the Priest, the Witcher,
+# the Hunter and the Assassin.
 PLAYS: dict[str, ClassPlay] = {p.name: p for p in (
     ClassPlay("Warrior", "melee", follows=True, resource="rage"),
     ClassPlay("Orc", "melee", follows=True, resource="rage"),
-    ClassPlay("Assassin", "melee", resource="combos", play=AssassinPlay),
-    ClassPlay("Hunter", "ranged", resource="marks"),
+    ASSASSIN,
+    HUNTER,
     ClassPlay("Mage", "ranged"),
     ELF,
     PRIEST,

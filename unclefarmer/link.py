@@ -113,7 +113,7 @@ class AgentLink:
         return self._ask(line).decode("utf-8")
 
     def _ask(self, line: str) -> bytes:
-        """The reply line to one request line, as bytes (json() hands them to orjson as they are)."""
+        """The reply line to one request line, as bytes (json() hands them to jsonio.loads as they are)."""
         with self.lock:
             if self.broken:
                 raise AgentError(self.broken)

@@ -6,7 +6,9 @@ from __future__ import annotations
 import pytest
 from conftest import as_parts, data, fight, Bot, Game, ME
 
-from unclefarmer.engine import combat
+from unclefarmer.engine import combat, elf_combos
+
+AT = elf_combos.RELEASE_AT     # the fire elements Ignition waits for
 from unclefarmer.engine.combat import Skill
 from conftest import Clock
 from typing import Any, cast
@@ -62,7 +64,7 @@ def elf_ignition(clock: Clock) -> tuple[combat.SkillBook, dict[str, Any], dict[s
 
 
 @pytest.mark.parametrize(("pack", "channel"), [(1, "Pyroblast"), (2, "Blazing Storm")])
-@pytest.mark.parametrize("elements", [0, 1, 2, 3, 5])
+@pytest.mark.parametrize("elements", [0, 1, 2, 3, 4, 5])
 def test_ignition_sets_up_the_planned_channel(
     clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]],
     pack: int, channel: str, elements: int,
@@ -76,7 +78,7 @@ def test_ignition_sets_up_the_planned_channel(
         snap["entities"].append(dict(mob, id=-6, y=51))
 
     picked = sb.pick(snap, mob)
-    if elements >= 3:
+    if elements >= AT:
         assert isinstance(picked, tuple) and picked[1] == "Ignition"
         clock.advance(0.25)
         sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Ignition"}, ME)
@@ -111,8 +113,8 @@ def test_ignition_only_precedes_the_selected_channel(
     sb, _snap, _mob = elf_ignition
     assert sb.combos is not None
     sb.available_to_channel_without_penalty = True
-    sb.pts, sb.pts_at = 3, clock.now
-    sb.combos.built = 3
+    sb.pts, sb.pts_at = AT, clock.now
+    sb.combos.built = AT
     sb._last_pack_size = 2 if planned == "Blazing Storm" else 1
     skill, ignition = sb.skill(planned), sb.skill("Ignition")
     assert skill is not None and ignition is not None
@@ -120,7 +122,7 @@ def test_ignition_only_precedes_the_selected_channel(
                            ignition=dict(ignition, page=0))
     expected = "Ignition" if planned in ("Pyroblast", "Blazing Storm") else planned
     assert isinstance(picked, tuple) and picked[1] == expected
-    assert sb.points(clock.now) == sb.combos.built == 3  # selecting an unrelated attack spends no elements
+    assert sb.points(clock.now) == sb.combos.built == AT  # selecting an unrelated attack spends no elements
 
 
 def test_ignition_does_not_precede_nonchannel_after_failed_page_switch(
@@ -129,8 +131,8 @@ def test_ignition_does_not_precede_nonchannel_after_failed_page_switch(
     sb, _snap, _mob = elf_ignition
     assert sb.combos is not None
     sb.available_to_channel_without_penalty = True
-    sb.pts, sb.pts_at = 3, clock.now
-    sb.combos.built = 3
+    sb.pts, sb.pts_at = AT, clock.now
+    sb.combos.built = AT
     pyro, fireball, ignition = sb.skill("Pyroblast"), sb.skill("Fireball"), sb.skill("Ignition")
     assert pyro is not None and fireball is not None and ignition is not None
     sb.flip_to = lambda want: False
@@ -139,7 +141,7 @@ def test_ignition_does_not_precede_nonchannel_after_failed_page_switch(
     picked = sb._press_pick(dict(pyro, page=1), [fallback], 0, clock.now, lambda s: True,
                            ignition=dict(ignition, page=0))
     assert isinstance(picked, tuple) and picked[1] == "Fireball"
-    assert sb.points(clock.now) == sb.combos.built == 3
+    assert sb.points(clock.now) == sb.combos.built == AT
 
 
 @pytest.mark.parametrize(("blocked_by", "expected"), [
@@ -159,7 +161,7 @@ def test_ignition_requires_a_usable_setup_and_channel(
     ignition = sb.skill("Ignition")
     assert sb.combos is not None and ignition is not None
     sb.available_to_channel_without_penalty = True
-    sb.combos.built = 3
+    sb.combos.built = AT
     ignition["use"] = "ready"
     if blocked_by == "channel cooldown":
         sb.used.update(Pyroblast=clock.now, **{"Blazing Storm": clock.now, "Fire Impact": clock.now})
@@ -172,8 +174,8 @@ def test_ignition_requires_a_usable_setup_and_channel(
     elif blocked_by == "Ignition range":
         ignition["range"] = 1.0
     elif blocked_by == "Ignition affordability":
-        ignition["combo_cost"] = 5
-        sb.pts, sb.pts_at = 3, clock.now
+        ignition["combo_cost"] = AT + 1      # more than the elements there are
+        sb.pts, sb.pts_at = AT, clock.now
     else:
         ignition["use"] = "never"
     picked = sb.pick(snap, mob)
@@ -463,7 +465,7 @@ def test_ignition_commits_the_required_channel(clock: Clock, elf_ignition: tuple
     assert sb.combos is not None
     sb.available_to_channel_without_penalty = True
     sb.pending_channelling = True
-    sb.pts, sb.pts_at = 3, clock.now
+    sb.pts, sb.pts_at = AT, clock.now
     if pack == 2:
         snap["entities"].append(dict(mob, id=-6, y=51))
     first = sb.pick(snap, mob)
@@ -523,21 +525,21 @@ def test_channel_permission_does_not_bypass_global_cooldown(clock: Clock, elf_ig
     sb.available_to_channel_without_penalty = True
     sb.press_confirmed = True
     sb.last_cast = clock.now
-    sb.pts, sb.pts_at = 3, clock.now
+    sb.pts, sb.pts_at = AT, clock.now
     assert sb.pick(snap, mob) == "wait"
     assert sb.available_to_channel_without_penalty
-    assert sb.points(clock.now) == 3
+    assert sb.points(clock.now) == AT
 
 
 @pytest.mark.parametrize("channel", ["Pyroblast", "Blazing Storm"])
 @pytest.mark.parametrize("result", [9, 11, 13, 22])
 @pytest.mark.parametrize("permission", [False, True])
-def test_periodic_channel_reports_do_not_change_cast_state(clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]], channel: str, result: int, permission: bool) -> None:
+def test_burn_marked_reports_with_no_recent_press_do_not_change_cast_state(clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]], channel: str, result: int, permission: bool) -> None:
     sb, _snap, mob = elf_ignition
     assert sb.combos is not None
     sb.available_to_channel_without_penalty = permission
     sb.pending_channelling = not permission
-    sb.pending[channel] = clock.now
+    sb.pending[channel] = clock.now - 60       # a press left waiting long ago: these reports aren't its answer
     sb.pending_target[channel] = mob["id"]
     sb.combos.built = 2
     sb.pts, sb.pts_at = 2, clock.now - 1
@@ -558,11 +560,138 @@ def test_periodic_channel_reports_do_not_change_cast_state(clock: Clock, elf_ign
     assert mob["id"] in sb.downed  # periodic kills must still stop attacks at dead monsters
 
 
+# ---------------------------------------------------------------- reports that lay a burn (flag 8)
+# Measured 2026-12-10 on an Elf's night: an instant Pyroblast's only report carried flag 8 (115 of 127), as
+# did every Blazing Storm and the Fire Impact or Fireball after Ignition - one report per press, a whole hit.
+def _report(sb: combat.SkillBook, clock: Clock, skill: str, mob_id: int, result: int, amount: int,
+            seq: int = 1) -> None:
+    sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "seq": seq, "skill": skill,  # pyright: ignore[reportPrivateUsage]
+                   "hits": [[mob_id, result, amount]], "targets": [[mob_id, 20000]]}, ME)
+
+
+@pytest.mark.parametrize("channel", ["Pyroblast", "Blazing Storm"])
+def test_an_instant_channel_s_burn_marked_report_is_its_cast(
+    clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]], channel: str,
+) -> None:
+    sb, _snap, mob = elf_ignition
+    assert sb.combos is not None and sb.combos.chain is not None
+    sb.target_id = mob["id"]
+    sb.available_to_channel_without_penalty = True          # Blazing Combo: it goes without its channel
+    skill = sb.skill(channel)
+    assert skill is not None
+    sb.pressed(dict(skill, page=0), clock.now)
+    clock.advance(0.3)
+    _report(sb, clock, channel, mob["id"], 13, 71072)        # 8 + a critical hit
+    assert channel not in sb.pending and sb.used.get(channel) == clock.now
+    assert sb.press_confirmed and sb.casts_done == 1
+    assert sb.combos.chain.pending_channelling is True       # its critical hit counts for Blazing Combo
+    # a later report of it with no press waiting stays a tick: nothing counted twice
+    used, casts = dict(sb.used), sb.casts_done
+    clock.advance(1.0)
+    _report(sb, clock, channel, mob["id"], 11, 3300, seq=2)
+    assert sb.used == used and sb.casts_done == casts
+
+
+def test_a_channelled_pyroblast_s_report_at_the_channel_s_end_is_its_cast(
+    clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]],
+) -> None:
+    """Without Blazing Combo's permission Pyroblast channels 4.5 s and reports when the channel ends: the
+    window waits for the channel too."""
+    sb, _snap, mob = elf_ignition
+    sb.target_id = mob["id"]
+    sb.available_to_channel_without_penalty = False
+    pyro = sb.skill("Pyroblast")
+    assert pyro is not None
+    sb.pressed(dict(pyro, page=0), clock.now)
+    clock.advance(4.8)
+    _report(sb, clock, "Pyroblast", mob["id"], 11, 33000)
+    assert "Pyroblast" not in sb.pending and sb.used.get("Pyroblast") == clock.now and sb.casts_done == 1
+
+
+@pytest.mark.parametrize("attack", ["Fire Impact", "Fireball"])
+def test_the_attack_after_ignition_is_cast_though_its_report_lays_a_burn(
+    clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]], attack: str,
+) -> None:
+    """Its press is confirmed, so its burst stops: it is no longer taken for refused and left out."""
+    sb, _snap, mob = elf_ignition
+    sb.target_id = mob["id"]
+    skill = sb.skill(attack)
+    assert skill is not None
+    sb.pressed(dict(skill, page=0), clock.now)
+    assert not sb.press_confirmed
+    clock.advance(0.3)
+    _report(sb, clock, attack, mob["id"], 13, 50082)
+    assert sb.press_confirmed and attack not in sb.pending and sb.used.get(attack) == clock.now
+
+
+def test_a_press_left_waiting_never_takes_a_much_later_burn_marked_report(
+    clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]],
+) -> None:
+    """A press whose report never came (refused, lost) stays waiting: a burn-marked report seconds later
+    is not its cast."""
+    sb, _snap, mob = elf_ignition
+    sb.target_id = mob["id"]
+    impact = sb.skill("Fire Impact")
+    assert impact is not None
+    sb.pressed(dict(impact, page=0), clock.now)
+    clock.advance(10.0)
+    _report(sb, clock, "Fire Impact", mob["id"], 13, 50082)
+    assert "Fire Impact" not in sb.used and not sb.press_confirmed
+
+
+def test_another_class_s_burn_marked_report_answering_its_press_is_its_cast(clock: Clock) -> None:
+    """The game marks the hit that lays a bleed or a poison as it marks a burn: a Warrior's Rupture too."""
+    sb = combat.SkillBook(as_parts(Bot(Game(clock, ["Bash", "Rupture"]))))
+    assert sb.cls != "Elf"
+    rupture = sb.skill("Rupture")
+    assert rupture is not None
+    sb.target_id = -5
+    sb.pressed(dict(rupture, page=0), clock.now)
+    clock.advance(0.3)
+    _report(sb, clock, "Rupture", -5, 11, 4000)
+    assert "Rupture" not in sb.pending and sb.used.get("Rupture") == clock.now and sb.press_confirmed
+
+
+@pytest.mark.parametrize(("skills", "skill"), [
+    (["Shadow Arrow", "Corrosion Spell"], "Corrosion Spell"),        # each missed by the fight in a player's
+    (["Shadow Arrow", "Incessant Pain"], "Incessant Pain"),          # results, at a cast's pace (2026-12-10)
+    (["Retribution", "Mind Whip"], "Mind Whip"),
+    (["Retribution", "Divine Fire"], "Divine Fire"),                 # a channel: it reports when it ends
+    (["Blade Strike", "Slit Throat"], "Slit Throat"),
+])
+def test_a_poison_or_bleed_s_marked_report_is_its_cast_once(clock: Clock, skills: list[str], skill: str) -> None:
+    sb = combat.SkillBook(as_parts(Bot(Game(clock, skills))))
+    x = sb.skill(skill)
+    assert x is not None
+    sb.target_id = -5
+    sb.pressed(dict(x, page=0), clock.now)
+    clock.advance(0.3 + float(x.get("cast") or 0))
+    _report(sb, clock, skill, -5, 11, 4000)
+    assert skill not in sb.pending and sb.used.get(skill) == clock.now
+    counted = sb.casts_done
+    clock.advance(0.5)
+    _report(sb, clock, skill, -5, 11, 4000, seq=2)              # another marked row: no press waits for it
+    assert sb.casts_done == counted and sb.used.get(skill) == clock.now - 0.5
+
+
+def test_a_heal_over_time_report_never_passes_for_a_cast(
+    clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]],
+) -> None:
+    sb, _snap, mob = elf_ignition
+    sb.target_id = mob["id"]
+    fireball = sb.skill("Fireball")
+    assert fireball is not None
+    sb.pressed(dict(fireball, page=0), clock.now)
+    clock.advance(0.3)
+    _report(sb, clock, "Fireball", ME, 22, 500)               # 16 + a heal: a heal over time's tick
+    assert "Fireball" in sb.pending and not sb.press_confirmed
+
+
 @pytest.mark.parametrize("pack", [1, 2])
 def test_ignition_confirmation_cannot_block_the_required_channel(clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]], pack: int) -> None:
     sb, snap, mob = elf_ignition
     sb.available_to_channel_without_penalty = True
-    sb.pts, sb.pts_at = 3, clock.now
+    sb.pts, sb.pts_at = AT, clock.now
     if pack == 2:
         snap["entities"].append(dict(mob, id=-6, y=51))
     first = sb.pick(snap, mob)
@@ -574,7 +703,7 @@ def test_ignition_confirmation_cannot_block_the_required_channel(clock: Clock, e
     assert not sb.available_to_channel_without_penalty
 
 
-@pytest.mark.parametrize("elements", [0, 1, 2, 3, 5])
+@pytest.mark.parametrize("elements", [0, 1, 2, 3, 4, 5])
 @pytest.mark.parametrize("pack", [1, 2])
 def test_unlocked_channel_precedes_support_and_attack_overrides(clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]], elements: int, pack: int) -> None:
     sb, snap, mob = elf_ignition
@@ -591,7 +720,7 @@ def test_unlocked_channel_precedes_support_and_attack_overrides(clock: Clock, el
     sb.combos.before = cannot_override
     sb.combos.filler = cannot_override
     picked = sb.pick(snap, mob)
-    if elements >= 3:
+    if elements >= AT:
         assert isinstance(picked, tuple) and picked[1] == "Ignition"
         picked = sb.pick(snap, mob)
     assert isinstance(picked, tuple) and picked[1] == ("Blazing Storm" if pack == 2 else "Pyroblast")
@@ -611,7 +740,7 @@ def test_mixed_reports_use_only_direct_hits_for_channel_state(clock: Clock, elf_
     assert not sb.available_to_channel_without_penalty
     assert sb.pending_channelling == (direct_result == 5)
     assert sb.combos.built == 1
-    assert sb.points(clock.now) == 3
+    assert sb.points(clock.now) == 3              # the 2 read, and 1 the direct hit built
     assert sb.casts_done == 1
     assert -6 in sb.downed
 

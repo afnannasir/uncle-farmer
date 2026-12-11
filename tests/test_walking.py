@@ -883,6 +883,57 @@ def test_get_unstuck_falls_through_to_the_hearthstone(model: Map) -> None:
     assert b.get_unstuck("1,1") is True
 
 
+@pytest.mark.parametrize("where", ["dungeon", "wedding", "instance"])
+def test_get_unstuck_never_leaves_the_map_where_it_must_stay(model: Map, monkeypatch: pytest.MonkeyPatch,
+                                                            where: str) -> None:
+    """A dungeon or wedding hall (the day's visit), an instance: neither the map's exit nor the
+    hearthstone, only the pushes and a walk elsewhere on the map."""
+    from unclefarmer.engine import dungeonhold
+    b = UnstuckBot(model)
+    b.leave_result = True
+    b.home = True
+    if where in ("dungeon", "wedding"):
+        monkeypatch.setattr(dungeonhold, "kept", stand_in(dungeonhold.kept, lambda mid: where))
+    else:
+        b.in_instance = True
+    assert b.get_unstuck("1,1") is False
+    assert not b.moved                       # no exit walked, no stone used
+    assert b.stuck_in_a_row == 0
+
+
+def test_get_unstuck_in_a_town_takes_its_exit_but_never_the_stone(model: Map, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A trip crossing a town plans again from its exit; the stone would only land us in a town again."""
+    from unclefarmer.engine import dungeonhold
+    monkeypatch.setattr(dungeonhold, "kept", stand_in(dungeonhold.kept, lambda mid: None))
+    monkeypatch.setattr(atlas, "in_town", stand_in(atlas.in_town, lambda mid, x, y: True))
+    b = UnstuckBot(model)
+    b.home = True
+    assert b.get_unstuck("1,1") is False and not b.moved     # no exit worked: no stone either
+    b.leave_result = True
+    assert b.get_unstuck("1,1") is True                       # the exit still does
+
+
+def test_get_unstuck_following_outside_a_dungeon_may_still_leave(model: Map, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Following on an ordinary map, the follow loop finds the player again after (it teleports to the
+    leader): leaving still beats being stuck there."""
+    from unclefarmer.engine import dungeonhold
+    monkeypatch.setattr(dungeonhold, "kept", stand_in(dungeonhold.kept, lambda mid: None))
+    monkeypatch.setattr(atlas, "in_town", stand_in(atlas.in_town, lambda mid, x, y: False))
+    b = UnstuckBot(model)
+    b.following = "Bob"
+    b.leave_result = True
+    assert b.get_unstuck("1,1") is True
+
+
+def test_get_unstuck_still_leaves_an_ordinary_field(model: Map, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import dungeonhold
+    monkeypatch.setattr(dungeonhold, "kept", stand_in(dungeonhold.kept, lambda mid: None))
+    monkeypatch.setattr(atlas, "in_town", stand_in(atlas.in_town, lambda mid, x, y: False))
+    b = UnstuckBot(model)
+    b.home = True
+    assert b.get_unstuck("1,1") is True       # the hearthstone, as before
+
+
 def test_get_unstuck_returns_false_when_every_way_out_fails(model: Map) -> None:
     b = UnstuckBot(model)
     b.stuck_in_a_row = 5

@@ -68,6 +68,7 @@ NO_KILL = {
     "fled": "HP stayed low, so the fight was dropped to flee to town (flee_on_panic)",
     "stopped": "the run was stopped",
     "error": "the fight ended in an error",
+    "boss": "a boss came within the steps kept from it: the farm loop walks off first",
 }
 
 # Seconds each of those leaves the monster alone (leave()). One not here either has its wait
@@ -75,6 +76,7 @@ NO_KILL = {
 # monster: the farm loop may pick it again at once.
 LEFT_FOR = {"stuck": 120.0, "timeout": 120.0, "no damage": 120.0, "lost target": 30.0, "no mp": 20.0,
             "out of reach": 10.0, "no hit": 10.0, "follow stall": 10.0}
+NO_DAMAGE_SKIP = 1800.0     # seconds every monster of a kind that can't be attacked is left alone on its map
 
 
 class FightingMixin(Parts):
@@ -754,6 +756,7 @@ class FightingMixin(Parts):
 
     def fight(self, mob: dict[str, Any]) -> None:
         beasts.ensure(as_bot(self), beasts.FIGHT)
+        was_fighting = getattr(self, "in_fight", False)   # a fight on the way runs inside another
         self.in_fight = True
         rec = getattr(self, "picked", None)
         self.picked = None
@@ -779,7 +782,7 @@ class FightingMixin(Parts):
             raise
         finally:
             self.field_record = outer
-            self.in_fight = False
+            self.in_fight = was_fighting   # the outer fight goes on (requests, support: still in a fight)
             self.last_combat = self.clock.time()
             self.last_hp = None
             if rec is not None:
@@ -1004,6 +1007,7 @@ class FightingMixin(Parts):
         if press and not self.dialog().get("open"):
             self.log(_("{skill} to reach {name}", skill=press[1], name=mob["name"]))
             self.key(press[0])
+            sb.hear_press(press[1])     # (a silent one: Shadow Steps)
 
     def note_unselectable(self, mob: dict[str, Any]) -> None:
         """The game won't let us select this monster even from as close as we got: seen, but not
@@ -1093,7 +1097,7 @@ class FightingMixin(Parts):
             if other is not None and way.attacker:
                 rec = getattr(self, "field_record", None)
                 if rec is not None:
-                    rec["moved_to"] = other["id"]
+                    rec["moved_to"] = rec["stopped_for"] = other["id"]
                 self.log(_("{name} attacks us on the way - fighting it first", name=other["name"]))
                 if turned:
                     return other if way.reachable(self.me(), other, way.engage) else None
@@ -1105,7 +1109,7 @@ class FightingMixin(Parts):
                 # same pick up to 66 times in 3 seconds, live, until one of the two moved.
                 rec = getattr(self, "field_record", None)
                 if rec is not None:
-                    rec["moved_to"] = other["id"]
+                    rec["moved_to"] = rec["stopped_for"] = other["id"]
                 return other
             self.ended("another")
             return None           # the one it stopped for is gone or out of reach again: pick again
@@ -1193,6 +1197,8 @@ class FightingMixin(Parts):
                 return
             if f.look is not None and f.checked == now and self._pet_needs_us(f):
                 return                # the farm loop takes the pet's attacker next (attackers first)
+            if f.look is not None and f.checked == now and self._boss_coming(f):
+                return                # the farm loop walks off from it first (bosses.keep_away)
             casts = getattr(self.skillbook, "casts_done", 0) if self.skillbook is not None else 0
             if self._fight_hits_elsewhere(f, casts) or self._fight_no_damage(f, casts):
                 return
@@ -1261,14 +1267,26 @@ class FightingMixin(Parts):
         """A monster is striking our pet while the one we fight attacks neither us nor the pet:
         end this fight, and the farm loop (attackers first) takes the pet's attacker on. Not when
         this one is nearly dead (finished first), and only for an attacker we may fight at all
-        (targets(): not a boss, not one left alone). Said once per attacker."""
+        (targets(): not a boss, not one left alone) by the farm's own rules (farm_filter): one the
+        farm loop would leave out again (its names, the map's zones) took us out of this fight
+        and straight back into it, before a single press, 255 times in 4 s. Not either when the farm
+        loop picked the pet's attacker and the walk to it stopped for this one, in reach on the way
+        (_approach, "stopped_for"): ending this one sent us back to the pet's attacker, the walk stopped
+        for this one again, and so on (live: 3 times in 1.4 s); this one first, the other next. Not for
+        a fight our hits moved on to ("moved_to" only): that one may leave us and the pet alone. Said
+        once per attacker."""
         biting = self.pet_attackers() - {f.mid}
         if not biting or f.mid in self.attackers():
+            return False
+        rec = getattr(self, "field_record", None)
+        if rec is not None and rec.get("stopped_for") == f.mid and rec.get("id") in biting:
             return False
         m = f.m
         if m.get("maxhp") and m["hp"] < self.PET_FINISH * m["maxhp"]:
             return False
-        biter = next((e for e in self.targets(f.snap) if e["id"] in biting), None)
+        rules = getattr(self, "farm_filter", None)
+        found = self.targets(f.snap, *rules) if rules is not None else self.targets(f.snap)
+        biter = next((e for e in found if e["id"] in biting), None)
         if biter is None:
             return False
         told: set[int] = self.__dict__.setdefault("_told_pet_biters", set())
@@ -1278,6 +1296,30 @@ class FightingMixin(Parts):
                 told.clear()
             self.log(_("{name} is attacking our pet - fighting it first", name=biter["name"]))
         self.ended("pet")
+        return True
+
+    BOSS_SAID_EVERY = 60.0    # seconds between two lines about the same boss breaking off fights
+
+    def _boss_coming(self, f: "_Fight") -> bool:
+        """A boss came within boss_distance while we fight (bosses.coming): end this fight, and the
+        farm loop walks off from it (keep_away) before it picks again. Said once a minute a boss.
+        Only a fight the farm loop picked (it has a field record): fighting back on a walk - the walk
+        off from the boss itself, the walk to a door - ended at once and came back for the same
+        attacker, never hitting it."""
+        if getattr(self, "field_record", None) is None:
+            return False
+        got = bosses.coming(as_bot(self), f.snap)
+        if got is None:
+            return False
+        boss, dist = got
+        said: dict[int, float] = self.__dict__.setdefault("_boss_said", {})
+        now = self.clock.time()
+        if now - said.get(boss["id"], -math.inf) >= self.BOSS_SAID_EVERY:
+            said[boss["id"]] = now
+            self.log(_("{boss} (a boss) is {n} steps away - leaving the fight with {name}",
+                       boss=boss["name"], n=int(dist), name=f.mob["name"]))
+        bosses.note(as_bot(self), "fight", boss, dist)
+        self.ended("boss")
         return True
 
     def _fight_over(self, f: "_Fight") -> None:
@@ -1391,7 +1433,7 @@ class FightingMixin(Parts):
             # off a dungeon's commonest monster for half an hour at a time. Never inside a
             # dungeon: its one kind of monster is what the visit is for, and one fight lost
             # at its start (out of reach, presses the game dropped) left a whole cave alone.
-            self.skip_names[(snap_map(f.snap), mob["name"].strip().lower())] = self.clock.time() + 1800
+            self.skip_names[(snap_map(f.snap), mob["name"].strip().lower())] = self.clock.time() + NO_DAMAGE_SKIP
             self.log(_("leaving every {name} here alone - it can't be attacked", name=mob["name"]))
         return True
 

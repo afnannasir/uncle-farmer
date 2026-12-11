@@ -472,6 +472,7 @@ def survey_map(b: Bot, mid: int, talk: bool = True, rect: Rect | None = None, re
         pts = sweep_points(mid, (me["x"], me["y"]), rect)
         b.log(_("surveying {map}: {n} stops", map=atlas.label(mid), n=len(pts)), speak=True)
         # on the mount between stops, back on it after any fight on the way (as travel does)
+        was = getattr(b, "traveling", False)
         b.traveling = True
         try:
             for i, p in enumerate(pts):
@@ -480,7 +481,7 @@ def survey_map(b: Bot, mid: int, talk: bool = True, rect: Rect | None = None, re
                 if i % 4 == 3:
                     rec.save()
         finally:
-            b.traveling = False
+            b.traveling = was          # (a survey inside a trip stays a trip)
         rec.data["swept"] = True
         rec.data["sweep_rect"] = rect
         rec.save()

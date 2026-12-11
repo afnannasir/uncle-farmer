@@ -96,6 +96,9 @@ def main(full: bool = False) -> None:
         "--jobs=%d" % jobs, "--lto=auto", PYTHON_FLAG,
         "--enable-plugin=upx", "--upx-binary=" + upx,
         "--include-package=unclefarmer",
+        # The MCP HTTP server loads these by name and jsonschema reads bundled specifications.
+        "--include-module=uvicorn.lifespan.on", "--include-module=anyio._backends._asyncio",
+        "--include-package-data=jsonschema_specifications", "--include-distribution-metadata=mcp",
     ], creationflags=priority)
     if os.path.exists(OUT):
         shutil.rmtree(OUT)
@@ -126,8 +129,18 @@ def main(full: bool = False) -> None:
     for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
         if os.path.exists(os.path.join(ROOT, name)):
             shutil.copy2(os.path.join(ROOT, name), OUT)
+    legacy_dirs(OUT)
     verify(OUT)
     print("built:", OUT)
+
+
+def legacy_dirs(folder: str) -> None:
+    """The folders older releases' updaters require of an update (updater.LEGACY_DIRS), each with its
+    note, so that a player on one of them can still update to this build."""
+    for name, note in updater.LEGACY_DIRS.items():
+        os.makedirs(os.path.join(folder, name), exist_ok=True)
+        with open(os.path.join(folder, name, "README.txt"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(note)
 
 
 def verify(folder: str) -> None:
@@ -135,6 +148,8 @@ def verify(folder: str) -> None:
     that "succeeded" can still leave out a library, and a missing jar or data file is only found
     by a player otherwise."""
     missing = updater.missing_runtime(folder)
+    # (and the folders older releases require of an update: without them, they refuse this build)
+    missing += [name for name in updater.LEGACY_DIRS if not os.path.isdir(os.path.join(folder, name))]
     if missing:
         sys.exit("the built folder %s lacks: %s" % (folder, ", ".join(missing)))
 

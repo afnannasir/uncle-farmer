@@ -1060,6 +1060,9 @@ msgstr ""
 msgid "Accept their team &invites"
 msgstr ""
 
+msgid "Access token:"
+msgstr ""
+
 msgid "Accumulation points"
 msgstr ""
 
@@ -1858,6 +1861,9 @@ msgstr ""
 msgid "Copy &selection"
 msgstr ""
 
+msgid "Copy MCP access token"
+msgstr ""
+
 msgid "Copy from another character"
 msgstr ""
 
@@ -2199,7 +2205,13 @@ msgstr ""
 msgid "Empty the l&ist"
 msgstr ""
 
+msgid "Enable MCP Server"
+msgstr ""
+
 msgid "Enable Team Monster Hunting"
+msgstr ""
+
+msgid "Enable the server, save, and reopen Settings to copy the access token."
 msgstr ""
 
 msgid "Enable/&disable"
@@ -3234,6 +3246,9 @@ msgstr ""
 msgid "Loading the changelog…"
 msgstr ""
 
+msgid "Local connection"
+msgstr ""
+
 msgid "Location:"
 msgstr ""
 
@@ -3290,6 +3305,9 @@ msgid "Low beep"
 msgstr ""
 
 msgid "M&P potion:"
+msgstr ""
+
+msgid "MCP Server"
 msgstr ""
 
 msgid "MP"
@@ -4766,6 +4784,9 @@ msgstr ""
 msgid "Send wait and 1 to 999 minutes, for example: wait 45"
 msgstr ""
 
+msgid "Server URL:"
+msgstr ""
+
 msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr ""
 
@@ -5363,6 +5384,12 @@ msgid ""
 "The Log tab in the main window always shows a run's lines. This level is for the log files, which also take the app's own warnings and the crashes with their tracebacks."
 msgstr ""
 
+msgid "The MCP server is unavailable."
+msgstr ""
+
+msgid "The MCP server stopped, but its saved token couldn't be removed: {err}"
+msgstr ""
+
 msgid "The Shard Broker only"
 msgstr ""
 
@@ -5524,6 +5551,9 @@ msgstr ""
 msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 
+msgid "The character signed out before the job started."
+msgstr ""
+
 msgid "The character's plan"
 msgstr ""
 
@@ -5671,6 +5701,9 @@ msgstr ""
 msgid "The listener is busy or disconnected. Try again."
 msgstr ""
 
+msgid "The logged-in character changed before the job started."
+msgstr ""
+
 msgid "The main character's Gem C&raftsman:"
 msgstr ""
 
@@ -5754,6 +5787,9 @@ msgid "The script was saved, but the old file couldn't be removed: {err}"
 msgstr ""
 
 msgid "The script's login character is not a known saved character: {name}"
+msgstr ""
+
+msgid "The server is unavailable. Save Settings to try starting it again."
 msgstr ""
 
 msgid "The settings couldn't be saved: {err}"
@@ -6910,6 +6946,12 @@ msgid "built {n} times; {made} already made today"
 msgstr ""
 
 msgid "built {n} times; {why}"
+msgstr ""
+
+msgid "buying"
+msgstr ""
+
+msgid "buying at the market"
 msgstr ""
 
 msgid "buying collection items"
@@ -9145,6 +9187,9 @@ msgstr ""
 msgid "sellers"
 msgstr ""
 
+msgid "selling"
+msgstr ""
+
 msgid "selling shards"
 msgstr ""
 
@@ -9424,6 +9469,9 @@ msgstr ""
 msgid "takes out, breaks down and sells"
 msgstr ""
 
+msgid "taking from the storehouse"
+msgstr ""
+
 msgid "taking {pet} into the dungeons (Tools, Dungeons)"
 msgstr ""
 
@@ -9497,6 +9545,9 @@ msgstr ""
 msgid "the Animal Shed has nothing to feed now"
 msgstr ""
 
+msgid "the Arnebia transfer"
+msgstr ""
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr ""
 
@@ -9552,6 +9603,9 @@ msgstr ""
 
 msgid ""
 "the Gang Entrance has no way into a gang's inner hall - is this character in a gang?"
+msgstr ""
+
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
 msgstr ""
 
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
@@ -10374,6 +10428,9 @@ msgstr ""
 msgid "the server didn't come back, and the day's farming is over"
 msgstr ""
 
+msgid "the server didn't restart: {job} goes on"
+msgstr ""
+
 msgid "the server doesn't answer"
 msgstr ""
 
@@ -10396,6 +10453,9 @@ msgstr ""
 msgid "the server is back, but logging in to it fails"
 msgstr ""
 
+msgid "the server is back: {job} goes on"
+msgstr ""
+
 msgid "the server is restarting, as announced: waiting for it to come back"
 msgstr ""
 
@@ -10408,6 +10468,12 @@ msgstr ""
 msgid "the server restarts at {time} - not going into {cave} now"
 msgstr ""
 
+msgid "the server restarts at {time}: no trip to town until it is back"
+msgstr ""
+
+msgid "the server restarts at {time}: {job} waits until it is back"
+msgstr ""
+
 msgid "the server sent nothing"
 msgstr ""
 
@@ -10416,6 +10482,9 @@ msgid ""
 msgstr ""
 
 msgid "the server's restart is cancelled, its announcement says"
+msgstr ""
+
+msgid "the server's restart is cancelled, the game says"
 msgstr ""
 
 msgid "the setting menu didn't open"
@@ -10745,6 +10814,9 @@ msgstr ""
 msgid "travel to {map} didn't arrive"
 msgstr ""
 
+msgid "tried again: {names} (written off as the server went away)"
+msgstr ""
+
 msgid "trying the {npc} once more"
 msgstr ""
 
@@ -11062,7 +11134,13 @@ msgstr ""
 msgid "{boss} (a boss) is {n} steps away - keeping {keep} steps from it"
 msgstr ""
 
+msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
+msgstr ""
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
+msgstr ""
+
+msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
 msgstr ""
 
 msgid "{buffer} ({n} new)"

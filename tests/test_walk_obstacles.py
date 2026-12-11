@@ -161,7 +161,7 @@ def test_blocked_walk_tries_escape_and_requests_a_fresh_plan(ground: MapModel) -
     b = Crowd(ground, [player(*GAP_A), player(*GAP_B, pid=1902)])
     tried: list[tuple[int, int]] = []
 
-    def escape(hops: list[tuple[int, int]]) -> bool:
+    def escape(hops: list[tuple[int, int]], solid: frozenset[tuple[int, int]] = frozenset()) -> bool:
         tried.extend(hops)
         return True
 

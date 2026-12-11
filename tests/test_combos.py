@@ -62,13 +62,23 @@ def test_warrior_next_skill_sooner_after_leap_slash(clock: Clock) -> None:
 
 
 def test_hunter_rapid_arrows_after_an_arcane_shot_crit(clock: Clock) -> None:
+    # (two monsters: the Hunter's profile keeps Rapid Arrows for packs - test below)
     crit: Callable[[str, int], bool] = lambda name, n: name == "Arcane Shot" and n % 4 == 0
     g, _b, _sb = fight(clock, HUNTER, ["Aspect of the Wild", "Call of the Wilderness"], 60, dist=12, crit=crit,
-                     resets={"Arcane Shot": ("Call of the Wilderness", "Rapid Arrows")})
+                       pack=2, resets={"Arcane Shot": ("Call of the Wilderness", "Rapid Arrows")})
     crits = [i for i, n in enumerate(g.log[:-1]) if n == "Arcane Shot*"]
     after = [g.log[i + 1] for i in crits]
     assert len(crits) >= 3 and after.count("Rapid Arrows") >= len(crits) - 1, g.log
     assert g.log.count("Rapid Arrows") >= 4          # more than its 30 s cooldown allows
+
+
+def test_the_reset_doesnt_send_rapid_arrows_at_a_single_monster(clock: Clock) -> None:
+    """Call of the Wilderness readies Rapid Arrows; on one monster the pick still leaves it (5,000 mana
+    for less than Aimed Shot does): a simulated hour gave 12 on a single monster before."""
+    crit: Callable[[str, int], bool] = lambda name, n: name == "Arcane Shot" and n % 4 == 0
+    g, _b, _sb = fight(clock, HUNTER, ["Aspect of the Wild", "Call of the Wilderness"], 60, dist=12, crit=crit,
+                       resets={"Arcane Shot": ("Call of the Wilderness", "Rapid Arrows")})
+    assert "Arcane Shot*" in g.log and "Rapid Arrows" not in g.log, g.log
 
 
 def test_crit_combos_wait_for_agent_28(clock: Clock) -> None:
@@ -402,12 +412,12 @@ def test_scenario_19_unlocked_channel_precedes_pending_fire_impact(clock: Clock)
     assert isinstance(pick, tuple) and pick[1] == "Blazing Storm"
 
 
-def test_scenario_20_ignition_unavailable_below_3_fire_elements(clock: Clock) -> None:
-    """20. Ignition remains unavailable with 0, 1, or 2 Fire Elements."""
+def test_scenario_20_ignition_unavailable_below_its_fire_elements(clock: Clock) -> None:
+    """20. Ignition waits for all five fire elements: none of 0 to 4 is enough."""
     _g, _b, sb = fight(clock, ELF, ["Blazing Combo"], 0)
     assert sb.combos is not None
     sb.available_to_channel_without_penalty = True
-    for n in (0, 1, 2):
+    for n in range(elf_combos.RELEASE_AT):
         sb.combos.built = n
         assert sb.combos.chain is not None
         assert not sb.combos.chain.ignition_before({"name": "Pyroblast"}, elements=None)
@@ -426,9 +436,9 @@ def test_scenario_21_ignition_requires_permission_and_a_planned_channel(
 ) -> None:
     _g, _b, sb = fight(clock, [*ELF, "Blazing Storm"], ["Blazing Combo"], 0)
     assert sb.combos is not None
-    assert elf_combos.RELEASE_AT == 3
+    assert elf_combos.RELEASE_AT == 5
     sb.available_to_channel_without_penalty = permission
-    for n in (3, 4, 5):
+    for n in (5,):
         sb.combos.built = n
         assert sb.combos.chain is not None
         assert sb.combos.chain.ignition_before({"name": planned}, elements=None) is eligible
@@ -694,9 +704,10 @@ def test_solution3_10_pyroblast_respects_normal_restrictions(clock: Clock) -> No
     assert "Pyroblast" in {s["name"] for s in skills}
 
 
-def test_solution3_11_ignition_threshold_remains_3_fire_elements(clock: Clock) -> None:
-    """11. Ignition threshold remains unchanged at 3 Fire Elements."""
-    assert elf_combos.RELEASE_AT == 3
+def test_solution3_11_ignition_waits_for_all_five_fire_elements(clock: Clock) -> None:
+    """11. Ignition waits for 5 fire elements (the player's choice, 2026-12-10: 5 burn far more than 3
+    and Ignition brings no kill more, so fewer presses spend less mana)."""
+    assert elf_combos.RELEASE_AT == elf_combos.FIRE_ELEMENT_CAP == 5
 
 
 def test_solution3_pack_vs_single_target_channeling(clock: Clock) -> None:

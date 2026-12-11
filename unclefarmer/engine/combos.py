@@ -18,7 +18,7 @@ What a rule can say, with the texts that ask for it:
             Combo, Crisp Wisdom, Wisdom, Dead Toxin Surge, Divine Nova itself): pressed next.
   before    this one goes first when the other is about to be pressed: Aimed Shot's 22% for the
             attack after it is spent on Rapid Arrows or Marked Shot, not on Arcane Shot.
-  release   spend what builders built: Ignition once Pyroblast and Blazing Storm made 3 fire
+  release   spend what builders built: Ignition once Pyroblast and Blazing Storm made 5 fire
             elements (the rule's "at"; "cap": the most that can be built).
   filler    in place of the base attack: Ice Arrow, whose Ice Spikes add 20% each to Ice Lance.
   gcd       after this skill the global cooldown is shorter (Leap Slash halves it).
@@ -66,11 +66,6 @@ RULES: list[Rule] = [
     {"talent": "Powerful Leap Attack", "gcd": ("Leap Slash", 0.5)},          # and +33% damage for 1 s
     # Orc
     {"talent": "Enrage", "fast": ("Bloodthirsty", 2.0, 0.5)},                # +100% attack speed, 2 s
-    # Assassin
-    {"talent": "Shadow of Erosion", "spend_cd": "Blade Fury Dance"},
-    # Hunter
-    {"talent": "Call of the Wilderness", "reset": ("Arcane Shot", "Rapid Arrows")},
-    {"talent": "Steady Hands", "before": ("Aimed Shot", ("Rapid Arrows", "Burst Shot", "Marked Shot"))},
     # Mage
     {"talent": None, "then": ("Frost Nova", "Ice Lance"), "window": 4.5},   # frozen: 3x damage
     {"talent": None, "filler": "Ice Arrow"},
@@ -83,7 +78,8 @@ RULES: list[Rule] = [
     {"talent": "Ice Finger", "reset": ("Ice Orb", "Ice Lance"), "keep_cd": True},
     {"talent": "Freezing Cold", "cd_less": ("Ice Storm", 1.5)},
     {"talent": "Crisp Wisdom", "reset": ("*", "Ice Orb")},
-    # (the Elf's, the Priest's and the Witcher's are in their class profiles: classplay.py)
+    # (the Elf's, the Priest's, the Witcher's, the Hunter's and the Assassin's are in their class profiles:
+    # classplay.py)
 ]
 
 # what a combo is called in the log and the scan
@@ -244,7 +240,11 @@ class Combos:
         spent = info.get("combo_cost") or 0
         if spent:
             for r in self.of("spend_cd"):
-                self.book.cut_cooldown(r["spend_cd"], spent)
+                # not the skill's own spend (Blade Fury Dance's): whether the game takes it off the cooldown
+                # the cast just started is not measured (one cast in a night), and a cut too many makes it
+                # look ready early, pressed and refused
+                if r["spend_cd"] != name:
+                    self.book.cut_cooldown(r["spend_cd"], spent)
         return prev
 
     def _critical(self, name: str, t: float, attack: bool) -> None:

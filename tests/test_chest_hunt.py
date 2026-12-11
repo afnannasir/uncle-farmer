@@ -7,7 +7,9 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from conftest import as_bot
+import pytest
+
+from conftest import as_bot, stand_in
 from test_chests import Bot, chest
 
 from unclefarmer.engine import chesthunt, chests
@@ -38,6 +40,7 @@ class Hunter(Bot):
         self.at = (100.0, 100.0)
         self.traveling = False
         self.rode: list[bool] = []
+        self.hunting_flags: list[bool] = []
 
     def snap(self) -> dict[str, Any]:
         s = super().snap()
@@ -47,6 +50,7 @@ class Hunter(Bot):
     def walk_to(self, cell: tuple[float, float], near: Any = None) -> str:
         self.walks.append(cell)
         self.rode.append(self.traveling)
+        self.hunting_flags.append(getattr(self, "chest_hunting", False))
         self.at = cell
         return "near" if near is not None and near({}) else "arrived"
 
@@ -83,12 +87,32 @@ def test_a_remembered_chest_is_forgotten_after_a_while_or_on_another_map() -> No
 
 
 # ---------------------------------------------------------------- the announcement
+@pytest.mark.parametrize("boss", [True, False])
+def test_the_hunt_walk_stops_for_a_boss_coming(monkeypatch: pytest.MonkeyPatch, boss: bool) -> None:
+    """A boss coming stops the hunt's walk as it stops a patrol: the farm loop walks off from it."""
+    from unclefarmer.engine import bosses
+    b = Hunter()
+    started(b)
+    stops: list[bool] = []
+    real_walk = b.walk_to
+
+    def walk_to(cell: tuple[float, float], near: Any = None) -> str:
+        stops.append(bool(near({})) if near is not None else False)
+        return real_walk(cell, None)
+    b.walk_to = walk_to  # type: ignore[method-assign]
+    got: tuple[dict[str, Any], float] | None = ({"name": "Boss"}, 10.0) if boss else None
+    monkeypatch.setattr(bosses, "coming", stand_in(bosses.coming, lambda bot, snap: got))
+    hunt(b)
+    assert stops == [boss]
+
+
 def test_our_maps_announcement_starts_a_sweep_on_the_beast() -> None:
     b = Hunter()
     started(b)
     assert hunt(b)
     assert b.lines[0] == ("a chest turned up on Margit Rainforest (5281) - looking for it (up to 5 minutes)", True)
     assert len(b.walks) == 1 and b.rode == [True] and b.traveling is False
+    assert b.hunting_flags == [True] and getattr(b, "chest_hunting", None) is False   # boss stop and flight count
 
 
 def test_another_maps_or_a_players_line_starts_nothing() -> None:

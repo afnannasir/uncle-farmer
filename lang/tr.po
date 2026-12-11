@@ -1073,6 +1073,9 @@ msgstr "Onlardan komut kabul et (&C)"
 msgid "Accept their team &invites"
 msgstr "Takım davetler&ini kabul et"
 
+msgid "Access token:"
+msgstr ""
+
 msgid "Accumulation points"
 msgstr "Birikme noktaları"
 
@@ -1882,6 +1885,9 @@ msgstr "&Kimden kopyalansın:"
 msgid "Copy &selection"
 msgstr "&Seçimi kopyala"
 
+msgid "Copy MCP access token"
+msgstr ""
+
 msgid "Copy from another character"
 msgstr "Başka bir karakterden kopyala"
 
@@ -2227,7 +2233,13 @@ msgstr "Elit"
 msgid "Empty the l&ist"
 msgstr ""
 
+msgid "Enable MCP Server"
+msgstr ""
+
 msgid "Enable Team Monster Hunting"
+msgstr ""
+
+msgid "Enable the server, save, and reopen Settings to copy the access token."
 msgstr ""
 
 msgid "Enable/&disable"
@@ -3290,6 +3302,9 @@ msgstr ""
 msgid "Loading the changelog…"
 msgstr ""
 
+msgid "Local connection"
+msgstr ""
+
 msgid "Location:"
 msgstr "Konum:"
 
@@ -3349,6 +3364,9 @@ msgstr "Düşük bip sesi"
 
 msgid "M&P potion:"
 msgstr "M&P iksiri:"
+
+msgid "MCP Server"
+msgstr ""
 
 msgid "MP"
 msgstr "MP"
@@ -4865,6 +4883,9 @@ msgstr ""
 msgid "Send wait and 1 to 999 minutes, for example: wait 45"
 msgstr ""
 
+msgid "Server URL:"
+msgstr ""
+
 msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr ""
 
@@ -5479,6 +5500,12 @@ msgid ""
 msgstr ""
 "Ana penceredeki Günlük sekmesi her zaman çalışmanın satırlarını gösterir. Bu düzey günlük dosyaları içindir; onlara uygulamanın kendi uyarıları ve çökmeler de izleriyle birlikte yazılır."
 
+msgid "The MCP server is unavailable."
+msgstr ""
+
+msgid "The MCP server stopped, but its saved token couldn't be removed: {err}"
+msgstr ""
+
 msgid "The Shard Broker only"
 msgstr "Yalnızca Parça pazarı"
 
@@ -5643,6 +5670,9 @@ msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 "Karakter {map} üzerinde değil, {here} üzerinde: önce bu noktanın haritasına git."
 
+msgid "The character signed out before the job started."
+msgstr ""
+
 msgid "The character's plan"
 msgstr ""
 
@@ -5796,6 +5826,9 @@ msgstr ""
 msgid "The listener is busy or disconnected. Try again."
 msgstr "Dinleyici meşgul ya da bağlantısı kesik. Yeniden dene."
 
+msgid "The logged-in character changed before the job started."
+msgstr ""
+
 msgid "The main character's Gem C&raftsman:"
 msgstr ""
 
@@ -5886,6 +5919,9 @@ msgstr "Betik kaydedildi ama eski dosya silinemedi: {err}"
 
 msgid "The script's login character is not a known saved character: {name}"
 msgstr "Betiğin login karakteri bilinen kayıtlı bir karakter değil: {name}"
+
+msgid "The server is unavailable. Save Settings to try starting it again."
+msgstr ""
 
 msgid "The settings couldn't be saved: {err}"
 msgstr ""
@@ -7102,6 +7138,12 @@ msgstr "{n} kez inşa edildi; {made} tanesi bugün zaten yapılmış"
 
 msgid "built {n} times; {why}"
 msgstr "{n} kez inşa edildi; {why}"
+
+msgid "buying"
+msgstr ""
+
+msgid "buying at the market"
+msgstr ""
 
 msgid "buying collection items"
 msgstr "koleksiyon eşyası alınıyor"
@@ -9411,6 +9453,9 @@ msgstr "seçiliyor"
 msgid "sellers"
 msgstr ""
 
+msgid "selling"
+msgstr ""
+
 msgid "selling shards"
 msgstr "parçalar satılıyor"
 
@@ -9699,6 +9744,9 @@ msgstr ""
 msgid "takes out, breaks down and sells"
 msgstr ""
 
+msgid "taking from the storehouse"
+msgstr ""
+
 msgid "taking {pet} into the dungeons (Tools, Dungeons)"
 msgstr "{pet} zindanlara götürülüyor (Araçlar, Zindanlar)"
 
@@ -9773,6 +9821,9 @@ msgstr ""
 msgid "the Animal Shed has nothing to feed now"
 msgstr "Hayvan Kulübesi'nde şu an beslenecek bir şey yok"
 
+msgid "the Arnebia transfer"
+msgstr ""
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr ""
 
@@ -9830,6 +9881,9 @@ msgid ""
 "the Gang Entrance has no way into a gang's inner hall - is this character in a gang?"
 msgstr ""
 "Çete Girişi'nde bir çetenin iç salonuna giriş yok - bu karakter bir çetede mi?"
+
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
+msgstr ""
 
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
 msgstr ""
@@ -10686,6 +10740,9 @@ msgstr "sunucu {n} saatte geri gelmedi"
 msgid "the server didn't come back, and the day's farming is over"
 msgstr "sunucu geri gelmedi ve günün farmı bitti"
 
+msgid "the server didn't restart: {job} goes on"
+msgstr ""
+
 msgid "the server doesn't answer"
 msgstr "sunucu yanıt vermiyor"
 
@@ -10709,6 +10766,9 @@ msgstr "sunucu {n} dakika sonra geri geldi: devam ediliyor"
 msgid "the server is back, but logging in to it fails"
 msgstr "sunucu geri geldi, ama giriş yapılamıyor"
 
+msgid "the server is back: {job} goes on"
+msgstr ""
+
 msgid "the server is restarting, as announced: waiting for it to come back"
 msgstr "sunucu duyurulduğu gibi yeniden başlıyor: geri gelmesi bekleniyor"
 
@@ -10722,6 +10782,12 @@ msgstr ""
 msgid "the server restarts at {time} - not going into {cave} now"
 msgstr "sunucu {time} saatinde yeniden başlıyor - şimdi {cave} içine girilmiyor"
 
+msgid "the server restarts at {time}: no trip to town until it is back"
+msgstr ""
+
+msgid "the server restarts at {time}: {job} waits until it is back"
+msgstr ""
+
 msgid "the server sent nothing"
 msgstr "sunucu hiçbir şey göndermedi"
 
@@ -10732,6 +10798,9 @@ msgstr ""
 
 msgid "the server's restart is cancelled, its announcement says"
 msgstr "duyuruya göre sunucunun yeniden başlatılması iptal edildi"
+
+msgid "the server's restart is cancelled, the game says"
+msgstr ""
 
 msgid "the setting menu didn't open"
 msgstr ""
@@ -11073,6 +11142,9 @@ msgstr ""
 msgid "travel to {map} didn't arrive"
 msgstr "{map} yolculuğu varmadı"
 
+msgid "tried again: {names} (written off as the server went away)"
+msgstr ""
+
 msgid "trying the {npc} once more"
 msgstr "{npc} bir kez daha deneniyor"
 
@@ -11399,9 +11471,15 @@ msgstr "%{bonus} fazla deneyim, {m} dk {s} sn kaldı"
 msgid "{boss} (a boss) is {n} steps away - keeping {keep} steps from it"
 msgstr "{boss} (patron) {n} adım uzakta - ondan {keep} adım uzak duruluyor"
 
+msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
+msgstr ""
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr ""
 "{boss} (patron) geri gelip duruyor - {n} sn için {map} haritasına gidiliyor"
+
+msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
+msgstr ""
 
 msgid "{buffer} ({n} new)"
 msgstr "{buffer} ({n} yeni)"

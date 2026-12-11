@@ -853,14 +853,18 @@ def _collection_items(bag: dict[str, int]) -> dict[str, set[str]]:
 
 
 def _collection_kinds(b: Bot) -> tuple[str, ...]:
-    """Route an automatic sale by profession, or by known goods when no profession is learned."""
+    """The buyers a sale asked for with no kind (Tools, a trigger, a script's bare sell_collection) goes to:
+    the character's own gathering kind's first (its buyer takes what the data doesn't know yet), then
+    every other kind of goods the bag holds and the bag manager doesn't keep - bought at the market or
+    got any other way, a fisher's ore is sold too (it stayed in the bag). No profession: those goods'."""
     from . import gathering
 
     skill, _rank = gathering.read_skill(b)
-    if skill:
-        return (gathering.kind_of(skill),)
-    roles = _collection_items(counts(b))
-    return tuple(kind for kind, role in COLLECTION_BUYERS.items() if role in roles)
+    bag = counts(b)
+    roles = {role for role, items in _collection_items(bag).items()
+             if collection_left(b.p, [(bag.get(item, 0), item, 0) for item in sorted(items)])}
+    own = (gathering.kind_of(skill),) if skill else ()
+    return (*own, *(kind for kind, role in COLLECTION_BUYERS.items() if role in roles and kind not in own))
 
 
 def _sell_to_collection_buyer(b: Bot, role: str, candidates: Sequence[Npc],
@@ -934,7 +938,8 @@ def _collection_sale(b: Bot, kind: str, candidates: Sequence[Npc],
 
 
 def sell_collection(b: Bot, kinds: tuple[str, ...] | None = None, *, require_empty: bool = False) -> int:
-    """Sell the specified collection, or choose its buyer from the character's activity.
+    """Sell the specified collection, or with no kind every kind in the bag (_collection_kinds: the
+    character's own gathering kind's buyer first, then the other goods' buyers).
 
     The buyer lists the qualifying bag rows. Apply the bag manager's keep rules and count the
     arnebia received for verified sales. When a gathering trip requires a clear bag, skip confirmed
