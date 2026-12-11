@@ -219,7 +219,8 @@
    "map": 1731,
    "x": 50,
    "y": 223,
-   "casts": 233
+   "casts": 233,
+   "level": 60
   },
   {
    "skill": "Collect Herbs",
@@ -304,6 +305,14 @@
    "y": 34,
    "shown": true,
    "level": 30
+  },
+  {
+   "skill": "Mining",
+   "map": 1731,
+   "x": 122,
+   "y": 60,
+   "level": 60,
+   "shown": true
   }
  ]
 }
