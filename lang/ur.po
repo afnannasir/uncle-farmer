@@ -11537,6 +11537,9 @@ msgstr "{cell} ki taraf aage chal rahe hain"
 msgid "walking out of the safe zone to cast {skill}"
 msgstr "{skill} chalane ke liye safe zone se bahar ja rahe hain"
 
+msgid "walking out of the safe zone to heal with {skill}"
+msgstr "{skill} se heal karne ke liye safe zone se bahar ja rahe hain"
+
 msgid "walking to monsters"
 msgstr "monsters tak chal rahe hain"
 

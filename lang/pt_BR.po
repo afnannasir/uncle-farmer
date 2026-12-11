@@ -11504,6 +11504,9 @@ msgstr "caminhando até {cell}"
 msgid "walking out of the safe zone to cast {skill}"
 msgstr "saindo da área segura para lançar {skill}"
 
+msgid "walking out of the safe zone to heal with {skill}"
+msgstr ""
+
 msgid "walking to monsters"
 msgstr "caminhando até os monstros"
 

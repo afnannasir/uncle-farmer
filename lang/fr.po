@@ -11623,6 +11623,9 @@ msgstr "reprise de la marche vers {cell}"
 msgid "walking out of the safe zone to cast {skill}"
 msgstr "sortie de la zone sûre pour lancer {skill}"
 
+msgid "walking out of the safe zone to heal with {skill}"
+msgstr "sortie de la safe zone pour se soigner avec {skill}"
+
 msgid "walking to monsters"
 msgstr "marche vers les monstres"
 

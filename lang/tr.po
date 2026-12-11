@@ -11290,6 +11290,9 @@ msgstr "{cell} hücresine yürünüyor"
 msgid "walking out of the safe zone to cast {skill}"
 msgstr "{skill} kullanmak için güvenli bölgeden çıkılıyor"
 
+msgid "walking out of the safe zone to heal with {skill}"
+msgstr ""
+
 msgid "walking to monsters"
 msgstr "canavarlara yürünüyor"
 
