@@ -321,6 +321,14 @@
    "y": 127,
    "level": 90,
    "shown": true
+  },
+  {
+   "skill": "Mining",
+   "map": 1704,
+   "x": 40,
+   "y": 48,
+   "level": null,
+   "shown": true
   }
  ]
 }
