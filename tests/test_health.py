@@ -537,6 +537,26 @@ def test_in_a_town_after_a_flee_a_healer_drinks_as_anyone_does(clock: Clock) -> 
     assert h.keys_pressed != []
 
 
+def test_in_any_safe_zone_a_healer_drinks_as_anyone_does(clock: Clock) -> None:
+    # Tulip City's (1081) safe zone holds 31,31 to 66,66: the game takes no skill there
+    h = low_red(H(), hp=700)
+    h._heals = True
+    h.p["heal_potion_below"] = 50
+    h.map_id = lambda: 1081                                  # type: ignore[method-assign]
+    h._me = {"hp": 700, "maxhp": 1000, "x": 40.0, "y": 40.0}
+    assert h.skills_off(h._me)
+    h.look_after()
+    assert h.keys_pressed == ["5"]
+    h = low_red(H(), hp=700)
+    h._heals = True
+    h.p["heal_potion_below"] = 50
+    h.map_id = lambda: 1081                                  # type: ignore[method-assign]
+    h._me = {"hp": 700, "maxhp": 1000, "x": 10.0, "y": 10.0}   # out of it: the heal skill covers 70%
+    assert not h.skills_off(h._me)
+    h.look_after()
+    assert h.keys_pressed == []
+
+
 def test_look_after_stops_on_panic(clock: Clock) -> None:
     h = low_red(H({"stop_on_panic": True, "panic_below": 25, "panic_after": 10}), hp=200)
     h.low_since = clock.now - 20

@@ -631,11 +631,19 @@ class FarmingMixin(Parts):
             self.fleeing = False
         self.set_modes()
 
+    HEAL_WALK_MOST = 80       # steps a healer walks out of the safe zone to heal with its skill
+    HEAL_STALL = 8.0          # seconds without HP coming back outside: no MP, or held back - potions then
+
     def _heal_in_town(self) -> None:
-        """Heal up in town after a flee: red potions up to FLEE_HEALED (or as high as a potion goes:
-        its mark), never held back for a heal skill - the game takes no skill in a town. A Priest whose
-        red potions waited for 50% (heal_potion_below) drank one, sat at 50% for the whole wait, and
-        three of those in half an hour ended the run as "too hard"."""
+        """Heal up in town after a flee. A healer (Priest, Sorceress) first walks out of the safe zone,
+        as an Elf does to cast a teleport, and heals there with its skill (_heal_outside): the game takes
+        no skill in a town or village, and HP doesn't come back by itself there. Else - no heal skill,
+        no way out near enough, attacked, or HP not coming back - red potions up to FLEE_HEALED (or as
+        high as a potion goes: its mark), never held back for a heal skill. A Priest whose red potions
+        waited for 50% (heal_potion_below) drank one in town, sat at 50% for the whole wait, and three of
+        those in half an hour ended the run as "too hard"."""
+        if self._heal_outside():
+            return
         end = self.clock.time() + self.FLEE_HEAL_MOST
         self.skills_blocked = True
         try:
@@ -651,6 +659,46 @@ class FarmingMixin(Parts):
                 self.sleep(1.0)
         finally:
             self.skills_blocked = False
+
+    def _heal_outside(self) -> bool:
+        """A healer out of the safe zone, healing with its skill up to FLEE_HEALED (a rest's mark, so
+        heal_now keeps going past heal_below). True when healed; False to fall back on red potions."""
+        sb = getattr(self, "skillbook", None)
+        if sb is None or sb.own_heal_mark() is None:
+            return False                  # no skill heals us
+        mid = self.map_id()
+        me = self.look_after()
+        if 100.0 * me.get("hp", 0) / (me.get("maxhp") or 1) >= self.FLEE_HEALED:
+            return True
+        spot = travel.cast_spot(mid, (float(me.get("x", 0)), float(me.get("y", 0))))
+        if spot is None or spot[0] > self.HEAL_WALK_MOST:
+            return False
+        if spot[0]:
+            healer: dict[str, Any] = sb.healer() or {}
+            self.log(_("walking out of the safe zone to heal with {skill}", skill=str(healer.get("name", ""))))
+            self.walk_to((float(spot[1][0]), float(spot[1][1])))
+            me = self.me()
+            if self.map_id() != mid or atlas.in_safe_zone(mid, me.get("x", 0), me.get("y", 0)):
+                return False
+        was = getattr(self, "resting", False)
+        self.resting = True               # heal_now heals up to rest_until, not only under heal_below
+        try:
+            end = self.clock.time() + self.FLEE_HEAL_MOST
+            best, best_at = -1.0, self.clock.time()
+            while self.clock.time() < end:
+                me = self.look_after()
+                share = 100.0 * me.get("hp", 0) / (me.get("maxhp") or 1)
+                if share >= self.FLEE_HEALED:
+                    return True
+                now = self.clock.time()
+                if share > best:
+                    best, best_at = share, now
+                if self.attackers() or now - best_at >= self.HEAL_STALL:
+                    return False          # attacked, or no HP coming back (no MP): potions
+                self.sleep(0.5)
+            return False
+        finally:
+            self.resting = was
 
     def _patrol_cell(self, snap: dict[str, Any], map_id: int, area: Sequence[float] | None,
                      avoid: list[tuple[float, float, float, float]], loop: list[tuple[int, int]] | None,

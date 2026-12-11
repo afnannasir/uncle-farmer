@@ -123,6 +123,72 @@ def test_healing_in_town_takes_the_skills_off_and_ends_at_the_potions_mark(clock
     assert b.travels == [(5281, None)]
 
 
+class HealBook:
+    """A healer's skill book: a quick heal that heals us under 85%."""
+    def __init__(self, mark: float | None = 85.0) -> None:
+        self.mark = mark
+
+    def own_heal_mark(self) -> float | None:
+        return self.mark
+
+    def healer(self) -> dict[str, Any]:
+        return {"name": "Heal"}
+
+
+def flee_healer(monkeypatch: pytest.MonkeyPatch, clock: Clock, hp: list[int], steps: int = 12) -> Fleer:
+    from unclefarmer.engine.botparts import farming
+    b = Fleer(hp)
+    b.red = ("1", "Large Red Potion")
+    b.skillbook = HealBook()                                 # type: ignore[assignment]
+    b.sleep = lambda s: clock.advance(s)                     # type: ignore[method-assign]
+    def cast_spot(mid: int, cell: Any) -> tuple[int, tuple[int, int]]:
+        return steps, (5, 5)
+
+    def in_safe_zone(mid: int, x: float, y: float) -> bool:
+        return False
+    monkeypatch.setattr(farming.travel, "cast_spot", cast_spot)
+    monkeypatch.setattr(farming.atlas, "in_safe_zone", in_safe_zone)
+    return b
+
+
+def test_a_healer_walks_out_of_the_safe_zone_and_heals_with_its_skill(monkeypatch: pytest.MonkeyPatch,
+                                                                      clock: Clock) -> None:
+    b = flee_healer(monkeypatch, clock, [40, 55, 70, 85, 95])
+    blocked: list[bool] = []
+    real = b.look_after
+
+    def look_after(me: dict[str, Any] | None = None) -> dict[str, Any]:
+        blocked.append(bool(getattr(b, "skills_blocked", False)))
+        return real(me)
+    b.look_after = look_after                                # type: ignore[method-assign]
+    b._flee(5281)                                            # pyright: ignore[reportPrivateUsage]
+    assert b.walk_calls == [(5.0, 5.0)]                      # out of the safe zone, as an Elf does to cast
+    assert not any(blocked) and b.resting is False           # its skill heals there; resting put back
+    assert any("walking out of the safe zone to heal with Heal" in line for line in b.lines)
+    assert b.travels == [(5281, None)]
+
+
+@pytest.mark.parametrize("why", ["stall", "attacked", "far", "no skill"])
+def test_a_healer_falls_back_on_red_potions(why: str, monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    b = flee_healer(monkeypatch, clock, [40] if why == "stall" else [40, 60, 80, 95],
+                    steps=500 if why == "far" else 12)
+    if why == "attacked":
+        b.attackers_result = {-1}
+    if why == "no skill":
+        b.skillbook = HealBook(None)                         # type: ignore[assignment]
+    blocked: list[bool] = []
+    real = b.look_after
+
+    def look_after(me: dict[str, Any] | None = None) -> dict[str, Any]:
+        blocked.append(bool(getattr(b, "skills_blocked", False)))
+        return real(me)
+    b.look_after = look_after                                # type: ignore[method-assign]
+    b._flee(5281)                                            # pyright: ignore[reportPrivateUsage]
+    assert any(blocked)                                      # the potion wait, skills off
+    if why in ("far", "no skill"):
+        assert b.walk_calls == []
+
+
 def test_with_no_red_potion_town_has_nothing_to_wait_for(clock: Clock) -> None:
     b = Fleer([40])                                          # no red potion (Fleer.red is (None, None))
     b.sleep = lambda s: clock.advance(s)                     # type: ignore[method-assign]

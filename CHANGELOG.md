@@ -6,8 +6,10 @@
 
 - A Priest or a Sorceress that fled a lost fight drank one red potion in town and sat there: its red potions
   waited for 50% (its heal skill does the rest), and the game takes no skill in a town. Three such flees in half
-  an hour ended the run as "this map is too hard". In town the red potions now heal as anyone's do, up to where
-  a potion still helps (or 90%), and the heal skills aren't pressed there.
+  an hour ended the run as "this map is too hard". A healer now walks out of the safe zone, as an Elf does to cast
+  a teleport, and heals there with its skill up to 90%; with no MP, attacked, or no way out near enough, its red
+  potions heal as anyone's do. Anywhere in a safe zone (cities, villages, the strips by exits: the game's own map
+  table), the bot now knows no skill works: red potions aren't held back for a heal skill and no skill is pressed.
 - Following a player, a healer whose own heal is due (under its "heal below" mark) heals a teammate first only
   when the teammate is worse off. A teammate whose HP never moves at all, in a fight too, is a reading the game
   doesn't refresh: after five such heals the teammate heals rest five minutes (a player's Priest healed a leader
