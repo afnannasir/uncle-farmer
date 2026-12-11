@@ -8,7 +8,7 @@ import os
 import shutil
 import threading
 from collections.abc import Callable, Collection, Mapping
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -1116,6 +1116,16 @@ def has_profile(character: str) -> bool:
     return os.path.exists(profile_path(character_profile(name, entity_id))) if server else os.path.exists(profile_path(name))
 
 
+def _drop_character_specific(profile: dict[str, Any]) -> None:
+    """Take out what only this character has learnt: CHARACTER_SPECIFIC_PROFILE_KEYS, and the places
+    that refused its gathering that older versions kept inside "gathering" (engine/gathering.py)."""
+    for key in CHARACTER_SPECIFIC_PROFILE_KEYS:
+        profile.pop(key, None)
+    gathering = profile.get("gathering")
+    if isinstance(gathering, dict) and "refused" in gathering:
+        profile["gathering"] = {k: v for k, v in cast(dict[str, Any], gathering).items() if k != "refused"}
+
+
 def export_profile(character: str, path: str) -> None:
     """Write the character's portable, player-chosen settings to *path* atomically.
 
@@ -1125,8 +1135,7 @@ def export_profile(character: str, path: str) -> None:
     CHARACTER_SPECIFIC_PROFILE_KEYS.
     """
     profile = copy.deepcopy(load_profile(character))
-    for key in CHARACTER_SPECIFIC_PROFILE_KEYS:
-        profile.pop(key, None)
+    _drop_character_specific(profile)
     json.save(path, {"format": PROFILE_EXPORT_FORMAT, "version": PROFILE_EXPORT_VERSION,
                      "character": character, "settings": profile}, indent=2)
 
@@ -1174,8 +1183,7 @@ def read_profile_export(path: str) -> tuple[str, dict[str, Any]]:
         fields = ", ".join(str(err["loc"][0]) for err in e.errors() if err["loc"])
         raise ValueError("the character-settings file has invalid setting%s: %s" %
                          ("s" if "," in fields else "", fields or "data")) from None
-    for key in CHARACTER_SPECIFIC_PROFILE_KEYS:
-        profile.pop(key, None)
+    _drop_character_specific(profile)
     return str(source).strip(), _upgrade(profile)
 
 

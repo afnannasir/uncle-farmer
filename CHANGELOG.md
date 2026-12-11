@@ -20,7 +20,9 @@
   Entrance's lists didn't have in two runs today, a gang seen without the area on two days after both of its
   hall's entrances were looked at (looked at again after a week). Each area's level is kept from day to day, in
   the character's profile apart from its settings: a run no longer undoes what the player changed in Tools,
-  Gathering meanwhile, nor the window what the run learnt (the places that refused us are kept the same way).
+  Gathering meanwhile, nor the window what the run learnt (the places that refused us are kept the same way,
+  moved there from the settings the next time they are saved). Neither goes with an exported profile.
+  Settings that don't read as numbers (a file edited by hand) fall back to the defaults instead of stopping.
 - New box, Tools, Gathering, Gangs: go to the highest-level area first (the list's order otherwise). A half hour
   takes about half the day's Vitality, so the first area is the one gathered in full.
 - A character whose gathering settings were never saved now skips gang areas under 80% saturation (0% before);

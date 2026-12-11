@@ -101,7 +101,7 @@ DEFAULTS: dict[str, Any] = {
 # (and the window, saving its settings, undid what the run had learnt).
 AREAS_KEY = "gathering_areas"      # "<gang>|<skill>" -> {"level", "seen"} or {"none": days seen, "seen"}
 REFUSED_KEY = "gathering_refused"  # place key -> the rank the game didn't let us gather there at
-LEARNT = ("areas",)                # config() keys that are read from AREAS_KEY, never saved in "gathering"
+LEARNT = ("areas", "refused")      # config() keys read from AREAS_KEY / REFUSED_KEY, never saved in "gathering"
 OLD_SATURATION = 0                 # gang_min_saturation of settings saved before it existed (2026-11-18)
 
 
@@ -114,12 +114,34 @@ def config(p: dict[str, Any]) -> dict[str, Any]:
     cfg = {**copy.deepcopy(DEFAULTS), **{k: v for k, v in mine.items() if k not in LEARNT}}
     if mine and "gang_min_saturation" not in mine:
         cfg["gang_min_saturation"] = OLD_SATURATION
-    old: object = mine.get("refused")
-    new: object = p.get(REFUSED_KEY)
-    cfg["refused"] = {**(dict(old) if json.is_object(old) else {}), **(dict(new) if json.is_object(new) else {})}
+    for key, default in DEFAULTS.items():
+        if isinstance(default, (int, float)) and not isinstance(default, bool):
+            cfg[key] = _number(cfg.get(key), default)     # (a hand-edited or broken file: never a crash)
+    cfg["refused"] = refusals(p)
     areas: object = p.get(AREAS_KEY)
     cfg["areas"] = copy.deepcopy(dict(areas)) if json.is_object(areas) else {}
     return cfg
+
+
+def _number(value: object, default: float) -> Any:
+    """value as a number of the default's kind; the default when it isn't one."""
+    try:
+        n = float(value)                  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
+    if math.isnan(n) or math.isinf(n):
+        return default
+    return int(n) if isinstance(default, int) else n
+
+
+def refusals(p: dict[str, Any]) -> dict[str, int]:
+    """The places that refused us (place key -> rank): the old "gathering" ones, then REFUSED_KEY's."""
+    saved: object = p.get("gathering")
+    out: dict[str, int] = {}
+    for rows in ((saved or {}).get("refused") if json.is_object(saved) else None, p.get(REFUSED_KEY)):
+        if json.is_object(rows):
+            out.update({str(k): _number(v, -1) for k, v in rows.items()})
+    return out
 
 
 def saved_settings(cfg: dict[str, Any]) -> dict[str, Any]:
@@ -237,8 +259,7 @@ def refuse(b: Bot, cfg: dict[str, Any], p: dict[str, Any], rank: int | None) -> 
     # a new dict: the one from DEFAULTS is shared by every settings made from them, and writing
     # into it carried one refused place into every later run (and test)
     cfg["refused"] = {**(cfg.get("refused") or {}), place_key(p): -1 if rank is None else rank}
-    mine: object = b.p.get(REFUSED_KEY)
-    _save(b, REFUSED_KEY, {**(dict(mine) if json.is_object(mine) else {}), place_key(p): -1 if rank is None else rank})
+    _save(b, REFUSED_KEY, {**refusals(b.p), place_key(p): -1 if rank is None else rank})
 
 
 def _save(b: Bot, key: str, value: object) -> None:
@@ -553,7 +574,7 @@ def gangs(cfg: dict[str, Any]) -> list[str]:
     gang's name. Each once, whatever the list says."""
     out: list[str] = []
     for g in cfg.get("gangs") or [""]:
-        g = (g or "").strip()
+        g = " ".join(str(g or "").split())
         if g.lower() not in [x.lower() for x in out]:
             out.append(g)
     return out
@@ -572,7 +593,7 @@ def gang_name(gang: str) -> str:
 
 def _gang_key(gang: str) -> str:
     """The gang's entry in the chores' done list: each gang's area is entered once a game day."""
-    return GANG_DONE + (":" + gang.lower() if gang else "")
+    return GANG_DONE + (":" + _norm(gang) if gang else "")
 
 
 def gang_done_today(b: Bot, gang: str = "") -> dict[str, Any] | None:
@@ -582,7 +603,7 @@ def gang_done_today(b: Bot, gang: str = "") -> dict[str, Any] | None:
 def _dear_key(gang: str, skill: str) -> str:
     """A gang's area found dearer than the player's limit, in the chores' day list: its fee is the gang's
     for the day (70,000 and 90,000 seen), so later runs don't walk there again only to read it."""
-    return "_gang_fee:%s:%s" % (gang.lower(), skill.lower())
+    return "_gang_fee:%s:%s" % (_norm(gang), skill.lower())
 
 
 def _note_dear(b: Bot, gang: str, skill: str, fee: int, limit: int) -> None:
@@ -716,11 +737,35 @@ def no_area(cfg: dict[str, Any], gang: str, skill: str) -> str | None:
     return _("the gang has no {npc} (seen {day})", npc=SKILLS[skill]["entrance"], day=row.get("seen"))
 
 
+def _unsure_key(gang: str, skill: str) -> str:
+    """Looks round a gang's hall that couldn't reach both its area spots, today."""
+    return "_gang_unsure:%s:%s" % (_norm(gang), skill.lower())
+
+
+def _tired_key(gang: str, skill: str) -> str:
+    """A gang's area with an entry fee, left today for too little Vitality (its fee)."""
+    return "_gang_tired:%s:%s" % (_norm(gang), skill.lower())
+
+
+def too_tired_today(b: Bot, gang: str, skill: str) -> str | None:
+    """Why this gang's area is left now: it asks a fee, and Vitality (it only goes down in a day) is still
+    under FEE_VITALITY_LEAST."""
+    fee: object = _day(b).get(_tired_key(gang, skill))
+    if not isinstance(fee, int) or not fee:
+        return None
+    v = vitality(b)
+    if v is None or v >= FEE_VITALITY_LEAST:
+        return None
+    return _("only {n} Vitality left: not paying {fee} arnebia for a few minutes in the gang's area",
+             n=f"{v:g}", fee=fee)
+
+
 def skip_today(b: Bot, cfg: dict[str, Any], gang: str, skill: str) -> str | None:
     """Why this gang's area isn't walked to now, read before anything is done for it (a sale first
-    included): a fee or a saturation found earlier today, a gang no list had, a gang without the area."""
+    included): a fee or a saturation found earlier today, a gang no list had, a gang without the area,
+    a fee for too little Vitality."""
     return (too_dear_today(b, cfg, gang, skill) or too_thin_today(b, cfg, gang, skill)
-            or missing_today(b, gang) or no_area(cfg, gang, skill))
+            or missing_today(b, gang) or no_area(cfg, gang, skill) or too_tired_today(b, gang, skill))
 
 
 def _into_gang(b: Bot, gang: str) -> None:
@@ -793,23 +838,15 @@ def _entrance(b: Bot, cfg: dict[str, Any], name: str) -> tuple[tuple[float, floa
 
 
 def gang_area(b: Bot, cfg: dict[str, Any], skill: str, check_only: bool = False,
-              gang: str = "") -> tuple[bool, str, bool]:
+              gang: str = "", note: bool | None = None) -> tuple[bool, str, bool]:
     """Into a gang's production area for the skill (gang: "" our own, else that gang by name),
     through its entrance in the base. (in, what happened, whether today's visit there is over: in,
     or the game itself said no). check_only reads the entrance's menu and enters nothing."""
     name = SKILLS[skill]["entrance"]
     _into_gang(b, gang)
     cell, sure = _entrance(b, cfg, name)
-    if cell is None and not sure:
-        return False, _("couldn't look for the {npc} all over the hall", npc=name), False
     if cell is None:
-        seen = known_area(cfg, gang, skill) or {}
-        before = seen.get("none")
-        count = before if isinstance(before, int) else 0
-        if seen.get("seen") != daily.game_day() or not count:
-            count += 1                    # once a game day at most (a Check only and a run the same day: once)
-        _learn_area(b, cfg, gang, skill, {"none": count})
-        return False, _("the gang has no {npc}", npc=name), True
+        return _not_found(b, cfg, gang, skill, sure, check_only)
     if not check_only and b.approach(name, cell) is not None:
         # off the fusion beast here, beside the entrance: inside, the seconds it takes would come out
         # of the area's half hour, and gathering starts the moment we land
@@ -832,7 +869,7 @@ def gang_area(b: Bot, cfg: dict[str, Any], skill: str, check_only: bool = False,
     least = float(cfg.get("gang_min_saturation", 0))
     if area and float(area.group(2)) < least:
         b.close_dialogs()
-        if not check_only:                # (a Check only changes nothing a run does later)
+        if (not check_only) if note is None else note:   # (the player's Check changes nothing a run does later)
             _put_day(b, _thin_key(gang, skill),
                      {"saturation": float(area.group(2)), "least": least, "at": b.clock.time()})
         return False, _("the gang's area is under your {least}% saturation ({about})",
@@ -840,19 +877,10 @@ def gang_area(b: Bot, cfg: dict[str, Any], skill: str, check_only: bool = False,
     if check_only:
         b.close_dialogs()
         return False, _("the gang's area: {about}", about=about), False
-    if fee > int(cfg.get("gang_fee_max", 0)):
+    no_fee = _wont_pay(b, cfg, gang, skill, fee)
+    if no_fee:
         b.close_dialogs()
-        _note_dear(b, gang, skill, fee, int(cfg.get("gang_fee_max", 0)))
-        return False, _("the gang's area costs {fee} arnebia, more than your limit of {max}", fee=fee,
-                        max=int(cfg.get("gang_fee_max", 0))), False
-    if fee and crafting.spare_arnebia(b) < fee:
-        b.close_dialogs()
-        return False, _("not enough arnebia above your reserve for the gang area's {fee} arnebia", fee=fee), False
-    v = vitality(b) if fee else None
-    if v is not None and v < FEE_VITALITY_LEAST:
-        b.close_dialogs()                 # a fee for a few minutes' gathering: not worth it
-        return False, _("only {n} Vitality left: not paying {fee} arnebia for a few minutes in the gang's area",
-                        n=f"{v:g}", fee=fee), False
+        return False, no_fee, False
     mid = b.map_id()
     since = _ms(b)
     b.choose(r"^\s*Enter\s*$")
@@ -862,6 +890,44 @@ def gang_area(b: Bot, cfg: dict[str, Any], skill: str, check_only: bool = False,
         why = "; ".join(said(b, since)) or _("no reason given")
         return False, _("the gang's area didn't let us in: {why}", why=why), True
     return True, about, True
+
+
+def _not_found(b: Bot, cfg: dict[str, Any], gang: str, skill: str, sure: bool,
+               check_only: bool) -> tuple[bool, str, bool]:
+    """gang_area's answer when the entrance wasn't found. Sure (both of the hall's spots looked at): the
+    gang hasn't the area, counted once a game day (no_area). Not sure: no proof of anything, but after
+    MISSES such looks today the day's visit is over (a spot that can never be reached)."""
+    name = SKILLS[skill]["entrance"]
+    if not sure:
+        n: object = _day(b).get(_unsure_key(gang, skill))
+        tries = (n if isinstance(n, int) else 0) + (0 if check_only else 1)
+        if not check_only:
+            _put_day(b, _unsure_key(gang, skill), tries)
+        return False, _("couldn't look for the {npc} all over the hall", npc=name), tries >= MISSES
+    seen = known_area(cfg, gang, skill) or {}
+    before = seen.get("none")
+    count = before if isinstance(before, int) else 0
+    if seen.get("seen") != daily.game_day() or not count:
+        count += 1                    # once a game day at most (a Check only and a run the same day: once)
+    _learn_area(b, cfg, gang, skill, {"none": count})
+    return False, _("the gang has no {npc}", npc=name), True
+
+
+def _wont_pay(b: Bot, cfg: dict[str, Any], gang: str, skill: str, fee: int) -> str | None:
+    """Why the entry fee isn't given: above the player's limit (kept for the day), not enough arnebia above
+    the reserve, or too little Vitality left for it to be worth it (kept while Vitality stays that low)."""
+    limit = int(cfg.get("gang_fee_max", 0))
+    if fee > limit:
+        _note_dear(b, gang, skill, fee, limit)
+        return _("the gang's area costs {fee} arnebia, more than your limit of {max}", fee=fee, max=limit)
+    if fee and crafting.spare_arnebia(b) < fee:
+        return _("not enough arnebia above your reserve for the gang area's {fee} arnebia", fee=fee)
+    v = vitality(b) if fee else None
+    if v is not None and v < FEE_VITALITY_LEAST:     # a fee for a few minutes' gathering: not worth it
+        _put_day(b, _tired_key(gang, skill), fee)
+        return _("only {n} Vitality left: not paying {fee} arnebia for a few minutes in the gang's area",
+                 n=f"{v:g}", fee=fee)
+    return None
 
 
 # ---------------------------------------------------------------------------------------- the run
@@ -969,6 +1035,7 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False) -> list[str]:
         b.log(_("gathering check: {notes}", notes="; ".join(notes)), speak=True)
         return notes
     b.log(_("gathering with {skill} ({rank})", skill=_(skill), rank=rank_name(rank)), speak=True)
+    b.__dict__["gangs_missing"] = set()   # (a script gathering twice: each gather is a run of its own)
     if getattr(b, "bag_start", None) is None:
         town.note_bag_start(b)
     minutes = int(cfg.get("minutes") or 0)
@@ -1163,7 +1230,7 @@ def _by_level(b: Bot, cfg: dict[str, Any], skill: str, planned: list[str]) -> li
         if (row and ("level" in row or row.get("none"))) or skip_today(b, cfg, gang, skill):
             continue
         try:
-            gang_area(b, cfg, skill, check_only=True, gang=gang)
+            gang_area(b, cfg, skill, check_only=True, gang=gang, note=True)
         except Stopped as e:
             if b.stop_event.is_set() or getattr(e, "final", False):
                 raise

@@ -76,7 +76,7 @@ def test_what_runs_learn_is_kept_apart_from_the_players_settings() -> None:
     gathering.refuse(as_bot(g), cfg, own(), 3)
     saved = g.saved[-1]
     assert saved["gathering"] == p["gathering"]               # the player's settings untouched
-    assert saved[gathering.REFUSED_KEY] == {"new": 2, gathering.place_key(own()): 3}
+    assert saved[gathering.REFUSED_KEY] == {"old": 1, "new": 2, gathering.place_key(own()): 3}   # the old ones moved
 
 
 def test_an_export_leaves_what_runs_learnt_behind() -> None:
@@ -335,8 +335,9 @@ def test_the_highest_level_area_comes_first_when_asked(monkeypatch: pytest.Monke
         "others|Fishing": {"level": 2, "seen": today}})
     read: list[str] = []
 
-    def check(b: Any, cfg: dict[str, Any], skill: str, check_only: bool = False, gang: str = "") -> tuple[bool, str, bool]:
-        assert check_only
+    def check(b: Any, cfg: dict[str, Any], skill: str, check_only: bool = False, gang: str = "",
+              note: bool | None = None) -> tuple[bool, str, bool]:
+        assert check_only and note                           # read for the order: a low saturation is kept
         read.append(gang)
         gathering._learn_area(b, cfg, gang, skill, {"level": 4})
         return False, "read", False
@@ -483,6 +484,93 @@ def test_an_area_never_left_ends_the_run_with_its_notes(monkeypatch: pytest.Monk
     notes = gathering.run(as_bot(g), _cfg(gang=False, outside=False))
     assert any("45 minutes" in n for n in notes) and sold == []
     assert any(line.startswith("gathering finished") for line in g.lines)
+
+
+def test_an_export_carries_no_refusals_even_old_ones(tmp_path: Any) -> None:
+    from unclefarmer import settings
+    profile: dict[str, Any] = {"gathering": {"gang": True, "refused": {"Fishing:1561:186,205": 3}},
+                               gathering.REFUSED_KEY: {"x": 1}, gathering.AREAS_KEY: {"|Fishing": {"level": 3}}}
+    settings._drop_character_specific(profile)
+    assert profile == {"gathering": {"gang": True}}
+
+
+def test_the_window_moves_old_refusals_to_their_own_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    import wx
+    from unclefarmer import settings
+    from unclefarmer.gui.gathering import GatheringDialog
+
+    p = settings.load_profile("Hero")
+    p["gathering"] = {"gang": True, "refused": {"Fishing:1561:186,205": 3}}
+    settings.save_profile("Hero", p)
+    app = wx.GetApp() or wx.App(False)
+    frame = wx.Frame(None)
+    dlg = GatheringDialog(frame, "Hero", lambda: None)
+    try:
+        def end(code: int) -> None:
+            return None
+        monkeypatch.setattr(dlg, "EndModal", end)
+        dlg.done(wx.ID_OK)
+        saved = settings.load_profile("Hero")
+        assert "refused" not in saved["gathering"] and "areas" not in saved["gathering"]
+        assert saved[gathering.REFUSED_KEY] == {"Fishing:1561:186,205": 3}
+        assert saved["gathering"]["gang_min_saturation"] == 0             # (saved before the minimum existed)
+    finally:
+        dlg.Destroy()
+        frame.Destroy()
+        app.Yield()
+
+
+def test_settings_that_arent_numbers_fall_back_to_the_defaults() -> None:
+    cfg = gathering.config({"gathering": {"gang_min_saturation": "lots", "gang_fee_max": None, "above": "7",
+                                          "free_load": float("nan")},
+                            gathering.REFUSED_KEY: {"a": "x", "b": "2"}})
+    assert cfg["gang_min_saturation"] == 80 and cfg["gang_fee_max"] == 20000
+    assert cfg["above"] == 7 and cfg["free_load"] == 1000
+    assert cfg["refused"] == {"a": -1, "b": 2}
+
+
+def test_a_hall_that_cant_be_looked_at_whole_is_left_for_the_day_after_two_tries(
+        inner_hall: None, day: dict[str, Any]) -> None:
+    for n in range(1, gathering.MISSES + 1):
+        g = Game(map_id=4004)
+        g.x, g.y = 40, 40
+        g.walk_to = lambda cell, map_change=False, near=None: "stuck"   # type: ignore[method-assign]
+        _entered, _about, over = gathering.gang_area(as_bot(g), _cfg(), "Mining")
+        assert over is (n >= gathering.MISSES)
+    assert gathering.no_area(_cfg(), "", "Mining") is None              # never taken for a missing area
+
+
+def test_a_fee_left_for_too_little_vitality_isnt_walked_to_again(inner_hall: None, day: dict[str, Any]) -> None:
+    g = Game(map_id=4004, vitality=5)
+    gang_pages(g, fee=9000)
+    gathering.gang_area(as_bot(g), _cfg(gang_min_saturation=0), "Fishing")
+    said = gathering.skip_today(as_bot(g), _cfg(), "", "Fishing")
+    assert said and "9000" in said
+    g.vitality = 60                                          # (a diamond refill)
+    assert gathering.skip_today(as_bot(g), _cfg(), "", "Fishing") is None
+
+
+def test_each_gather_of_a_script_counts_a_missing_gang_once(monkeypatch: pytest.MonkeyPatch,
+                                                            day: dict[str, Any]) -> None:
+    g = Game(map_id=1041)
+    g.pages["Gang Entrance"] = [("all gangs", None)]
+
+    def visit(b: Game, role: str | None, name: str | None = None, candidates: object = None) -> None:
+        b.page = "Gang Entrance"
+    monkeypatch.setattr(gathering.town, "visit", visit)
+    monkeypatch.setattr(gathering.crafting, "pick_at_entrance",
+                        stand_in(gathering.crafting.pick_at_entrance, lambda b, gang: False))
+    monkeypatch.setattr(gathering.crafting, "is_gangless", stand_in(gathering.crafting.is_gangless, lambda b: False))
+    cfg = _cfg(gangs=["Nobody"], outside=False)
+    gathering.run(as_bot(g), cfg)
+    gathering.run(as_bot(g), cfg)                            # the same bot: a script's second gather
+    assert gathering.missing_today(as_bot(g), "Nobody")
+
+
+def test_names_with_doubled_spaces_are_one_gang(day: dict[str, Any]) -> None:
+    assert gathering.gangs(_cfg(gangs=["Red  Dragon", "red dragon", ""])) == ["Red Dragon", ""]
+    assert gathering._gang_key("Red  Dragon") == gathering._gang_key("red dragon")
+    assert gathering._dear_key("Red  Dragon", "Fishing") == gathering._dear_key("red dragon", "Fishing")
 
 
 # ---------------------------------------------------------------------------------------- the way out

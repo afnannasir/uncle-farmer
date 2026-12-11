@@ -287,6 +287,8 @@ class GatheringDialog(Dialog):
                         when_full=WHEN_FULL[self.full.GetSelection()],
                         free_load=self.free.GetValue(), stop_vitality=self.vitality.GetValue(),
                         minutes=self.minutes.GetValue())
+        if gathering.refusals({"gathering": self.p.get("gathering")}):   # refusals of an older version: moved to their own key
+            self.p[gathering.REFUSED_KEY] = gathering.refusals(self.p)
         self.p["gathering"] = gathering.saved_settings(self.cfg)    # (what runs learnt stays theirs)
         self.p["gem_keep_arnebia"] = self.keep_arnebia.GetValue()
         if save_file(self, settings.save_profile, self.character, self.p):
