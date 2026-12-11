@@ -4,6 +4,7 @@ and the updater."""
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from typing import Any
 
 import wx
@@ -11,8 +12,10 @@ import wx
 from .. import __version__, applog, daily, gameinstall, i18n, paths, settings, updater
 from ..engine import resume
 from ..i18n import _
+from ..mcp_server import ENDPOINT
 from . import agentfix
-from .common import Dialog, ask, ask_ok, buttons, enable_label, error, group, info, modal, ok_cancel, opens, page, tabs
+from .common import (Dialog, ask, ask_ok, buttons, copy_text, enable_label, error, group, info, modal, ok_cancel,
+                     opens, page, tabs)
 
 SPEECH_MODES = settings.GAME_SPEECH_MODES
 AFTER = ("nothing", "close_game", "shutdown")
@@ -20,7 +23,8 @@ CHECK_UPDATES = wx.ID_HIGHEST + 41      # Updater tab, "Save and check for updat
 
 
 class SetupDialog(Dialog):
-    def __init__(self, parent: wx.Window, app_settings: dict[str, Any]) -> None:
+    def __init__(self, parent: wx.Window, app_settings: dict[str, Any], *,
+                 mcp_token: Callable[[], str] | None = None) -> None:
         super().__init__(parent, title=_("Settings"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.s = app_settings
         root = wx.BoxSizer(wx.VERTICAL)
@@ -29,6 +33,7 @@ class SetupDialog(Dialog):
         self.speech_page(nb)
         self.day_page(nb)
         self.log_page(nb)
+        self.mcp_page(nb, mcp_token)
         self.updater_page(nb)
         root.Add(nb, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
         ok_cancel(self, root, _("Save"))
@@ -136,6 +141,27 @@ class SetupDialog(Dialog):
             "A file that reaches the size above is kept as name.1, the older ones move to name.2 and "
             "so on, and the oldest is dropped. The day's run log is rotated the same way inside its day."),
             lines=3)
+
+    def mcp_page(self, nb: wx.Notebook, token: Callable[[], str] | None) -> None:
+        panel, box = page(nb, _("MCP Server"))
+        f = group(panel, box, _("Local connection"))
+        self.mcp_enabled = f.check(_("Enable MCP Server"), self.s.get("mcp_server_enabled") is True)
+        f.readonly(_("Server URL:"), ENDPOINT)
+        if token is not None and token():
+            def copy(_event: wx.Event) -> None:
+                current = token()
+                if not current:
+                    error(self, _("The MCP server is unavailable."))
+                elif not copy_text(current):
+                    error(self, _("The clipboard couldn't be opened."))
+
+            buttons(f.parent, f.box, (_("Copy MCP access token"), copy))
+        elif self.mcp_enabled.GetValue():
+            f.readonly(_("Access token:"), _("The server is unavailable. Save Settings to try starting it again."),
+                       lines=2)
+        else:
+            f.readonly(_("Access token:"), _("Enable the server, save, and reopen Settings to copy the access token."),
+                       lines=2)
 
     def updater_page(self, nb: wx.Notebook) -> None:
         """Everything about updates in one place: this copy's version, where updates come from, the
@@ -276,6 +302,7 @@ class SetupDialog(Dialog):
         self.s["log_level"] = applog.LEVELS[max(0, self.level.GetSelection())]
         self.s["log_max_mb"] = self.log_mb.GetValue()
         self.s["log_backups"] = self.log_kept.GetValue()
+        self.s["mcp_server_enabled"] = self.mcp_enabled.GetValue()
         applog.configure(self.s)        # the new level and rotation apply to the next line
         t = self.day_at.GetValue().strip()
         # the default is kept as "follow the reset", so it moves if the computer's time zone does

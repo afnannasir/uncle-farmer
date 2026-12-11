@@ -96,6 +96,9 @@ def main(full: bool = False) -> None:
         "--jobs=%d" % jobs, "--lto=auto", PYTHON_FLAG,
         "--enable-plugin=upx", "--upx-binary=" + upx,
         "--include-package=unclefarmer",
+        # The MCP HTTP server loads these by name and jsonschema reads bundled specifications.
+        "--include-module=uvicorn.lifespan.on", "--include-module=anyio._backends._asyncio",
+        "--include-package-data=jsonschema_specifications", "--include-distribution-metadata=mcp",
     ], creationflags=priority)
     if os.path.exists(OUT):
         shutil.rmtree(OUT)

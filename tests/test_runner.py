@@ -265,6 +265,18 @@ def test_an_unread_server_takes_the_one_saved_server_profile_and_says_why(monkey
     assert said and "9001" in said[0] and "S1" in said[0]
 
 
+def test_targeted_errand_refuses_character_switch_before_start(monkeypatch: pytest.MonkeyPatch,
+                                                              tmp_path: Path) -> None:
+    run, _, _, _ = make(monkeypatch, tmp_path, agent=42)
+    run.kind = "errand"
+    run.text = "clean_bag"
+    run.expected_profile = settings.character_profile("Other", 88, "S1")
+    run.run()
+    assert run.failed and run.end_kind == "player"
+    assert run.bot is None
+    assert not run.ended_by_itself and not run.game_lost
+
+
 def test_farmed_only_for_a_farming_run() -> None:
     run = R.Run("", "", 1, lambda line, speak, run: None, lambda reason, run: None)
     run.bot = as_kind(Bot, types.SimpleNamespace(farmed=True))
