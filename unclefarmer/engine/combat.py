@@ -1082,12 +1082,13 @@ class SkillBook:
         """One cast of ours: its timing, whom it hit, the points it spent or made, its cooldown."""
         name = re.sub(r"^Level \d+ ", "", c["skill"]).strip()
         t = c["t"] / 1000.0
-        # Damage-over-time and healing-over-time reports carry result flags 8 and 16.
-        # Their deaths still matter, but their ticks are not fresh skill casts. A hit that lays a
-        # burn carries the 8 too, though: measured 2026-12-10 (an Elf's night), the only report of
-        # nearly every instant Pyroblast (115 of 127), of every Blazing Storm, and of the Fire Impact
-        # or Fireball after Ignition was all flag 8, one per press with a whole hit's damage. Such a
-        # report answering our press is that cast (_answers_press); any other stays a tick.
+        # Result flag 8 was taken for a damage-over-time tick and 16 for a heal over time. But the game
+        # marks with 8 the hit that LAYS a burn, a poison or a bleed: measured 2026-12-10 on an Elf's night
+        # (the only report of 115 of 127 Pyroblasts, of every Blazing Storm, of the attack after Ignition:
+        # one per press, a whole hit), and in every player's results against the fight's log - Corrosion
+        # Spell, Incessant Pain, Mind Whip, Divine Fire, Slit Throat were counted by the results and missed
+        # by the fight, at a cast's pace (the ticks themselves come as HP changes, op=42, never as rows).
+        # Such a report answering our press is that cast (_answers_press); any other stays a tick.
         self._note_downed(c.get("targets") or [], t)
         raw: list[list[int]] = c.get("hits", [])
         direct = [hit for hit in raw if len(hit) >= 2 and not hit[1] & 24]
@@ -1097,7 +1098,6 @@ class SkillBook:
             direct = [hit for hit in raw if len(hit) >= 2 and not hit[1] & 16]
             if not direct:
                 return
-        self.__dict__.get("instant_press", {}).pop(name, None)
         info: Skill = next((x for pg in self.slots.values() for x in pg if x["name"] == name), {"name": name})
         self._time_cast(name, t, info, direct)
         self.pending.pop(name, None)
@@ -1139,19 +1139,15 @@ class SkillBook:
 
     def _answers_press(self, name: str, t: float) -> bool:
         """Is a report of `name` whose hits all carry the burn mark (8) the answer to our press of it?
-        Only what was measured (elf_combos.BURN_MARKED_CASTS, the Elf alone), only while that press
-        waits and soon after it (a press left waiting can't take a much later report), and for a
-        channel only when it went without its channel (Blazing Combo's instant Pyroblast): a
-        channelled one was never measured. Anything else stays a tick, as before."""
-        if self.cls != "Elf" or name not in elf_combos.BURN_MARKED_CASTS:
-            return False
+        Yes while that press waits for its report and the report comes soon after it: the burst, the
+        confirmation window and the skill's channel (a channel reports when it ends). A press left
+        waiting (refused, lost) can't take a much later report, and the report pops the press, so a
+        cast is never counted twice."""
         sent = self.pending.get(name)
-        if sent is None or not 0 <= t - sent <= BURST_MAX + PENDING_CAST_WINDOW:
+        if sent is None:
             return False
         x = self.skill(name) or {}
-        if x.get("cast") or name in self.class_play.combo_channels:
-            return bool(self.__dict__.get("instant_press", {}).get(name))
-        return True
+        return 0 <= t - sent <= BURST_MAX + PENDING_CAST_WINDOW + float(x.get("cast") or 0)
 
     def _record_cast(self, name: str, t: float, hits: list[list[int]], crit: bool,
                      heard: tuple[float | None, float | None] | None = None) -> None:
@@ -1796,10 +1792,6 @@ class SkillBook:
 
     def pressed(self, choice: Skill, now: float) -> None:
         if choice["name"] in self.class_play.combo_channels:
-            # was it pressed without its channel (instant)? Only then is its burn-marked report taken for
-            # its cast (_answers_press): a channelled one was never measured
-            instant: dict[str, bool] = self.__dict__.setdefault("instant_press", {})
-            instant[choice["name"]] = bool(self.available_to_channel_without_penalty)
             self.available_to_channel_without_penalty = False
             if self.combos:
                 for channel in self.class_play.combo_channels:

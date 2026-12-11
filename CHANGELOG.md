@@ -2,17 +2,18 @@
 
 ## Unreleased
 
-**Elf: Ignition waits for all five fire elements**
+**Skills that lay a burn are seen, and Ignition waits for five fire elements**
 
 - Elf: Ignition now waits for five fire elements (three before). Measured on a farm, its burn after five
   elements took far more HP than after three, and Ignition brings no kill more either way: pressed less
   often, it spends less mana. It still goes right before Pyroblast or Blazing Storm.
-- Elf: the fight now sees its own instant Pyroblasts and Blazing Storms, and the Fire Impact or Fireball after
-  Ignition. Their only cast report carries the game's burn mark, which the fight took for a burn's tick and left
-  out (115 of a night's 127 Pyroblasts): the attack after Ignition was pressed for a whole burst and then set
-  aside as refused, and a Pyroblast's critical hit never counted for Blazing Combo. The results already counted
-  them. Only these four attacks of the Elf, which were measured, and only a report coming right after the
-  press; a channelled Pyroblast and every other class are left as before.
+- Every class: the fight now sees its own skills that lay a burn, a poison or a bleed. The game marks the
+  hit that lays one, and the fight took every such cast report for a burn's tick and left it out, while the
+  results counted it: 115 of an Elf's 127 Pyroblasts and every Blazing Storm, nearly every Corrosion Spell,
+  Mind Whip and Slit Throat, half the Divine Fires, and the Fire Impact or Fireball after Ignition. The fight
+  then never knew these skills' cooldowns, took the attack after Ignition for refused after a whole burst,
+  and never counted a Pyroblast's critical hit for Blazing Combo. A marked report now counts as the cast
+  when it answers a press of that skill made just before (its channel included); any other stays a tick.
 
 **A shield for a pack that hurts**
 

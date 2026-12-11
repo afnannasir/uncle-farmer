@@ -534,12 +534,12 @@ def test_channel_permission_does_not_bypass_global_cooldown(clock: Clock, elf_ig
 @pytest.mark.parametrize("channel", ["Pyroblast", "Blazing Storm"])
 @pytest.mark.parametrize("result", [9, 11, 13, 22])
 @pytest.mark.parametrize("permission", [False, True])
-def test_periodic_channel_reports_do_not_change_cast_state(clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]], channel: str, result: int, permission: bool) -> None:
+def test_burn_marked_reports_with_no_recent_press_do_not_change_cast_state(clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]], channel: str, result: int, permission: bool) -> None:
     sb, _snap, mob = elf_ignition
     assert sb.combos is not None
     sb.available_to_channel_without_penalty = permission
     sb.pending_channelling = not permission
-    sb.pending[channel] = clock.now
+    sb.pending[channel] = clock.now - 60       # a press left waiting long ago: these reports aren't its answer
     sb.pending_target[channel] = mob["id"]
     sb.combos.built = 2
     sb.pts, sb.pts_at = 2, clock.now - 1
@@ -592,20 +592,20 @@ def test_an_instant_channel_s_burn_marked_report_is_its_cast(
     assert sb.used == used and sb.casts_done == casts
 
 
-def test_a_channelled_pyroblast_s_burn_marked_reports_stay_ticks(
+def test_a_channelled_pyroblast_s_report_at_the_channel_s_end_is_its_cast(
     clock: Clock, elf_ignition: tuple[combat.SkillBook, dict[str, Any], dict[str, Any]],
 ) -> None:
-    """Without Blazing Combo's permission Pyroblast channels 4.5 s, never measured: its marked reports may be
-    ticks before its cast, so they still change nothing (the cast comes with its own report)."""
+    """Without Blazing Combo's permission Pyroblast channels 4.5 s and reports when the channel ends: the
+    window waits for the channel too."""
     sb, _snap, mob = elf_ignition
     sb.target_id = mob["id"]
     sb.available_to_channel_without_penalty = False
     pyro = sb.skill("Pyroblast")
     assert pyro is not None
     sb.pressed(dict(pyro, page=0), clock.now)
-    clock.advance(1.0)
-    _report(sb, clock, "Pyroblast", mob["id"], 11, 3300)
-    assert "Pyroblast" in sb.pending and "Pyroblast" not in sb.used and sb.casts_done == 0
+    clock.advance(4.8)
+    _report(sb, clock, "Pyroblast", mob["id"], 11, 33000)
+    assert "Pyroblast" not in sb.pending and sb.used.get("Pyroblast") == clock.now and sb.casts_done == 1
 
 
 @pytest.mark.parametrize("attack", ["Fire Impact", "Fireball"])
@@ -639,8 +639,8 @@ def test_a_press_left_waiting_never_takes_a_much_later_burn_marked_report(
     assert "Fire Impact" not in sb.used and not sb.press_confirmed
 
 
-def test_another_class_s_burn_marked_report_stays_a_tick(clock: Clock) -> None:
-    """Measured on the Elf only: a Warrior's bleed (Rupture) keeps the old reading, its marked report a tick."""
+def test_another_class_s_burn_marked_report_answering_its_press_is_its_cast(clock: Clock) -> None:
+    """The game marks the hit that lays a bleed or a poison as it marks a burn: a Warrior's Rupture too."""
     sb = combat.SkillBook(as_parts(Bot(Game(clock, ["Bash", "Rupture"]))))
     assert sb.cls != "Elf"
     rupture = sb.skill("Rupture")
@@ -649,7 +649,29 @@ def test_another_class_s_burn_marked_report_stays_a_tick(clock: Clock) -> None:
     sb.pressed(dict(rupture, page=0), clock.now)
     clock.advance(0.3)
     _report(sb, clock, "Rupture", -5, 11, 4000)
-    assert "Rupture" in sb.pending and "Rupture" not in sb.used and not sb.press_confirmed
+    assert "Rupture" not in sb.pending and sb.used.get("Rupture") == clock.now and sb.press_confirmed
+
+
+@pytest.mark.parametrize(("skills", "skill"), [
+    (["Shadow Arrow", "Corrosion Spell"], "Corrosion Spell"),        # each missed by the fight in a player's
+    (["Shadow Arrow", "Incessant Pain"], "Incessant Pain"),          # results, at a cast's pace (2026-12-10)
+    (["Retribution", "Mind Whip"], "Mind Whip"),
+    (["Retribution", "Divine Fire"], "Divine Fire"),                 # a channel: it reports when it ends
+    (["Blade Strike", "Slit Throat"], "Slit Throat"),
+])
+def test_a_poison_or_bleed_s_marked_report_is_its_cast_once(clock: Clock, skills: list[str], skill: str) -> None:
+    sb = combat.SkillBook(as_parts(Bot(Game(clock, skills))))
+    x = sb.skill(skill)
+    assert x is not None
+    sb.target_id = -5
+    sb.pressed(dict(x, page=0), clock.now)
+    clock.advance(0.3 + float(x.get("cast") or 0))
+    _report(sb, clock, skill, -5, 11, 4000)
+    assert skill not in sb.pending and sb.used.get(skill) == clock.now
+    counted = sb.casts_done
+    clock.advance(0.5)
+    _report(sb, clock, skill, -5, 11, 4000, seq=2)              # another marked row: no press waits for it
+    assert sb.casts_done == counted and sb.used.get(skill) == clock.now - 0.5
 
 
 def test_a_heal_over_time_report_never_passes_for_a_cast(
