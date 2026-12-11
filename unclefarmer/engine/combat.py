@@ -1103,13 +1103,22 @@ class SkillBook:
         """One cast of ours: its timing, whom it hit, the points it spent or made, its cooldown."""
         name = re.sub(r"^Level \d+ ", "", c["skill"]).strip()
         t = c["t"] / 1000.0
-        # Damage-over-time and healing-over-time reports carry result flags 8 and 16.
-        # Their deaths still matter, but their ticks are not fresh skill casts.
+        # Result flag 8 was taken for a damage-over-time tick and 16 for a heal over time. But the game
+        # marks with 8 the hit that LAYS a burn, a poison or a bleed: measured 2026-12-10 on an Elf's night
+        # (the only report of 115 of 127 Pyroblasts, of every Blazing Storm, of the attack after Ignition:
+        # one per press, a whole hit), and in every player's results against the fight's log - Corrosion
+        # Spell, Incessant Pain, Mind Whip, Divine Fire, Slit Throat were counted by the results and missed
+        # by the fight, at a cast's pace (the ticks themselves come as HP changes, op=42, never as rows).
+        # Such a report answering our press is that cast (_answers_press); any other stays a tick.
         self._note_downed(c.get("targets") or [], t)
         raw: list[list[int]] = c.get("hits", [])
         direct = [hit for hit in raw if len(hit) >= 2 and not hit[1] & 24]
         if raw and not direct:
-            return
+            if not self._answers_press(name, t):
+                return
+            direct = [hit for hit in raw if len(hit) >= 2 and not hit[1] & 16]
+            if not direct:
+                return
         info: Skill = next((x for pg in self.slots.values() for x in pg if x["name"] == name), {"name": name})
         self._time_cast(name, t, info, direct)
         self.pending.pop(name, None)
@@ -1148,6 +1157,18 @@ class SkillBook:
             self.combos.cast(name, t, target, crit, touched, info)
         if self.play is not None:
             self.play.cast(name, t, crit)
+
+    def _answers_press(self, name: str, t: float) -> bool:
+        """Is a report of `name` whose hits all carry the burn mark (8) the answer to our press of it?
+        Yes while that press waits for its report and the report comes soon after it: the burst, the
+        confirmation window and the skill's channel (a channel reports when it ends). A press left
+        waiting (refused, lost) can't take a much later report, and the report pops the press, so a
+        cast is never counted twice."""
+        sent = self.pending.get(name)
+        if sent is None:
+            return False
+        x = self.skill(name) or {}
+        return 0 <= t - sent <= BURST_MAX + PENDING_CAST_WINDOW + float(x.get("cast") or 0)
 
     def _record_cast(self, name: str, t: float, hits: list[list[int]], crit: bool,
                      heard: tuple[float | None, float | None] | None = None) -> None:

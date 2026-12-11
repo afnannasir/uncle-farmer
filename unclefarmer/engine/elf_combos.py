@@ -19,7 +19,7 @@ BLAZING_COMBO = "Blazing Combo"
 FLAME_COMBO = "Flame Combo"
 CHANNEL_SKILLS = (BLAZING_STORM, PYROBLAST)
 ELF_ATTACKS = ("Fireball", FIRE_IMPACT, "Fire Surge", *CHANNEL_SKILLS, IGNITION, "Sear", "Magma", "Dragon's Breath")
-RELEASE_AT = 3  # fire elements needed for Ignition
+RELEASE_AT = 5  # fire elements Ignition waits for: all of them (measured 2026-12-10: 5 burn far more than 3, no kill lost)
 FIRE_ELEMENT_CAP = 5
 
 ELF_RULES: tuple[Rule, ...] = (

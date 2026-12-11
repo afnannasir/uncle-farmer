@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+**Skills that lay a burn are seen, and Ignition waits for five fire elements**
+
+- Elf: Ignition now waits for five fire elements (three before). Measured on a farm, its burn after five
+  elements took far more HP than after three, and Ignition brings no kill more either way: pressed less
+  often, it spends less mana. It still goes right before Pyroblast or Blazing Storm.
+- Every class: the fight now sees its own skills that lay a burn, a poison or a bleed. The game marks the
+  hit that lays one, and the fight took every such cast report for a burn's tick and left it out, while the
+  results counted it: 115 of an Elf's 127 Pyroblasts and every Blazing Storm, nearly every Corrosion Spell,
+  Mind Whip and Slit Throat, half the Divine Fires, and the Fire Impact or Fireball after Ignition. The fight
+  then never knew these skills' cooldowns, took the attack after Ignition for refused after a whole burst,
+  and never counted a Pyroblast's critical hit for Blazing Combo. A marked report now counts as the cast
+  when it answers a press of that skill made just before (its channel included); any other stays a tick.
+
 **Each automatic action where it belongs**
 
 - Stuck again and again, the bot no longer leaves the map by its exit or its hearthstone in a dungeon or a

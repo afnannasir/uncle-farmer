@@ -137,7 +137,7 @@ ELF = ClassPlay(
         "Sear": AUTO,                  # a debuff for long fights (the general rule)
         "Pyroblast": AUTO,             # a channel, instant once Blazing Combo allows it
         "Blazing Storm": AUTO,         # the same for a pack
-        IGNITION: AUTO,                # spends 3 fire elements on the planned channel
+        IGNITION: AUTO,                # spends all 5 fire elements on the planned channel
         "Magma": AUTO,                 # control: never chosen to attack (combat.py)
         "Dragon's Breath": AUTO,       # control: the same
         # for ourselves
