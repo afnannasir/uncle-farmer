@@ -448,6 +448,15 @@ class Feed(threading.Thread):
             return self.say(int(channel), text, room=room)
         return self.say(int(key), text)
 
+    def send_private_text(self, player_id: int, text: str) -> str | None:
+        """Queue a one-to-one text through the game's chat sender."""
+        try:
+            answer = self._ask("pm %d %s" % (player_id, text))
+        except (AgentError, OSError) as exc:
+            self.sender = None
+            return _("The game didn't take it: {why}", why=exc)
+        return None if answer == "sent" else _("The game didn't take it: {why}", why=answer)
+
     def say(self, channel: int, text: str, room: int = 0) -> str | None:
         """A line on a chat channel (0-6), or into one of its rooms (5 and 6). Returns None when
         sent, else why not, for the player."""

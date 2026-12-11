@@ -1060,6 +1060,9 @@ msgstr ""
 msgid "Accept their team &invites"
 msgstr ""
 
+msgid "Access token:"
+msgstr ""
+
 msgid "Accumulation points"
 msgstr ""
 
@@ -1858,6 +1861,9 @@ msgstr ""
 msgid "Copy &selection"
 msgstr ""
 
+msgid "Copy MCP access token"
+msgstr ""
+
 msgid "Copy from another character"
 msgstr ""
 
@@ -2199,7 +2205,13 @@ msgstr ""
 msgid "Empty the l&ist"
 msgstr ""
 
+msgid "Enable MCP Server"
+msgstr ""
+
 msgid "Enable Team Monster Hunting"
+msgstr ""
+
+msgid "Enable the server, save, and reopen Settings to copy the access token."
 msgstr ""
 
 msgid "Enable/&disable"
@@ -3237,6 +3249,9 @@ msgstr ""
 msgid "Loading the changelog…"
 msgstr ""
 
+msgid "Local connection"
+msgstr ""
+
 msgid "Location:"
 msgstr ""
 
@@ -3293,6 +3308,9 @@ msgid "Low beep"
 msgstr ""
 
 msgid "M&P potion:"
+msgstr ""
+
+msgid "MCP Server"
 msgstr ""
 
 msgid "MP"
@@ -4769,6 +4787,9 @@ msgstr ""
 msgid "Send wait and 1 to 999 minutes, for example: wait 45"
 msgstr ""
 
+msgid "Server URL:"
+msgstr ""
+
 msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr ""
 
@@ -5366,6 +5387,12 @@ msgid ""
 "The Log tab in the main window always shows a run's lines. This level is for the log files, which also take the app's own warnings and the crashes with their tracebacks."
 msgstr ""
 
+msgid "The MCP server is unavailable."
+msgstr ""
+
+msgid "The MCP server stopped, but its saved token couldn't be removed: {err}"
+msgstr ""
+
 msgid "The Shard Broker only"
 msgstr ""
 
@@ -5527,6 +5554,9 @@ msgstr ""
 msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 
+msgid "The character signed out before the job started."
+msgstr ""
+
 msgid "The character's plan"
 msgstr ""
 
@@ -5674,6 +5704,9 @@ msgstr ""
 msgid "The listener is busy or disconnected. Try again."
 msgstr ""
 
+msgid "The logged-in character changed before the job started."
+msgstr ""
+
 msgid "The main character's Gem C&raftsman:"
 msgstr ""
 
@@ -5757,6 +5790,9 @@ msgid "The script was saved, but the old file couldn't be removed: {err}"
 msgstr ""
 
 msgid "The script's login character is not a known saved character: {name}"
+msgstr ""
+
+msgid "The server is unavailable. Save Settings to try starting it again."
 msgstr ""
 
 msgid "The settings couldn't be saved: {err}"

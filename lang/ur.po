@@ -1084,6 +1084,9 @@ msgstr "Un se &command qabool karein"
 msgid "Accept their team &invites"
 msgstr "Un ki team &invites qabool karein"
 
+msgid "Access token:"
+msgstr ""
+
 msgid "Accumulation points"
 msgstr "Jama points"
 
@@ -1906,6 +1909,9 @@ msgstr "Kis se &copy:"
 msgid "Copy &selection"
 msgstr "Chuna hua &copy karein"
 
+msgid "Copy MCP access token"
+msgstr ""
+
 msgid "Copy from another character"
 msgstr "Kisi aur character se copy"
 
@@ -2254,7 +2260,13 @@ msgstr "Elite"
 msgid "Empty the l&ist"
 msgstr "List &khaali karein"
 
+msgid "Enable MCP Server"
+msgstr ""
+
 msgid "Enable Team Monster Hunting"
+msgstr ""
+
+msgid "Enable the server, save, and reopen Settings to copy the access token."
 msgstr ""
 
 msgid "Enable/&disable"
@@ -3332,6 +3344,9 @@ msgstr "Listing"
 msgid "Loading the changelog…"
 msgstr "Tabdeeliyon ki fehrist load ho rahi hai…"
 
+msgid "Local connection"
+msgstr ""
+
 msgid "Location:"
 msgstr "Jagah:"
 
@@ -3391,6 +3406,9 @@ msgstr "Halki beep"
 
 msgid "M&P potion:"
 msgstr "M&P potion:"
+
+msgid "MCP Server"
+msgstr ""
 
 msgid "MP"
 msgstr "MP"
@@ -4939,6 +4957,9 @@ msgstr ""
 msgid "Send wait and 1 to 999 minutes, for example: wait 45"
 msgstr "wait aur 1 se 999 minute bhejein, maslan: wait 45"
 
+msgid "Server URL:"
+msgstr ""
+
 msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr "Pehle arnebia ki muntaqili tayyar karein: Tools, Arnebia transfer."
 
@@ -5567,6 +5588,12 @@ msgid ""
 msgstr ""
 "Main window ka Log tab hamesha run ki lines dikhata hai. Yeh level log files ke liye hai, jo app ki apni warnings aur traceback ke saath crashes bhi lete hain."
 
+msgid "The MCP server is unavailable."
+msgstr ""
+
+msgid "The MCP server stopped, but its saved token couldn't be removed: {err}"
+msgstr ""
+
 msgid "The Shard Broker only"
 msgstr "Sirf Shard Broker"
 
@@ -5743,6 +5770,9 @@ msgid "The character is on {here}, not on {map}: go to this spot's map first."
 msgstr ""
 "character {here} par hai, {map} par nahi: pehle is spot ke map par jayein."
 
+msgid "The character signed out before the job started."
+msgstr ""
+
 msgid "The character's plan"
 msgstr "Character ka plan"
 
@@ -5905,6 +5935,9 @@ msgstr ""
 msgid "The listener is busy or disconnected. Try again."
 msgstr "Sunne wala masroof hai ya alag hai. Dobara koshish karein."
 
+msgid "The logged-in character changed before the job started."
+msgstr ""
+
 msgid "The main character's Gem C&raftsman:"
 msgstr "Asal character ka Gem Craftsma&n:"
 
@@ -5996,6 +6029,9 @@ msgstr "Script mahfooz ho gayi, lekin purani file hataayi nahi ja saki: {err}"
 
 msgid "The script's login character is not a known saved character: {name}"
 msgstr "Script ka login kirdar maloom mahfooz kirdar nahi: {name}"
+
+msgid "The server is unavailable. Save Settings to try starting it again."
+msgstr ""
 
 msgid "The settings couldn't be saved: {err}"
 msgstr "Tarteeb mahfooz nahi ho saki: {err}"

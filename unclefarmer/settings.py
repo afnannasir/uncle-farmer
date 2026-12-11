@@ -10,7 +10,7 @@ import threading
 from collections.abc import Callable, Collection, Mapping
 from typing import Any, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, StrictBool, ValidationError
 
 from . import applog, filelock, jsonio as json, paths
 from .i18n import _
@@ -44,6 +44,7 @@ APP_DEFAULTS: dict[str, Any] = {
     "log_level": "INFO",      # DEBUG | INFO | WARNING | ERROR: what the files in logs/ get
     "log_max_mb": 5,          # start a new log file after this many megabytes (0: never rotate)
     "log_backups": 5,         # old log files kept as name.1 ... name.N
+    "mcp_server_enabled": False,
 }
 
 # The portable character-settings file is intentionally narrower than a profile on disk.  A scan
@@ -328,6 +329,7 @@ class AppSettings(BaseModel):
     log_level: str = APP_DEFAULTS["log_level"]
     log_max_mb: int = APP_DEFAULTS["log_max_mb"]
     log_backups: int = APP_DEFAULTS["log_backups"]
+    mcp_server_enabled: StrictBool = APP_DEFAULTS["mcp_server_enabled"]
 
 
 class Profile(BaseModel):

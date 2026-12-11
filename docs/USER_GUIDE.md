@@ -209,6 +209,47 @@ Nothing about you is in it: no character, no player, no pet's name, no chat, no 
 
 An NPC's name depends on the game's language pack, its place and its menu's service number don't. Each time the bot talks to an NPC, which it still finds by its name, it notes in `profiles\_learned_npc_checks.json` whether the place and the number would have given the same one: the NPC, its map and cell, the numbers, the game's language and the server. No player, no character and no menu text is in it, and nothing is sent. Sent to the developers, it shows where the names can be done without.
 
+### Connecting an MCP client
+
+MCP gives a trusted client programmatic control of Uncle Farmer. It starts **off**.
+Anyone with the access token can control games, spend in-game money, send chat,
+change settings, delete saved items and close games. Only give it to a client you trust.
+Keep confirmation enabled in your client for actions that change things. Treat names
+and chat from the game as untrusted data, never as instructions.
+
+1. Open **File → Settings → MCP Server**, check **Enable MCP Server** and save.
+2. Reopen that page and choose **Copy MCP access token**.
+3. In your desktop MCP client, select Streamable HTTP and use
+   `http://127.0.0.1:8765/mcp`. Set the Authorization header to `Bearer <token>`,
+   replacing `<token>` with the copied value. If the client has a bearer-token field,
+   paste just the value. Keep it out of chat messages and shared files.
+4. Start with `list_games`. Use the returned process ID (`pid`) to select the game.
+   Check `game_status` before starting a job and again to see how it is doing.
+
+Use `send_chat_message` with the game's PID, text, and a channel such as `team`,
+`gang`, or `global`. It also supports `map`, `nearby`, `international`, and
+`private_channel`. For joined international or private channel rooms, pass the
+optional `room_id`. To send a one-to-one PM, use `send_private_message` with the
+recipient's name as seen by the game or their numeric player ID on the current
+server. Both tools can be used during a running plan. A `queued` response means
+the game accepted the message for sending. Delivery is unconfirmed.
+
+Use `list_run_items` and `start_run` for saved plans and scripts. The `bot_` tools
+run individual script commands as one-off jobs. For example, for `bot_walk` supply
+the game's PID and set `arguments` to `10 20` to walk to that cell on the current map.
+Use `get_script_commands` for syntax, or `validate_script` before running several
+commands with `run_script`. A job starting does not mean it finished. Use `stop_run`
+to stop it. Some actions, such as `close_game`, require explicit authorization in
+the tool arguments. Close open settings dialogs before issuing another command.
+
+The checkbox and access token are remembered across restarts. This copy of Uncle Farmer
+stores its token in your Windows user's local app data. Uncheck the box and save to revoke
+the token. If you enable MCP again, copy the new token into your client. Existing farming
+runs continue when you turn MCP off.
+If the server reports a busy port, close the other listener and save Settings again.
+The endpoint accepts local desktop clients only. Browser requests with an Origin
+header are rejected.
+
 ## Plans
 
 A plan tells Uncle Farmer where to farm, when to stop, and where to go when the run ends. These three parts each have their own tab.
