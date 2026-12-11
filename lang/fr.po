@@ -2636,8 +2636,8 @@ msgstr "Gangs"
 msgid "Gangs' production areas (a Lake, Mining Area or Herbal Garden)"
 msgstr "Zones de production des gangs (un Lake, Mining Area ou Herbal Garden)"
 
-msgid "Gangs, in &order (the bot goes to each in turn):"
-msgstr "Gangs, dans l'&ordre (le bot va dans chacun tour à tour) :"
+msgid "Gangs, in or&der (the bot goes to each in turn):"
+msgstr "Gangs, dans l'or&dre (le bot va dans chacun tour à tour) :"
 
 msgid "Gathe&ring"
 msgstr "&Récolte"
@@ -2732,6 +2732,10 @@ msgstr "Les parcourir une fois, puis terminer"
 
 msgid "Go to a &cell on the map"
 msgstr "Aller à une &case de la carte"
+
+msgid "Go to the &highest-level area first (the list's order otherwise)"
+msgstr ""
+"Aller d'abord à la zone de plus &haut niveau (sinon l'ordre de la liste)"
 
 msgid "Go to town with the hearthstone, heal and come back (while farming)"
 msgstr ""
@@ -6617,6 +6621,17 @@ msgstr ""
 msgid "Vitality is used up for today"
 msgstr "Vitality épuisée pour aujourd'hui"
 
+msgid "Vitality is used up for today - no gang's area"
+msgstr "la Vitality du jour est épuisée : pas de zone de gang"
+
+msgid "Vitality is used up for today - not setting out"
+msgstr "la Vitality du jour est épuisée : pas de départ"
+
+msgid ""
+"Vitality {n}: not enough for the whole half hour in the gang's area (about {need})"
+msgstr ""
+"Vitality {n} : pas assez pour toute la demi-heure dans la zone du gang (environ {need})"
+
 msgid "Voice message sent to {where} in {n} parts."
 msgstr "Message vocal envoyé à {where} en {n} morceaux."
 
@@ -7773,6 +7788,9 @@ msgstr "impossible de régler une phrase : {why}"
 msgid "couldn't set the mode to {mode} with the {key} key"
 msgstr "impossible de régler le mode sur {mode} avec la touche {key}"
 
+msgid "couldn't start {skill} from the bag's Profession skills panel"
+msgstr "impossible de lancer {skill} depuis le panneau Profession skills du sac"
+
 msgid "couldn't stay on guard either: {err}"
 msgstr "impossible aussi de rester en garde : {err}"
 
@@ -8151,6 +8169,9 @@ msgstr "don au gang"
 
 msgid "gang map"
 msgstr "carte de gang"
+
+msgid "gangs' areas, highest level first: {gangs}"
+msgstr "zones des gangs, le plus haut niveau d'abord : {gangs}"
 
 msgid "gathered at {place}"
 msgstr "récolte faite à {place}"
@@ -9857,6 +9878,14 @@ msgstr "toujours cassé après la réparation : {items}"
 msgid "still dead - the after-farming list is left out"
 msgstr "toujours mort - la liste d'après le farming est sautée"
 
+msgid "still in the gang's area after {n} minutes - leaving it"
+msgstr "toujours dans la zone du gang après {n} minutes : on en sort"
+
+msgid ""
+"still in the gang's area after {n} minutes and its way out didn't take us"
+msgstr ""
+"toujours dans la zone du gang après {n} minutes, et sa sortie ne nous a pas fait sortir"
+
 msgid ""
 "still in {map} after {h} hours - the game hasn't moved us out; leave it yourself"
 msgstr ""
@@ -10568,9 +10597,6 @@ msgid ""
 msgstr ""
 "le jeu n'a pas affiché le prix de 5000 de contribution, donc rien n'a été confirmé"
 
-msgid "the game didn't start {skill} in the gang's area"
-msgstr "le jeu n'a pas lancé {skill} dans la zone du gang"
-
 msgid "the game didn't take the construction report"
 msgstr "le jeu n'a pas accepté le rapport de construction"
 
@@ -10738,6 +10764,9 @@ msgstr ""
 msgid "the gang has no {npc}"
 msgstr "le gang n'a pas de {npc}"
 
+msgid "the gang has no {npc} (seen {day})"
+msgstr "le gang n'a pas de {npc} (vu le {day})"
+
 msgid "the gang's area costs {fee} arnebia, more than your limit of {max}"
 msgstr "la zone du gang coûte {fee} arnebia, plus que votre limite de {max}"
 
@@ -10747,6 +10776,9 @@ msgstr "la zone du gang a refusé l'entrée : {why}"
 msgid "the gang's area is under your {least}% saturation ({about})"
 msgstr ""
 "la zone du gang est sous votre seuil de {least} % de saturation ({about})"
+
+msgid "the gang's area is under your {least}% saturation ({sat}%)"
+msgstr "la zone du gang est sous votre saturation de {least} % ({sat} %)"
 
 msgid "the gang's area we were in"
 msgstr "la zone de gang où l'on était"
@@ -11256,6 +11288,9 @@ msgid ""
 "the {npc} didn't take me for free - check that your VIP is still active. Paying the fares for the rest of this run"
 msgstr ""
 "{npc} ne m'a pas emmené gratuitement - vérifier que votre VIP est toujours actif. Trajets payants pour le reste de cette partie"
+
+msgid "the {npc} didn't take us out - asking once more"
+msgstr "le {npc} ne nous a pas fait sortir : nouvelle demande"
 
 msgid "the {npc} has no Fire entry"
 msgstr "{npc} n'a pas d'entrée Fire"
@@ -11901,6 +11936,9 @@ msgstr "{gang}, highland {n}"
 msgid "{gang}: already today ({note})"
 msgstr "{gang} : déjà fait aujourd'hui ({note})"
 
+msgid "{gang}: the area we were in"
+msgstr "{gang} : la zone où l'on était"
+
 msgid "{gang}: {about}"
 msgstr "{gang} : {about}"
 
@@ -12055,6 +12093,9 @@ msgstr "{map} : sortie par notre coffre au trésor"
 
 msgid "{map}: leaving through the Action menu"
 msgstr "{map} : sortie par le menu Action"
+
+msgid "{map}: leaving through the {npc}"
+msgstr "{map} : sortie par le {npc}"
 
 msgid "{map}: taking the {npc} to {dest}"
 msgstr "{map} : {npc} vers {dest}"
@@ -12680,6 +12721,11 @@ msgstr ""
 msgid "{skill} doesn't list {place} for this character"
 msgstr "{skill} ne propose pas {place} pour ce personnage"
 
+msgid ""
+"{skill} doesn't start in the gang's area - trying again every {n} seconds until its half hour ends"
+msgstr ""
+"{skill} ne démarre pas dans la zone du gang : nouvel essai toutes les {n} secondes jusqu'à la fin de la demi-heure"
+
 msgid "{skill} for a long walk"
 msgstr "{skill} pour une longue marche"
 
@@ -12930,6 +12976,9 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgid "Couldn't set the quick phrase on {key}."
 #~ msgstr "Impossible de placer la phrase rapide sur {key}."
 
+#~ msgid "Gangs, in &order (the bot goes to each in turn):"
+#~ msgstr "Gangs, dans l'&ordre (le bot va dans chacun tour à tour) :"
+
 #~ msgid "Gem Maker, Equipment Enhancer and chores"
 #~ msgstr "Gem Maker, Equipment Enhancer et tâches"
 
@@ -13011,6 +13060,9 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ "survey cities, survey all, survey everything, survey here, or survey <map>"
 #~ msgstr ""
 #~ "survey cities, survey all, survey everything, survey here ou survey <map>"
+
+#~ msgid "the game didn't start {skill} in the gang's area"
+#~ msgstr "le jeu n'a pas lancé {skill} dans la zone du gang"
 
 #~ msgid "the game said nothing - look in the bag"
 #~ msgstr "le jeu n'a rien dit - vérifiez le sac"

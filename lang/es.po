@@ -2602,8 +2602,8 @@ msgid "Gangs' production areas (a Lake, Mining Area or Herbal Garden)"
 msgstr ""
 "Zonas de producción de las pandillas (un lago, una zona minera o un jardín de hierbas)"
 
-msgid "Gangs, in &order (the bot goes to each in turn):"
-msgstr "Pandillas, en &orden (el bot va a cada una por turno):"
+msgid "Gangs, in or&der (the bot goes to each in turn):"
+msgstr "Pandillas, en or&den (el bot va a cada una por turno):"
 
 msgid "Gathe&ring"
 msgstr "&Recolección"
@@ -2698,6 +2698,9 @@ msgstr "Recorrerlos una vez y terminar"
 
 msgid "Go to a &cell on the map"
 msgstr "Ir a una &celda del mapa"
+
+msgid "Go to the &highest-level area first (the list's order otherwise)"
+msgstr ""
 
 msgid "Go to town with the hearthstone, heal and come back (while farming)"
 msgstr ""
@@ -6486,6 +6489,16 @@ msgstr ""
 msgid "Vitality is used up for today"
 msgstr "La vitalidad se agotó por hoy"
 
+msgid "Vitality is used up for today - no gang's area"
+msgstr ""
+
+msgid "Vitality is used up for today - not setting out"
+msgstr ""
+
+msgid ""
+"Vitality {n}: not enough for the whole half hour in the gang's area (about {need})"
+msgstr ""
+
 msgid "Voice message sent to {where} in {n} parts."
 msgstr "Mensaje de voz enviado a {where} en {n} partes."
 
@@ -7613,6 +7626,9 @@ msgstr "no se pudo fijar una frase: {why}"
 msgid "couldn't set the mode to {mode} with the {key} key"
 msgstr "no se pudo fijar el modo {mode} con la tecla {key}"
 
+msgid "couldn't start {skill} from the bag's Profession skills panel"
+msgstr ""
+
 msgid "couldn't stay on guard either: {err}"
 msgstr "tampoco se pudo mantener la guardia: {err}"
 
@@ -7979,6 +7995,9 @@ msgstr "donación a la pandilla"
 
 msgid "gang map"
 msgstr "mapa de la pandilla"
+
+msgid "gangs' areas, highest level first: {gangs}"
+msgstr ""
 
 msgid "gathered at {place}"
 msgstr "recolectado en {place}"
@@ -9664,6 +9683,13 @@ msgstr "sigue roto tras la reparación: {items}"
 msgid "still dead - the after-farming list is left out"
 msgstr ""
 
+msgid "still in the gang's area after {n} minutes - leaving it"
+msgstr ""
+
+msgid ""
+"still in the gang's area after {n} minutes and its way out didn't take us"
+msgstr ""
+
 msgid ""
 "still in {map} after {h} hours - the game hasn't moved us out; leave it yourself"
 msgstr ""
@@ -10353,9 +10379,6 @@ msgid ""
 "the game didn't show the 5000 contribution price, so nothing was confirmed"
 msgstr ""
 
-msgid "the game didn't start {skill} in the gang's area"
-msgstr "el juego no inició {skill} en la zona de la pandilla"
-
 msgid "the game didn't take the construction report"
 msgstr ""
 
@@ -10519,6 +10542,9 @@ msgstr ""
 msgid "the gang has no {npc}"
 msgstr "la pandilla no tiene {npc}"
 
+msgid "the gang has no {npc} (seen {day})"
+msgstr ""
+
 msgid "the gang's area costs {fee} arnebia, more than your limit of {max}"
 msgstr "la zona de la pandilla cuesta {fee} arnebia, más que tu límite de {max}"
 
@@ -10526,6 +10552,9 @@ msgid "the gang's area didn't let us in: {why}"
 msgstr "la zona de la pandilla no nos dejó entrar: {why}"
 
 msgid "the gang's area is under your {least}% saturation ({about})"
+msgstr ""
+
+msgid "the gang's area is under your {least}% saturation ({sat}%)"
 msgstr ""
 
 msgid "the gang's area we were in"
@@ -11023,6 +11052,9 @@ msgid ""
 "the {npc} didn't take me for free - check that your VIP is still active. Paying the fares for the rest of this run"
 msgstr ""
 "el {npc} no me llevó gratis: comprueba que tu VIP siga activo. Se pagan los pasajes el resto de esta ejecución"
+
+msgid "the {npc} didn't take us out - asking once more"
+msgstr ""
 
 msgid "the {npc} has no Fire entry"
 msgstr ""
@@ -11654,6 +11686,9 @@ msgstr ""
 msgid "{gang}: already today ({note})"
 msgstr "{gang}: ya hoy ({note})"
 
+msgid "{gang}: the area we were in"
+msgstr ""
+
 msgid "{gang}: {about}"
 msgstr "{gang}: {about}"
 
@@ -11808,6 +11843,9 @@ msgstr ""
 
 msgid "{map}: leaving through the Action menu"
 msgstr "{map}: saliendo por el menú de acción"
+
+msgid "{map}: leaving through the {npc}"
+msgstr ""
 
 msgid "{map}: taking the {npc} to {dest}"
 msgstr "{map}: tomando el {npc} hacia {dest}"
@@ -12416,6 +12454,10 @@ msgstr ""
 msgid "{skill} doesn't list {place} for this character"
 msgstr "{skill} no lista {place} para este personaje"
 
+msgid ""
+"{skill} doesn't start in the gang's area - trying again every {n} seconds until its half hour ends"
+msgstr ""
+
 msgid "{skill} for a long walk"
 msgstr ""
 
@@ -12662,6 +12704,9 @@ msgstr "{w} por {h} casillas, {n} salidas."
 #~ msgid "Couldn't set the quick phrase on {key}."
 #~ msgstr "No se pudo poner la frase rápida en {key}."
 
+#~ msgid "Gangs, in &order (the bot goes to each in turn):"
+#~ msgstr "Pandillas, en &orden (el bot va a cada una por turno):"
+
 #~ msgid "Gem Maker, Equipment Enhancer and chores"
 #~ msgstr "Creador de gemas, Mejorador de equipo y tareas"
 
@@ -12762,6 +12807,9 @@ msgstr "{w} por {h} casillas, {n} salidas."
 #~ "survey cities, survey all, survey everything, survey here, or survey <map>"
 #~ msgstr ""
 #~ "survey cities, survey all, survey everything, survey here o survey <mapa>"
+
+#~ msgid "the game didn't start {skill} in the gang's area"
+#~ msgstr "el juego no inició {skill} en la zona de la pandilla"
 
 #~ msgid "the game said nothing about {item} - look in the bag"
 #~ msgstr "el juego no dijo nada sobre {item} - mira en la bolsa"

@@ -668,6 +668,8 @@ class TravelMixin(Parts):
         mid = self.map_id()
         if travel.gang_exit(mid) is not None:
             return self.leave_here()
+        if mid in travel.GANG_AREAS:
+            return self._leave_gang_area(mid)
         if self._open_own_chest(mid):
             return True
         self.log(_("{map}: leaving through the Action menu", map=atlas.label(mid)))
@@ -688,6 +690,38 @@ class TravelMixin(Parts):
         if not ok:
             self.close_dialogs()
         return ok
+
+    GANG_AREA_ASKS = 3          # the circle asked this many times (an NPC's menu sometimes doesn't come)
+
+    def _leave_gang_area(self, mid: int) -> bool:
+        """Out of a gang's production area through its Teleportation circle (travel.GANG_AREAS): its
+        menu's "Return to Main mansion", then Confirm. True once the map changed (the half hour ending
+        meanwhile counts too)."""
+        self.log(_("{map}: leaving through the {npc}", map=atlas.label(mid), npc=travel.GANG_AREA_EXIT))
+        try:
+            for attempt in range(self.GANG_AREA_ASKS):
+                self.close_dialogs()
+                if self.map_id() != mid:
+                    return True
+                if not self.talk(travel.GANG_AREA_EXIT):
+                    if getattr(self, "talk_problem", None) == "not found":
+                        break               # not in sight: asking again finds nothing more
+                    continue
+                self.wait_dialog(3.0)
+                if self.choose(travel.GANG_AREA_RETURN) is not None:
+                    for _i in range(2):     # "Are you sure you want to Return to Main mansion?"
+                        d = self.wait_dialog(1.5)
+                        if self.map_id() != mid or not d or self.find_entry(d.get("top"), CONFIRM) is None:
+                            break
+                        self.choose(CONFIRM)
+                    if self.wait_map_change(mid, 10):
+                        return True
+                if attempt + 1 < self.GANG_AREA_ASKS:
+                    self.log(_("the {npc} didn't take us out - asking once more", npc=travel.GANG_AREA_EXIT))
+            self.close_dialogs()
+            return self.map_id() != mid
+        finally:
+            self.set_modes()                # talk() left the target key on NPCs
 
     CHEST_EXIT = r"open the treasure chest and return"
 

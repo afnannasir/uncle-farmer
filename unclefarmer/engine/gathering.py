@@ -13,8 +13,10 @@ What the game says about it (its help pages and texts, and sessions logged in th
     vitality"); more Vitality costs diamonds, which the bot never spends.
   - The gang's production area (Lake, Mining Area, Herbal Garden): its entrance stands in the
     inner hall ("lake of the gang; level 3; saturation 99.9%", "Entry costs 0 arnebia", "Enter"),
-    one entry a day for a fee the gang sets; after 30 minutes the game puts the player back
-    outside. The higher its level and saturation (best above 50%), the more it gives.
+    one entry a day for a fee the gang sets (members enter free, from either hall); after 30 minutes
+    the game puts the player back in the city beside the Gang Entrance, and its Teleportation circle
+    takes them out sooner, into the base's outer hall. Its level (1 to 5) and its saturation (100%
+    the most) make what it gives; its half hour takes about half the day's Vitality (53 of 100).
   - Buyers: the Aquaculture, Ore and Herb Buyers in the capitals (town.sell_collection).
 
 Places: gangs' areas first, each once a game day, in the player's order - our own gang's and other
@@ -29,14 +31,16 @@ rank rises.
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import math
 import os
 import re
 from collections.abc import Generator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Any
 
-from .. import atlas, jsonio as json, paths
+from .. import atlas, daily, jsonio as json, paths, travel
 from ..i18n import N_, _
 from . import beasts, chores, crafting, pets, town
 from .bot import Bot, CONFIRM, Respawned, Stopped
@@ -54,7 +58,7 @@ RANKS = (N_("Newbie"), N_("Oldhand"), N_("Elite"), N_("Expert"), N_("Master"), N
 # gang to gang; where their entrances stand doesn't (every base has the same layout).
 AREA_SPOTS = ((2, 40), (79, 40), (2, 80), (79, 80))
 HALLS_MEET = 60                               # the inner hall is y < 60, the outer y > 60
-GANG_AREAS = range(4201, 4224)                # the production areas' maps: mine valleys, gardens, lakes
+GANG_AREAS = travel.GANG_AREAS                # the production areas' maps: mine valleys, gardens, lakes
 PANEL = 6                 # the bag's Profession skills panel
 START_WAIT = 6.0          # seconds a start has to bring its first cast
 QUIET = 9.0               # no cast of ours for this long (the game casts every ~2 s): it stopped
@@ -62,6 +66,10 @@ LOOK = 1.0                # seconds between looks while gathering
 STARTS = 3                # starts in a row that bring no cast: the place doesn't take us
 LEFT_MOST = 5             # times the character may be moved off the place (deaths...) in one run
 STILL_GOING = 4000        # ms: a cast of ours this recent means the skill is still going (don't touch it)
+RETRY_INSIDE = 30.0       # a gang's area: seconds between starts once STARTS of them brought nothing
+AREA_MOST = 45 * 60.0     # seconds in a gang's area at most: its half hour ends well before
+HALF_HOUR_VITALITY = 53   # Vitality a gang area's half hour takes, about (said by a player, 2026-12-11)
+RECHECK_DAYS = 7          # a gang found without an area: looked at again after this many days
 GANG_DONE = "_gang_area"  # today's gang area visit in the chores' done list
 VITALITY = re.compile(r"lack of vitality", re.I)
 OVERWEIGHT = re.compile(r"overweight", re.I)
@@ -71,7 +79,8 @@ DEFAULTS: dict[str, Any] = {
     "gang": True,             # gangs' production areas first, each once a game day
     "gangs": [""],            # ... these, in order: "" our own gang, else a gang's name
     "gang_fee_max": 20000,    # ... for an entry fee of at most this
-    "gang_min_saturation": 0,  # ... and a saturation of at least this percent
+    "gang_min_saturation": 80,  # ... and a saturation of at least this percent (100: the most it gives)
+    "gang_prefer_level": False,  # ... the highest-level area first (the list's order otherwise, and on a tie)
     "outside": True,          # outside places (after the gang's area, or without one)
     "place": "",              # "": the best for the character; else a place's name
     "places": [],             # the player's own: {"name", "skill", "map", "x", "y"}
@@ -85,6 +94,7 @@ DEFAULTS: dict[str, Any] = {
     "when_full": "sell",      # the bag full outside: "sell" and come back, or "stop"
     "free_load": 1000,        # before setting out: less room left than this (load) is a full bag
     "refused": {},            # place key -> the rank the game didn't let us gather there at
+    "areas": {},              # "<gang>|<skill>" -> {"level", "seen"} or {"none": day}: the gangs' areas as read
 }
 
 
@@ -253,17 +263,25 @@ def bag_load(b: Bot, force: bool = False) -> tuple[int, int] | None:
     return None
 
 
-def bag_full(b: Bot) -> bool:
-    """Full while gathering: past the profile's bag_full_at percent (the game's own "overweight"
-    ends it too)."""
+def bag_full(b: Bot, at: float | None = None) -> bool:
+    """Full while gathering: past the profile's bag_full_at percent, or past `at` (the game's own
+    "overweight" ends it too)."""
     got = bag_load(b)
-    return got is not None and 100.0 * got[0] / got[1] >= b.p.get("bag_full_at", 100)
+    limit = b.p.get("bag_full_at", 100) if at is None else at
+    return got is not None and 100.0 * got[0] / got[1] >= limit
 
 
 def vitality(b: Bot, force: bool = False) -> float | None:
     """The Vitality left, from the character sheet (agent 50: "Vitality 44.7"); None when unknown."""
     v = (b.refresh_sheet(force=force) or {}).get("vitality")
     return float(v) if v is not None and v >= 0 else None
+
+
+def used_up(b: Bot) -> bool:
+    """The sheet says Vitality is down to nothing: the game would only say "lack of vitality" (a
+    sheet that shows no Vitality, an older agent's, is no proof)."""
+    v = vitality(b, force=True)
+    return v is not None and v <= 0
 
 
 def vitality_kept(b: Bot, cfg: dict[str, Any], force: bool = False) -> float | None:
@@ -353,35 +371,34 @@ def gather_here(b: Bot, cfg: dict[str, Any], skill: str, place: dict[str, Any] |
     moment, as our own potions do: it is started again when the casts stop.
     Returns why it ended: "vitality", "kept" (outside, down to the player's Vitality mark), "full",
     "time", "left" (we are on another map: the gang's half hour is over, or we died), "refused"
-    (the game never started it here) or "lost" (pushed off the place and couldn't walk back)."""
+    (outside: the game never started it here), "unstarted" (outside: the bot itself couldn't start it
+    from the bag - no fault of the place), "lost" (pushed off the place and couldn't walk back) or
+    "stuck" (still in a gang's area after AREA_MOST seconds). In a gang's area the game always lets
+    the skill work: a start that brings nothing is tried again every RETRY_INSIDE seconds instead of
+    giving up the half hour bought."""
     mid = b.map_id()
     said_from = _ms(b)
     seen_from = said_from - STILL_GOING    # a skill still going (a run taken up again) is left alone
     last_cast = None
-    tries, tried_at = 0, -math.inf
+    starts = _Starts()
     casts = 0
     acted = actions(b)
+    began = b.clock.time()
     b.log(_("{skill} at {where}", skill=_(skill), where=place["label"] if place else atlas.label(mid)))
     while True:
         b.check()
         now = b.clock.time()
-        if end_at is not None and now >= end_at:
-            return "time"
-        if b.map_id() != mid:
-            return "left"
-        snap = b.snap()
-        if place is not None or snap["self"].get("hp", 1) <= 0:
-            b.look_after(snap["self"])    # outside: potions and heals as in any fight; a death anywhere
-        if place is not None:
-            pets.keep_out(b)              # outside: the pet out, as on a farm, to help with what comes
-            pets.look_after(b, snap)
+        why = _over(b, mid, place, now, began, end_at)
+        if why:
+            return why
+        snap = _tend(b, place)
         why = _stop_reason(b, cfg, place, said_from)
         said_from = _ms(b)
         if why:
             return why
         if place is not None and b.attackers():   # at us or at our pet
             b.fight_back()
-            last_cast, tries = None, 0
+            last_cast, starts.tries = None, 0
             if not _back_to(b, place):
                 return "lost"
             continue
@@ -390,37 +407,100 @@ def gather_here(b: Bot, cfg: dict[str, Any], skill: str, place: dict[str, Any] |
         if got:
             casts += len(got)
             b.gather_casts = getattr(b, "gather_casts", 0) + len(got)
-            last_cast, tries = now, 0
+            last_cast = now
+            starts.cast()
         if actions(b) != acted:
             # we did something in the game (a potion, the pet, a fight): that stopped the skill, so
             # it starts again now instead of after QUIET seconds of nothing gathered - and a start
             # cut short this way isn't the place refusing us
             if last_cast is not None:
                 b.log(_("{skill} stopped by what the bot just did - starting it again", skill=_(skill)))
-            last_cast, tries, tried_at = None, 0, -math.inf
-        if (last_cast is None or now - last_cast > QUIET) and now - tried_at > START_WAIT:
-            if tries >= STARTS:
-                return "refused"
-            tries += 1
-            tried_at = now
+            last_cast, starts.tries, starts.at = None, 0, -math.inf
+        if starts.due(now, last_cast):
+            why = starts.given_up(b, skill, place is None)
+            if why:
+                return why
             if casts and last_cast is not None:
                 b.log(_("{skill} stopped - starting it again", skill=_(skill)))
-            start(b, skill)
+            starts.press(b, skill, now)
             acted = actions(b)            # our own start's keys are no stop
             continue
         acted = actions(b)
         b.sleep(LOOK)
 
 
+@dataclass
+class _Starts:
+    """The starts of one gather_here: those the game took that brought no cast (tries: the place's
+    answer), and those of ours that never got the game's question (fails: the bag's panel, a menu
+    that didn't come - nothing about the place). gap: the seconds between two starts."""
+    tries: int = 0
+    fails: int = 0
+    at: float = -math.inf
+    gap: float = START_WAIT
+
+    def cast(self) -> None:
+        self.tries, self.fails, self.gap = 0, 0, START_WAIT
+
+    def due(self, now: float, last_cast: float | None) -> bool:
+        return (last_cast is None or now - last_cast > QUIET) and now - self.at > self.gap
+
+    def given_up(self, b: Bot, skill: str, inside: bool) -> str | None:
+        """Outside, STARTS of either kind end it ("refused" / "unstarted"); in a gang's area, where the
+        game always lets the skill work, it goes on, a start every RETRY_INSIDE seconds."""
+        if self.tries < STARTS and self.fails < STARTS:
+            return None
+        if not inside:
+            return "refused" if self.tries >= STARTS else "unstarted"
+        if self.gap != RETRY_INSIDE:
+            b.log(_("{skill} doesn't start in the gang's area - trying again every {n} seconds "
+                    "until its half hour ends", skill=_(skill), n=int(RETRY_INSIDE)), speak=True)
+        self.tries, self.fails, self.gap = 0, 0, RETRY_INSIDE
+        return None
+
+    def press(self, b: Bot, skill: str, now: float) -> None:
+        self.at = now
+        if start(b, skill):
+            self.tries += 1
+        else:
+            self.fails += 1
+
+
+def _over(b: Bot, mid: int, place: dict[str, Any] | None, now: float, began: float,
+          end_at: float | None) -> str | None:
+    """The time, the map or a gang area's longest stay ending gathering now."""
+    if end_at is not None and now >= end_at:
+        return "time"
+    if b.map_id() != mid:
+        return "left"
+    if place is None and now - began >= AREA_MOST:
+        return "stuck"
+    return None
+
+
+def _tend(b: Bot, place: dict[str, Any] | None) -> dict[str, Any]:
+    """Outside: potions and heals as in any fight, the pet out and looked after (it helps with what
+    comes); in a gang's area only a death is seen to. The snapshot read."""
+    snap = b.snap()
+    if place is not None or snap["self"].get("hp", 1) <= 0:
+        b.look_after(snap["self"])
+    if place is not None:
+        pets.keep_out(b)
+        pets.look_after(b, snap)
+    return snap
+
+
 def _stop_reason(b: Bot, cfg: dict[str, Any], place: dict[str, Any] | None, said_from: int) -> str | None:
     """What ends gathering now, if anything: the game saying Vitality ran out or the bag is too
-    heavy (since said_from), the bag past bag_full_at, or - outside - the Vitality the player keeps."""
+    heavy (since said_from), the bag past bag_full_at (in a gang's area only a bag at its whole load:
+    leaving there gives up the rest of the half hour bought, and the skill goes on until "overweight"),
+    or - outside - the Vitality the player keeps."""
     for line in said(b, said_from):
         if VITALITY.search(line):
             return "vitality"
         if OVERWEIGHT.search(line):
             return "full"
-    if bag_full(b):
+    if bag_full(b, None if place is not None else 100):
         return "full"
     if place is not None and vitality_kept(b, cfg) is not None:
         return "kept"
@@ -498,12 +578,114 @@ def too_dear_today(b: Bot, cfg: dict[str, Any], gang: str, skill: str) -> str | 
     return _("the gang's area costs {fee} arnebia, more than your limit of {max}", fee=fee, max=limit)
 
 
+def _day(b: Bot) -> dict[str, Any]:
+    return chores.done_today(chores.who(b))
+
+
+def _put_day(b: Bot, key: str, value: object) -> None:
+    try:
+        chores.put(chores.who(b), key, value)
+    except OSError:
+        pass                      # (not kept: the next run reads it again)
+
+
+def _thin_key(gang: str, skill: str) -> str:
+    """A gang's area found under the player's saturation, in the day list (as a fee above the limit)."""
+    return "_gang_saturation:%s:%s" % (gang.lower(), skill.lower())
+
+
+def too_thin_today(b: Bot, cfg: dict[str, Any], gang: str, skill: str) -> str | None:
+    """Why this gang's area is left today: found under the player's saturation, the minimum not changed since."""
+    seen: object = _day(b).get(_thin_key(gang, skill))
+    if not json.is_object(seen):
+        return None
+    sat, least = seen.get("saturation"), float(cfg.get("gang_min_saturation", 0))
+    if seen.get("least") != least or not isinstance(sat, (int, float)) or sat >= least:
+        return None
+    return _("the gang's area is under your {least}% saturation ({sat}%)", least=f"{least:g}", sat=f"{sat:g}")
+
+
+MISSES = 2                # a gang the Gang Entrance's lists didn't have this many times today: left for the day
+
+
+def _missing_key(gang: str) -> str:
+    return "_gang_missing:%s" % gang.lower()
+
+
+def missing_today(b: Bot, gang: str) -> str | None:
+    """Why a gang by name is left today: the Gang Entrance's lists didn't have it MISSES times (a list
+    page that didn't come once is no proof, a name that isn't there twice is)."""
+    if not gang:
+        return None
+    n: object = _day(b).get(_missing_key(gang))
+    if not isinstance(n, int) or n < MISSES:
+        return None
+    return _("the Gang Entrance lists no gang called {gang}", gang=gang)
+
+
+def _area_key(gang: str, skill: str) -> str:
+    return "%s|%s" % (gang.lower(), skill)
+
+
+def _areas(cfg: dict[str, Any]) -> dict[str, Any]:
+    areas: object = cfg.get("areas")
+    return dict(areas) if json.is_object(areas) else {}
+
+
+def _learn_area(b: Bot, cfg: dict[str, Any], gang: str, skill: str, row: dict[str, Any]) -> None:
+    """Keep what a gang's area entrance said (its level, or that the gang has none for the skill) in the
+    profile, for the next days: a level changes only when the gang builds its area up."""
+    areas = _areas(cfg)
+    row = dict(row, seen=daily.game_day())
+    if areas.get(_area_key(gang, skill)) == row:
+        return
+    areas[_area_key(gang, skill)] = row
+    cfg["areas"] = areas          # a new dict: never the one DEFAULTS made
+    _save(b, cfg)
+
+
+def _days_since(day: object) -> float:
+    try:
+        then = dt.date.fromisoformat(str(day))
+        return (dt.date.fromisoformat(daily.game_day()) - then).days
+    except ValueError:
+        return math.inf
+
+
+def known_area(cfg: dict[str, Any], gang: str, skill: str) -> dict[str, Any] | None:
+    """What was last read at this gang's area entrance for the skill, while still fresh (RECHECK_DAYS)."""
+    row: object = _areas(cfg).get(_area_key(gang, skill))
+    if not json.is_object(row) or _days_since(row.get("seen")) >= RECHECK_DAYS:
+        return None
+    return row
+
+
+def no_area(cfg: dict[str, Any], gang: str, skill: str) -> str | None:
+    """Why this gang is left: it was found without an area for the skill, a few days ago at most."""
+    row = known_area(cfg, gang, skill)
+    none: object = (row or {}).get("none")
+    if row is None or not isinstance(none, int) or none < MISSES:
+        return None             # (seen once is no proof: an entrance not seen in time is no area missing)
+    return _("the gang has no {npc} (seen {day})", npc=SKILLS[skill]["entrance"], day=row.get("seen"))
+
+
+def skip_today(b: Bot, cfg: dict[str, Any], gang: str, skill: str) -> str | None:
+    """Why this gang's area isn't walked to now, read before anything is done for it (a sale first
+    included): a fee or a saturation found earlier today, a gang no list had, a gang without the area."""
+    return (too_dear_today(b, cfg, gang, skill) or too_thin_today(b, cfg, gang, skill)
+            or missing_today(b, gang) or no_area(cfg, gang, skill))
+
+
 def _into_gang(b: Bot, gang: str) -> None:
     """Into a gang's base where its production area entrances stand (both halls have them): our own
     gang's inner hall, or the gang named `gang`, found by name at the Gang Entrance ("Allied gangs",
     then "all gangs"), which takes us straight into its outer hall - the only one open to those who
-    aren't its members. Already in that gang's base: we stay."""
+    aren't its members. Already in that gang's base: we stay - our own gang's outer hall too, when we
+    know it is ours (its members go in from either hall, seen 2026-12-11)."""
     if not gang:
+        mine = crafting.own_gang(b)
+        if mine and crafting.same_name(crafting.base_gang(b), mine):
+            return
         chores.inner_hall(b)
         return
     if crafting.same_name(crafting.base_gang(b), gang):
@@ -511,7 +693,11 @@ def _into_gang(b: Bot, gang: str) -> None:
     b.close_dialogs()
     town.visit(b, "gang_entrance")
     mid = b.map_id()        # before the pick: choosing another gang can take us straight into its base
+    listed = b.find_entry(b.dialog().get("top"), crafting.GANG_LISTS[1]) is not None
     if not crafting.pick_at_entrance(b, gang):
+        if listed:          # the lists were there and didn't have it (not a menu that never came)
+            n: object = _day(b).get(_missing_key(gang))
+            _put_day(b, _missing_key(gang), (n if isinstance(n, int) else 0) + 1)
         raise Stopped(_("the Gang Entrance lists no gang called {gang}", gang=gang))
     d = None if b.map_id() != mid else b.wait_dialog(2.0)
     # (never "inner hall": the Gang Entrance's is ours)
@@ -560,6 +746,12 @@ def gang_area(b: Bot, cfg: dict[str, Any], skill: str, check_only: bool = False,
     _into_gang(b, gang)
     cell = _entrance(b, cfg, name)
     if cell is None:
+        seen = known_area(cfg, gang, skill) or {}
+        before = seen.get("none")
+        count = before if isinstance(before, int) else 0
+        if seen.get("seen") != daily.game_day() or not count:
+            count += 1                    # once a game day at most (a Check only and a run the same day: once)
+        _learn_area(b, cfg, gang, skill, {"none": count})
         return False, _("the gang has no {npc}", npc=name), True
     if not check_only and b.approach(name, cell) is not None:
         # off the fusion beast here, beside the entrance: inside, the seconds it takes would come out
@@ -578,9 +770,12 @@ def gang_area(b: Bot, cfg: dict[str, Any], skill: str, check_only: bool = False,
         b.note_dialog(b.dialog(), "gang area entrance")
         b.close_dialogs()
         return False, _("the {npc} offers no way in ({about})", npc=name, about=about), True
+    if area:
+        _learn_area(b, cfg, gang, skill, {"level": int(area.group(1))})
     least = float(cfg.get("gang_min_saturation", 0))
     if area and float(area.group(2)) < least:
         b.close_dialogs()
+        _put_day(b, _thin_key(gang, skill), {"saturation": float(area.group(2)), "least": least})
         return False, _("the gang's area is under your {least}% saturation ({about})",
                         least=f"{least:g}", about=about), False
     if check_only:
@@ -720,10 +915,14 @@ def run(b: Bot, cfg: dict[str, Any], check_only: bool = False) -> list[str]:
         # the run starts (or is taken up again) inside a gang's area: the rest of its half hour is
         # gathered here, not walked away from (a login again always stops the skill: started anew)
         b.log(_("already in a gang's area: {skill} here until its half hour ends", skill=_(skill)), speak=True)
+        _mark_area_we_are_in(b, cfg)
         why = _inside(b, cfg, skill, end_at)
         notes.append(_("the gang's area we were in"))
         why = why if why in ("vitality", "time") else ""
-    for gang in (_available_gangs(b, cfg) if why not in ("vitality", "time") else []):
+    planned = [gang for gang in _available_gangs(b, cfg) if not gang_done_today(b, gang)]
+    if len(planned) > 1 and why not in ("vitality", "time") and cfg.get("gang_prefer_level") and not used_up(b):
+        planned = _by_level(b, cfg, skill, planned)       # (no walk to read levels with no Vitality to use)
+    for gang in (planned if why not in ("vitality", "time") else []):
         if gang_done_today(b, gang):
             continue
         why = _gang_round(b, cfg, skill, end_at, notes, gang)
@@ -768,17 +967,26 @@ def going_home(b: Bot) -> bool:
 
 def _gang_round(b: Bot, cfg: dict[str, Any], skill: str, end_at: float | None, notes: list[str],
                 gang: str = "") -> str:
-    """Today's visit to one gang's area. Why it ended ("" when we never got in)."""
+    """Today's visit to one gang's area. Why it ended ("" when we never got in). Whatever already
+    says no (read earlier: a fee, a saturation, no such gang or area; no Vitality left) is looked at
+    before anything is done for it - a sale first included."""
+    skip = skip_today(b, cfg, gang, skill)
+    if skip:                              # (no walk there again only to read it)
+        about = _("{gang}: {about}", gang=gang_name(gang), about=skip)
+        b.log(about)
+        notes.append(about)
+        return ""
+    if used_up(b):
+        b.log(_("Vitality is used up for today - no gang's area"), speak=True)
+        return "vitality"
+    v = vitality(b)
+    if v is not None and v < HALF_HOUR_VITALITY:
+        b.log(_("Vitality {n}: not enough for the whole half hour in the gang's area (about {need})",
+                n=f"{v:g}", need=HALF_HOUR_VITALITY), speak=True)
     if disposes(cfg) and _holding(b, skill):
         _sell(b, cfg, skill)              # the half hour inside can't be left to sell and come back
     if not _room(b, cfg, skill, notes):
         return "full"
-    dear = too_dear_today(b, cfg, gang, skill)
-    if dear:                              # (read earlier today: no walk there again only to read it)
-        about = _("{gang}: {about}", gang=gang_name(gang), about=dear)
-        b.log(about)
-        notes.append(about)
-        return ""
     try:
         entered, about, over = gang_area(b, cfg, skill, gang=gang)
     except Stopped as e:
@@ -810,21 +1018,82 @@ def _inside(b: Bot, cfg: dict[str, Any], skill: str, end_at: float | None) -> st
         except Respawned:
             why = "left"
             break                          # back from a death outside the area: the half hour is lost
-    if why == "refused":
-        b.log(_("the game didn't start {skill} in the gang's area", skill=_(skill)), speak=True)
     if b.map_id() in GANG_AREAS and why not in ("vitality", "time"):
-        # out to sell or to gather outside; with Vitality or the time used up, the half hour ends it
+        # out (through the area's Teleportation circle) to sell or to gather outside; with Vitality or
+        # the time used up we stay, and the way to the buyer, or the run's end, takes us out
         if why == "full":
             b.log(_("the bag is full - leaving the gang's area"), speak=True)
+        elif why == "stuck":
+            b.log(_("still in the gang's area after {n} minutes - leaving it", n=int(AREA_MOST // 60)), speak=True)
         if not b.leave_instance():
-            b.log(_("couldn't leave the gang's area - waiting for its half hour to end"))
-            while b.map_id() in GANG_AREAS:
-                b.check()
-                b.look_after()
-                if b.attackers():
-                    b.fight_back()
-                b.sleep(5.0)
+            b.log(_("couldn't leave the gang's area - waiting for its half hour to end"), speak=True)
+            _wait_out(b)
     return why
+
+
+def _wait_out(b: Bot) -> None:
+    """Wait in a gang's area for the game to put us out (its half hour), AREA_MOST seconds at most."""
+    end = b.clock.time() + AREA_MOST
+    while b.map_id() in GANG_AREAS:
+        b.check()
+        if b.clock.time() >= end:
+            raise Stopped(_("still in the gang's area after {n} minutes and its way out didn't take us",
+                            n=int(AREA_MOST // 60)))
+        b.look_after()
+        b.sleep(5.0)
+
+
+def _area_gang(b: Bot) -> str | None:
+    """The gang whose production area we stand in, by the name the game gives the map ("Riverband
+    industrial mine valley": the gang's name, then the area's); None when the name doesn't tell."""
+    place: object = b.snap().get("map")
+    live = " ".join(str(place.get("name") or "").split()) if json.is_object(place) else ""
+    base = " ".join(atlas.name(b.map_id()).split())
+    if not live or not base or not live.lower().endswith(" " + base.lower()):
+        return None
+    return live[: -len(base)].strip() or None
+
+
+def _mark_area_we_are_in(b: Bot, cfg: dict[str, Any]) -> None:
+    """A run that starts in a gang's area: today's visit there is marked for the gang the map names
+    (our own gang's entry too when it is ours), so the plan doesn't walk to its entrance again."""
+    gang = _area_gang(b)
+    if gang is None:
+        return
+    note = _("{gang}: the area we were in", gang=gang)
+    keys = {_gang_key(g) for g in gangs(cfg) if g and crafting.same_name(g, gang)}
+    if crafting.same_name(crafting.own_gang(b), gang):
+        keys.add(_gang_key(""))
+    for key in sorted(keys):
+        try:
+            chores.mark(chores.who(b), key, note)
+        except OSError:
+            pass                          # (not kept: its entrance says so, at worst)
+
+
+def _by_level(b: Bot, cfg: dict[str, Any], skill: str, planned: list[str]) -> list[str]:
+    """The gangs, highest-level area first (gang_prefer_level), the list's order on a tie. A gang whose
+    area's level isn't known yet is read first (its entrance only, nothing entered)."""
+    for gang in planned:
+        row = known_area(cfg, gang, skill)
+        if (row and ("level" in row or row.get("none"))) or skip_today(b, cfg, gang, skill):
+            continue
+        try:
+            gang_area(b, cfg, skill, check_only=True, gang=gang)
+        except Stopped as e:
+            if b.stop_event.is_set() or getattr(e, "final", False):
+                raise
+            b.log(_("{gang}: {about}", gang=gang_name(gang), about=e))
+        b.close_dialogs()
+
+    def level(gang: str) -> int:
+        lv: object = (known_area(cfg, gang, skill) or {}).get("level")
+        return lv if isinstance(lv, int) else -1
+    ordered = sorted(planned, key=lambda gang: -level(gang))      # (sorted keeps the list's order on a tie)
+    if ordered != planned:
+        b.log(_("gangs' areas, highest level first: {gangs}",
+                gangs=", ".join("%s (%s)" % (gang_name(g), level(g) if level(g) >= 0 else "?") for g in ordered)))
+    return ordered
 
 
 def _room(b: Bot, cfg: dict[str, Any], skill: str, notes: list[str]) -> bool:
@@ -861,6 +1130,9 @@ def _ready(b: Bot, cfg: dict[str, Any], skill: str, notes: list[str], end_at: fl
             return "unsold"
     if not _room(b, cfg, skill, notes):
         return "full"
+    if used_up(b):
+        b.log(_("Vitality is used up for today - not setting out"), speak=True)
+        return "vitality"
     v = vitality_kept(b, cfg, force=True)
     if v is not None:
         b.log(_("Vitality is down to {n}, where you set gathering outside to stop", n=v), speak=True)
@@ -890,15 +1162,10 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
         ready = _ready(b, cfg, skill, notes, end_at)
         if ready:
             return ready
-        try:
-            b.travel(int(p["map"]), (int(p["x"]), int(p["y"])))
-        except Respawned:
-            continue
-        except Stopped as e:
-            if b.stop_event.is_set() or getattr(e, "final", False):
-                raise
-            b.log(_("couldn't get to {place}: {why}", place=p["label"], why=e), speak=True)
+        went = _go_to(b, p)
+        if went == "unreachable":
             unreachable.add(place_key(p))
+        if went:
             continue
         try:
             beasts.off(b)
@@ -909,6 +1176,12 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
             b.log(_("the game doesn't let us gather at {place} - trying another place", place=p["label"]), speak=True)
             refuse(b, cfg, p, rank)
             continue
+        if why == "unstarted":
+            # our own miss, not the place's: no other place would fare better, and nothing is noted against it
+            msg = _("couldn't start {skill} from the bag's Profession skills panel", skill=_(skill))
+            b.log(msg, speak=True)
+            notes.append(msg)
+            return why
         if why in ("left", "lost"):
             left += 1
             if left >= LEFT_MOST:
@@ -926,3 +1199,18 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
             return why
         notes.append(_("gathered at {place}", place=p["label"]))
         return why
+
+
+def _go_to(b: Bot, p: dict[str, Any]) -> str:
+    """The way to an outside place: "" there, "respawned" (died on the way: choose again) or
+    "unreachable" (the way failed, said)."""
+    try:
+        b.travel(int(p["map"]), (int(p["x"]), int(p["y"])))
+    except Respawned:
+        return "respawned"
+    except Stopped as e:
+        if b.stop_event.is_set() or getattr(e, "final", False):
+            raise
+        b.log(_("couldn't get to {place}: {why}", place=p["label"], why=e), speak=True)
+        return "unreachable"
+    return ""

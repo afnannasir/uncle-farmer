@@ -2553,7 +2553,7 @@ msgstr ""
 msgid "Gangs' production areas (a Lake, Mining Area or Herbal Garden)"
 msgstr ""
 
-msgid "Gangs, in &order (the bot goes to each in turn):"
+msgid "Gangs, in or&der (the bot goes to each in turn):"
 msgstr ""
 
 msgid "Gathe&ring"
@@ -2645,6 +2645,9 @@ msgid "Go through them once, then end"
 msgstr ""
 
 msgid "Go to a &cell on the map"
+msgstr ""
+
+msgid "Go to the &highest-level area first (the list's order otherwise)"
 msgstr ""
 
 msgid "Go to town with the hearthstone, heal and come back (while farming)"
@@ -6270,6 +6273,16 @@ msgstr ""
 msgid "Vitality is used up for today"
 msgstr ""
 
+msgid "Vitality is used up for today - no gang's area"
+msgstr ""
+
+msgid "Vitality is used up for today - not setting out"
+msgstr ""
+
+msgid ""
+"Vitality {n}: not enough for the whole half hour in the gang's area (about {need})"
+msgstr ""
+
 msgid "Voice message sent to {where} in {n} parts."
 msgstr ""
 
@@ -7344,6 +7357,9 @@ msgstr ""
 msgid "couldn't set the mode to {mode} with the {key} key"
 msgstr ""
 
+msgid "couldn't start {skill} from the bag's Profession skills panel"
+msgstr ""
+
 msgid "couldn't stay on guard either: {err}"
 msgstr ""
 
@@ -7696,6 +7712,9 @@ msgid "gang donation"
 msgstr ""
 
 msgid "gang map"
+msgstr ""
+
+msgid "gangs' areas, highest level first: {gangs}"
 msgstr ""
 
 msgid "gathered at {place}"
@@ -9313,6 +9332,13 @@ msgstr ""
 msgid "still dead - the after-farming list is left out"
 msgstr ""
 
+msgid "still in the gang's area after {n} minutes - leaving it"
+msgstr ""
+
+msgid ""
+"still in the gang's area after {n} minutes and its way out didn't take us"
+msgstr ""
+
 msgid ""
 "still in {map} after {h} hours - the game hasn't moved us out; leave it yourself"
 msgstr ""
@@ -9978,9 +10004,6 @@ msgid ""
 "the game didn't show the 5000 contribution price, so nothing was confirmed"
 msgstr ""
 
-msgid "the game didn't start {skill} in the gang's area"
-msgstr ""
-
 msgid "the game didn't take the construction report"
 msgstr ""
 
@@ -10135,6 +10158,9 @@ msgstr ""
 msgid "the gang has no {npc}"
 msgstr ""
 
+msgid "the gang has no {npc} (seen {day})"
+msgstr ""
+
 msgid "the gang's area costs {fee} arnebia, more than your limit of {max}"
 msgstr ""
 
@@ -10142,6 +10168,9 @@ msgid "the gang's area didn't let us in: {why}"
 msgstr ""
 
 msgid "the gang's area is under your {least}% saturation ({about})"
+msgstr ""
+
+msgid "the gang's area is under your {least}% saturation ({sat}%)"
 msgstr ""
 
 msgid "the gang's area we were in"
@@ -10614,6 +10643,9 @@ msgstr ""
 
 msgid ""
 "the {npc} didn't take me for free - check that your VIP is still active. Paying the fares for the rest of this run"
+msgstr ""
+
+msgid "the {npc} didn't take us out - asking once more"
 msgstr ""
 
 msgid "the {npc} has no Fire entry"
@@ -11226,6 +11258,9 @@ msgstr ""
 msgid "{gang}: already today ({note})"
 msgstr ""
 
+msgid "{gang}: the area we were in"
+msgstr ""
+
 msgid "{gang}: {about}"
 msgstr ""
 
@@ -11372,6 +11407,9 @@ msgid "{map}: leaving through our treasure chest"
 msgstr ""
 
 msgid "{map}: leaving through the Action menu"
+msgstr ""
+
+msgid "{map}: leaving through the {npc}"
 msgstr ""
 
 msgid "{map}: taking the {npc} to {dest}"
@@ -11961,6 +11999,10 @@ msgid ""
 msgstr ""
 
 msgid "{skill} doesn't list {place} for this character"
+msgstr ""
+
+msgid ""
+"{skill} doesn't start in the gang's area - trying again every {n} seconds until its half hour ends"
 msgstr ""
 
 msgid "{skill} for a long walk"

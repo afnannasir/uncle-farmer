@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+**Gathering: the gang's areas used to the full, and nothing spent for nothing**
+
+- A gang's production area is now left through its Teleportation circle ("Return to Main mansion"). Its Action
+  menu has no "leave": with a full bag the bot waited there for the half hour to end, and the way to the buyer
+  from inside failed.
+- Vitality is looked at before paying for a gang's area and before setting out to gather outside: with none
+  left the bot no longer walks there, pays the entry and hears "lack of vitality". With less than a half hour's
+  worth (about 53 of 100) it says so and still goes in.
+- In a gang's area a start that brings nothing is tried again every 30 seconds until the half hour ends, instead
+  of walking out after three tries; the bag counts as full there only at its whole load (or "overweight"), not at
+  the farm's "bag full" mark, which gave up the rest of the half hour bought.
+- Outside, a start the bot itself missed (the bag's Profession skills panel not reached, its question not come)
+  no longer marks the place as refusing us until the next rank.
+- Whatever says no to a gang's area is read before anything is done for it, a sale first included: a fee or a
+  saturation found earlier today, a gang the Gang Entrance's lists didn't have twice today, a gang seen twice
+  without the area (looked at again after a week). Each area's level is kept from day to day.
+- New box, Tools, Gathering, Gangs: go to the highest-level area first (the list's order otherwise). A half hour
+  takes about half the day's Vitality, so the first area is the one gathered in full.
+- A new character's gathering skips gang areas under 80% saturation (0% before); characters whose gathering
+  settings were already saved keep theirs.
+- A run that starts inside a gang's area marks that gang's visit as done, by the area's name, and no longer walks
+  to its entrance again afterwards. A member standing in their own gang's outer hall goes in by the entrance
+  there, without the inner hall's guard. A stay in an area is never waited out for more than 45 minutes.
+- The Gangs page's shortcut keys are no longer doubled ("order" and "own gang" both took O).
+
 **Skills that lay a burn are seen, and Ignition waits for five fire elements**
 
 - Elf: Ignition now waits for five fire elements (three before). Measured on a farm, its burn after five

@@ -237,6 +237,13 @@ def is_instance(mid: int) -> bool:
 
 
 LEAVE_COST = 500.0      # leaving an instance: where it puts us isn't known, so a plan can't go on
+# A gang's production areas (its mine valleys, gardens and lakes). Their Action menu has no "leave": the way out
+# is the "Teleportation circle" beside the arrival ("Return to Main mansion", then Confirm), which puts us in the
+# gang base's OUTER hall beside the area's entrance (seen 2026-12-11 in a mine valley). The game itself puts us
+# back in the city, beside the Gang Entrance, when the half hour ends.
+GANG_AREAS = range(4201, 4224)
+GANG_AREA_EXIT = "Teleportation circle"
+GANG_AREA_RETURN = r"(?i)return\s+to\s+main\s+mansion"
 
 
 def gang_exit(mid: int) -> tuple[int, Row] | None:

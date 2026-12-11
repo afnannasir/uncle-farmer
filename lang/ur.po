@@ -2619,7 +2619,7 @@ msgstr "Gangs"
 msgid "Gangs' production areas (a Lake, Mining Area or Herbal Garden)"
 msgstr "Gangs ke production ilaqe (Lake, Mining Area ya Herbal Garden)"
 
-msgid "Gangs, in &order (the bot goes to each in turn):"
+msgid "Gangs, in or&der (the bot goes to each in turn):"
 msgstr "Gangs, &tarteeb se (bot baari baari har ek mein jata hai):"
 
 msgid "Gathe&ring"
@@ -2714,6 +2714,9 @@ msgstr "Un se ek baar guzrein, phir khatam karein"
 
 msgid "Go to a &cell on the map"
 msgstr "Map par &cell par jayein"
+
+msgid "Go to the &highest-level area first (the list's order otherwise)"
+msgstr "Pehle sab se &high level wale area mein jayen (warna list ki tarteeb)"
 
 msgid "Go to town with the hearthstone, heal and come back (while farming)"
 msgstr ""
@@ -5055,7 +5058,7 @@ msgid "Skinning"
 msgstr "Skinning (khaal)"
 
 msgid "Skip an area whose &saturation is under this percent:"
-msgstr "Jis area ki &saturation is percent se kam ho usay chhor do:"
+msgstr "Jis area ki sat&uration is percent se kam ho usay chhor do:"
 
 msgid ""
 "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
@@ -6562,6 +6565,17 @@ msgstr ""
 msgid "Vitality is used up for today"
 msgstr "aaj ki Vitality khatam ho gayi"
 
+msgid "Vitality is used up for today - no gang's area"
+msgstr "aaj ki Vitality khatam ho gayi - gang ka area nahin"
+
+msgid "Vitality is used up for today - not setting out"
+msgstr "aaj ki Vitality khatam ho gayi - bahar nahin ja rahe"
+
+msgid ""
+"Vitality {n}: not enough for the whole half hour in the gang's area (about {need})"
+msgstr ""
+"Vitality {n}: gang ke area mein poore aadhe ghante ke liye kaafi nahin (taqreeban {need})"
+
 msgid "Voice message sent to {where} in {n} parts."
 msgstr "voice message {where} ko {n} hisson mein bhej diya."
 
@@ -7709,6 +7723,9 @@ msgstr "phrase set nahi kar saka: {why}"
 msgid "couldn't set the mode to {mode} with the {key} key"
 msgstr "{key} key se mode {mode} par set nahi kar sake"
 
+msgid "couldn't start {skill} from the bag's Profession skills panel"
+msgstr "bag ke Profession skills panel se {skill} shuru nahin ho saka"
+
 msgid "couldn't stay on guard either: {err}"
 msgstr "guard par bhi nahi ruk sake: {err}"
 
@@ -8084,6 +8101,9 @@ msgstr "gang ka chanda"
 
 msgid "gang map"
 msgstr "gang map"
+
+msgid "gangs' areas, highest level first: {gangs}"
+msgstr "gangs ke area, sab se high level pehle: {gangs}"
 
 msgid "gathered at {place}"
 msgstr "{place} par jama kiya"
@@ -9788,6 +9808,14 @@ msgstr "repair ke baad bhi toota hua: {items}"
 msgid "still dead - the after-farming list is left out"
 msgstr "abhi tak mara hua hai - farming ke baad ki list chhor di gayi"
 
+msgid "still in the gang's area after {n} minutes - leaving it"
+msgstr "{n} minute baad bhi gang ke area mein - bahar nikal rahe hain"
+
+msgid ""
+"still in the gang's area after {n} minutes and its way out didn't take us"
+msgstr ""
+"{n} minute baad bhi gang ke area mein, aur us ke raaste ne bahar nahin nikala"
+
 msgid ""
 "still in {map} after {h} hours - the game hasn't moved us out; leave it yourself"
 msgstr ""
@@ -10493,9 +10521,6 @@ msgid ""
 msgstr ""
 "game ne 5000 contribution ki qeemat nahi dikhayi, is liye kuch confirm nahi kiya"
 
-msgid "the game didn't start {skill} in the gang's area"
-msgstr "game ne gang ke ilaqe mein {skill} shuru nahi ki"
-
 msgid "the game didn't take the construction report"
 msgstr "game ne construction report nahi li"
 
@@ -10664,6 +10689,9 @@ msgstr ""
 msgid "the gang has no {npc}"
 msgstr "gang mein koi {npc} nahi"
 
+msgid "the gang has no {npc} (seen {day})"
+msgstr "gang ke paas {npc} nahin ({day} ko dekha)"
+
 msgid "the gang's area costs {fee} arnebia, more than your limit of {max}"
 msgstr "gang ka ilaqa {fee} arnebia ka hai, aap ki had {max} se zyada"
 
@@ -10672,6 +10700,9 @@ msgstr "gang ke ilaqe ne andar nahi aane diya: {why}"
 
 msgid "the gang's area is under your {least}% saturation ({about})"
 msgstr "gang ka area aap ki {least}% saturation se kam hai ({about})"
+
+msgid "the gang's area is under your {least}% saturation ({sat}%)"
+msgstr "gang ka area aap ki {least}% saturation se kam hai ({sat}%)"
 
 msgid "the gang's area we were in"
 msgstr "gang ka woh area jis mein hum the"
@@ -11172,6 +11203,9 @@ msgid ""
 "the {npc} didn't take me for free - check that your VIP is still active. Paying the fares for the rest of this run"
 msgstr ""
 "{npc} mujhe muft nahi le gaya - check karein ke aap ka VIP abhi active hai. Is run ke baqi safar ka kiraya diya jayega"
+
+msgid "the {npc} didn't take us out - asking once more"
+msgstr "{npc} ne bahar nahin nikala - dobara pooch rahe hain"
 
 msgid "the {npc} has no Fire entry"
 msgstr ""
@@ -11816,6 +11850,9 @@ msgstr ""
 msgid "{gang}: already today ({note})"
 msgstr "{gang}: aaj pehle hi ({note})"
 
+msgid "{gang}: the area we were in"
+msgstr "{gang}: woh area jis mein hum the"
+
 msgid "{gang}: {about}"
 msgstr "{gang}: {about}"
 
@@ -11971,6 +12008,9 @@ msgstr "{map}: apne treasure chest se nikal raha hoon"
 
 msgid "{map}: leaving through the Action menu"
 msgstr "{map}: Action menu se nikal rahe hain"
+
+msgid "{map}: leaving through the {npc}"
+msgstr "{map}: {npc} ke zariye nikal rahe hain"
 
 msgid "{map}: taking the {npc} to {dest}"
 msgstr "{map}: {npc} se {dest} ja rahe hain"
@@ -12592,6 +12632,11 @@ msgstr ""
 msgid "{skill} doesn't list {place} for this character"
 msgstr "{skill} is character ke liye {place} nahi dikhati"
 
+msgid ""
+"{skill} doesn't start in the gang's area - trying again every {n} seconds until its half hour ends"
+msgstr ""
+"{skill} gang ke area mein shuru nahin hota - aadha ghanta khatam hone tak har {n} second baad dobara koshish"
+
 msgid "{skill} for a long walk"
 msgstr "lambe safar ke liye {skill}"
 
@@ -12846,6 +12891,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgid "Couldn't set the quick phrase on {key}."
 #~ msgstr "{key} par quick phrase nahi laga sake."
 
+#~ msgid "Gangs, in &order (the bot goes to each in turn):"
+#~ msgstr "Gangs, &tarteeb se (bot baari baari har ek mein jata hai):"
+
 #~ msgid "Gem Maker, Equipment Enhancer and chores"
 #~ msgstr "Gem Maker, Equipment Enhancer aur roz ke kaam"
 
@@ -12966,6 +13014,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 
 #~ msgid "the bag already has the potions asked for"
 #~ msgstr "baste mein maange gaye potions pehle se hain"
+
+#~ msgid "the game didn't start {skill} in the gang's area"
+#~ msgstr "game ne gang ke ilaqe mein {skill} shuru nahi ki"
 
 #~ msgid "the game said nothing - look in the bag"
 #~ msgstr "game ne kuch nahi kaha - baste mein dekhein"

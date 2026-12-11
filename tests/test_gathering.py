@@ -372,8 +372,10 @@ def test_a_fight_stops_it_and_it_starts_again_on_its_own_spot() -> None:
 
 def test_a_place_where_the_game_never_starts_it_is_refused() -> None:
     g = Game(catches_on=False)
-    why = gathering.gather_here(as_bot(g), dict(gathering.DEFAULTS), "Fishing", None, None)
-    assert why == "refused" and g.starts == gathering.STARTS
+    p = dict(own(), source="mine", label="north bank")
+    g.x, g.y = 186.0, 205.0
+    why = gathering.gather_here(as_bot(g), dict(gathering.DEFAULTS), "Fishing", p, None)
+    assert why == "refused" and g.starts == gathering.STARTS     # (a gang's area never refuses: test_gathering_review)
 
 
 def test_a_full_bag_and_the_time_limit_end_it() -> None:
