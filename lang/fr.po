@@ -7696,6 +7696,9 @@ msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr ""
 "impossible de quitter la zone du gang : attente de la fin de sa demi-heure"
 
+msgid "couldn't look for the {npc} all over the hall"
+msgstr "impossible de chercher le {npc} dans tout le hall"
+
 msgid "couldn't message {name}: {why}"
 msgstr "message à {name} impossible : {why}"
 
@@ -9370,6 +9373,11 @@ msgstr "seulement dans Uncle Farmer"
 
 msgid "only {names}"
 msgstr "seulement {names}"
+
+msgid ""
+"only {n} Vitality left: not paying {fee} arnebia for a few minutes in the gang's area"
+msgstr ""
+"plus que {n} de Vitality : pas question de payer {fee} arnebia pour quelques minutes dans la zone du gang"
 
 msgid "only {n} left (you asked for {want})"
 msgstr "plus que {n} (demandé : {want})"

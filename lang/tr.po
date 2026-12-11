@@ -7483,6 +7483,9 @@ msgstr "{place} yerine ulaşılamadı: {why}"
 msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr "çetenin alanından çıkılamadı - yarım saatinin bitmesi bekleniyor"
 
+msgid "couldn't look for the {npc} all over the hall"
+msgstr ""
+
 msgid "couldn't message {name}: {why}"
 msgstr "{name} adlı oyuncuya mesaj gönderilemedi: {why}"
 
@@ -9103,6 +9106,10 @@ msgstr "yalnızca Uncle Farmer'da"
 
 msgid "only {names}"
 msgstr "yalnızca {names}"
+
+msgid ""
+"only {n} Vitality left: not paying {fee} arnebia for a few minutes in the gang's area"
+msgstr ""
 
 msgid "only {n} left (you asked for {want})"
 msgstr ""

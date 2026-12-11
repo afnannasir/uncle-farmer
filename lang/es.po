@@ -7535,6 +7535,9 @@ msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr ""
 "no se pudo salir de la zona de la pandilla: esperando a que termine su media hora"
 
+msgid "couldn't look for the {npc} all over the hall"
+msgstr ""
+
 msgid "couldn't message {name}: {why}"
 msgstr "no se pudo enviar un mensaje a {name}: {why}"
 
@@ -9181,6 +9184,10 @@ msgstr "solo en Uncle Farmer"
 
 msgid "only {names}"
 msgstr "solo {names}"
+
+msgid ""
+"only {n} Vitality left: not paying {fee} arnebia for a few minutes in the gang's area"
+msgstr ""
 
 msgid "only {n} left (you asked for {want})"
 msgstr ""

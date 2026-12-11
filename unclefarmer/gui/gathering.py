@@ -287,7 +287,7 @@ class GatheringDialog(Dialog):
                         when_full=WHEN_FULL[self.full.GetSelection()],
                         free_load=self.free.GetValue(), stop_vitality=self.vitality.GetValue(),
                         minutes=self.minutes.GetValue())
-        self.p["gathering"] = self.cfg
+        self.p["gathering"] = gathering.saved_settings(self.cfg)    # (what runs learnt stays theirs)
         self.p["gem_keep_arnebia"] = self.keep_arnebia.GetValue()
         if save_file(self, settings.save_profile, self.character, self.p):
             self.EndModal(code)

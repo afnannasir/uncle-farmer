@@ -244,6 +244,7 @@ LEAVE_COST = 500.0      # leaving an instance: where it puts us isn't known, so 
 GANG_AREAS = range(4201, 4224)
 GANG_AREA_EXIT = "Teleportation circle"
 GANG_AREA_RETURN = r"(?i)return\s+to\s+main\s+mansion"
+GANG_AREA_CIRCLES = {4201: (150.0, 199.0)}    # where the circle was seen, by area map (beside the arrival)
 
 
 def gang_exit(mid: int) -> tuple[int, Row] | None:

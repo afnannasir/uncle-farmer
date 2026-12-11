@@ -679,13 +679,7 @@ class TravelMixin(Parts):
             return False
         if self.choose(r"^\s*leave\s|return to|open the treasure chest and return") is None:
             return False
-        for _i in range(2):      # "are you sure?"
-            d = self.dialog()
-            if d["open"] == 0 or self.map_id() != mid:
-                break
-            if self.find_entry(d["top"], CONFIRM) is None:
-                break
-            self.choose(CONFIRM)
+        self._answer_sure(mid)
         ok = self.wait_map_change(mid, 15)
         if not ok:
             self.close_dialogs()
@@ -703,17 +697,13 @@ class TravelMixin(Parts):
                 self.close_dialogs()
                 if self.map_id() != mid:
                     return True
-                if not self.talk(travel.GANG_AREA_EXIT):
+                if not self.talk(travel.GANG_AREA_EXIT, travel.GANG_AREA_CIRCLES.get(mid)):
                     if getattr(self, "talk_problem", None) == "not found":
-                        break               # not in sight: asking again finds nothing more
+                        break               # nowhere to be found: asking again finds nothing more
                     continue
                 self.wait_dialog(3.0)
                 if self.choose(travel.GANG_AREA_RETURN) is not None:
-                    for _i in range(2):     # "Are you sure you want to Return to Main mansion?"
-                        d = self.wait_dialog(1.5)
-                        if self.map_id() != mid or not d or self.find_entry(d.get("top"), CONFIRM) is None:
-                            break
-                        self.choose(CONFIRM)
+                    self._answer_sure(mid)  # "Are you sure you want to Return to Main mansion?"
                     if self.wait_map_change(mid, 10):
                         return True
                 if attempt + 1 < self.GANG_AREA_ASKS:
@@ -722,6 +712,26 @@ class TravelMixin(Parts):
             return self.map_id() != mid
         finally:
             self.set_modes()                # talk() left the target key on NPCs
+
+    SURE_WAIT = 2.0             # seconds an "are you sure?" is given to come after the way out was chosen
+
+    def _answer_sure(self, mid: int) -> None:
+        """Answer the game's "are you sure?" after a way out was chosen, twice at most. It can come a
+        moment after the choice, the menu that asked staying up until then: it is waited for (up to
+        SURE_WAIT seconds), not judged on the first menu seen; a second one only when it is there at
+        once. Nothing to answer once the map changed."""
+        for round_ in range(2):
+            end = self.clock.time() + (self.SURE_WAIT if round_ == 0 else 0.0)
+            while True:
+                if self.map_id() != mid:
+                    return
+                d = self.dialog()
+                if d.get("open") and self.find_entry(d.get("top"), CONFIRM) is not None:
+                    break
+                if self.clock.time() >= end:
+                    return
+                self.sleep(0.2)
+            self.choose(CONFIRM)
 
     CHEST_EXIT = r"open the treasure chest and return"
 

@@ -7271,6 +7271,9 @@ msgstr ""
 msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr ""
 
+msgid "couldn't look for the {npc} all over the hall"
+msgstr ""
+
 msgid "couldn't message {name}: {why}"
 msgstr ""
 
@@ -8843,6 +8846,10 @@ msgid "only in Uncle Farmer"
 msgstr ""
 
 msgid "only {names}"
+msgstr ""
+
+msgid ""
+"only {n} Vitality left: not paying {fee} arnebia for a few minutes in the gang's area"
 msgstr ""
 
 msgid "only {n} left (you asked for {want})"

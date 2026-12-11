@@ -18,7 +18,7 @@ from unclefarmer.engine import chores, gathering
 from unclefarmer.engine.bot import Stopped
 from unclefarmer.engine.botparts.base import CONFIRM
 from unclefarmer.engine.botparts.travel import TravelMixin
-from conftest import as_bot, stand_in
+from conftest import Clock, as_bot, stand_in
 from test_gathering import Entry, Game, gang_pages, own
 
 
@@ -46,7 +46,11 @@ def inner_hall(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _cfg(**over: Any) -> dict[str, Any]:
-    return gathering.config({"gathering": over})
+    """Settings as a profile with these saved gives them (areas: what runs learnt, kept apart)."""
+    profile: dict[str, Any] = {"gathering": {k: v for k, v in over.items() if k != "areas"}}
+    if "areas" in over:
+        profile[gathering.AREAS_KEY] = over["areas"]
+    return gathering.config(profile)
 
 
 # ---------------------------------------------------------------------------------------- the defaults
@@ -54,7 +58,30 @@ def test_a_new_profile_skips_areas_under_80_but_a_saved_setting_is_kept() -> Non
     assert gathering.config({})["gang_min_saturation"] == 80
     assert gathering.config({"gathering": {"gang_min_saturation": 0}})["gang_min_saturation"] == 0
     assert gathering.config({})["gang_prefer_level"] is False
-    assert gathering.config({})["areas"] == {} and gathering.DEFAULTS["areas"] == {}
+    assert gathering.config({})["areas"] == {} and "areas" not in gathering.DEFAULTS
+    # settings saved before the minimum existed (2026-11-18): they had 0, and keep it
+    assert gathering.config({"gathering": {"gang": True, "minutes": 30}})["gang_min_saturation"] == 0
+    assert gathering.config({"gathering": "broken"})["gang_min_saturation"] == 80
+
+
+def test_what_runs_learn_is_kept_apart_from_the_players_settings() -> None:
+    p: dict[str, Any] = {"gathering": {"gang_min_saturation": 50, "refused": {"old": 1}},
+                         gathering.AREAS_KEY: {"|Fishing": {"level": 3, "seen": "2026-12-11"}},
+                         gathering.REFUSED_KEY: {"new": 2}}
+    cfg = gathering.config(p)
+    assert cfg["refused"] == {"old": 1, "new": 2} and cfg["areas"] == p[gathering.AREAS_KEY]
+    assert "areas" not in gathering.saved_settings(cfg)      # the window never writes them in "gathering"
+    g = Game()
+    g.p.update(p)
+    gathering.refuse(as_bot(g), cfg, own(), 3)
+    saved = g.saved[-1]
+    assert saved["gathering"] == p["gathering"]               # the player's settings untouched
+    assert saved[gathering.REFUSED_KEY] == {"new": 2, gathering.place_key(own()): 3}
+
+
+def test_an_export_leaves_what_runs_learnt_behind() -> None:
+    from unclefarmer import settings
+    assert {gathering.AREAS_KEY, gathering.REFUSED_KEY} <= settings.CHARACTER_SPECIFIC_PROFILE_KEYS
 
 
 # ---------------------------------------------------------------------------------------- starting
@@ -190,7 +217,7 @@ def test_what_already_says_no_is_read_before_any_sale(note: str, monkeypatch: py
     if note == "dear":
         day[gathering._dear_key("Friends", "Fishing")] = {"fee": 70000, "limit": 20000}
     elif note == "thin":
-        day[gathering._thin_key("Friends", "Fishing")] = {"saturation": 4.7, "least": 80.0}
+        day[gathering._thin_key("Friends", "Fishing")] = {"saturation": 4.7, "least": 80.0, "at": Game().clock.now}
     elif note == "missing":
         day[gathering._missing_key("Friends")] = gathering.MISSES
     else:
@@ -223,11 +250,16 @@ def test_a_gang_no_list_has_twice_is_left_for_the_day(monkeypatch: pytest.Monkey
     monkeypatch.setattr(gathering.town, "visit", visit)
     monkeypatch.setattr(gathering.crafting, "pick_at_entrance",
                         stand_in(gathering.crafting.pick_at_entrance, lambda b, gang: False))
-    for _i in range(gathering.MISSES):
-        assert gathering.missing_today(as_bot(g), "Nobody") is None
-        with pytest.raises(Stopped, match="no gang called Nobody"):
-            gathering._into_gang(as_bot(g), "Nobody")
-    said = gathering.missing_today(as_bot(g), "nobody")                  # (names: case aside)
+    with pytest.raises(Stopped, match="no gang called Nobody"):
+        gathering._into_gang(as_bot(g), "Nobody")
+    with pytest.raises(Stopped):
+        gathering._into_gang(as_bot(g), "Nobody")            # the same run again: counted once a run
+    assert gathering.missing_today(as_bot(g), "Nobody") is None
+    g2 = Game(map_id=1041)                                    # the next run
+    g2.pages = g.pages
+    with pytest.raises(Stopped):
+        gathering._into_gang(as_bot(g2), "Nobody")
+    said = gathering.missing_today(as_bot(g2), "nobody  ")               # (names: case and spaces aside)
     assert said and "no gang called nobody" in said
     assert gathering.missing_today(as_bot(g), "") is None
 
@@ -254,7 +286,8 @@ def test_an_areas_level_is_kept_in_the_profile(inner_hall: None, day: dict[str, 
     gathering.gang_area(as_bot(g), cfg, "Fishing", check_only=True)
     row = gathering.known_area(cfg, "", "Fishing")
     assert row is not None and row["level"] == 3
-    assert g.saved and g.saved[-1]["gathering"]["areas"] == cfg["areas"]
+    assert g.saved and g.saved[-1][gathering.AREAS_KEY] == cfg["areas"]
+    assert "gathering" not in g.saved[-1]                     # the player's settings aren't written
     saves = len(g.saved)
     gathering.gang_area(as_bot(g), cfg, "Fishing", check_only=True)
     assert len(g.saved) == saves                             # read the same: not saved again
@@ -396,6 +429,62 @@ def test_in_our_own_outer_hall_the_areas_entrance_there_is_used(monkeypatch: pyt
     assert went == ["inner", "inner"]
 
 
+# ---------------------------------------------------------------------------------------- after the review
+def test_a_walk_that_didnt_reach_the_spots_is_no_missing_area(inner_hall: None, day: dict[str, Any]) -> None:
+    g = Game(map_id=4004)
+    g.x, g.y = 40, 40
+    g.walk_to = lambda cell, map_change=False, near=None: "stuck"     # type: ignore[method-assign]  # never moves
+    cfg = _cfg()
+    entered, about, over = gathering.gang_area(as_bot(g), cfg, "Mining")
+    assert not entered and not over and "all over the hall" in about
+    assert cfg["areas"] == {} and not g.saved                # nothing counted against the gang
+
+
+def test_a_spot_that_cant_be_walked_to_is_no_missing_area(monkeypatch: pytest.MonkeyPatch, day: dict[str, Any]) -> None:
+    monkeypatch.setattr(chores, "inner_hall", stand_in(chores.inner_hall, lambda b: None))
+    monkeypatch.setattr(gathering.crafting, "reachable_cell",
+                        stand_in(gathering.crafting.reachable_cell, lambda b, cell: tuple(cell) == (2, 40)))
+    monkeypatch.setattr(gathering.crafting, "own_gang", stand_in(gathering.crafting.own_gang, lambda b: None))
+    g = Game(map_id=4004)
+    g.x, g.y = 40, 41
+    cfg = _cfg()
+    _entered, _about, over = gathering.gang_area(as_bot(g), cfg, "Mining")
+    assert not over and cfg["areas"] == {}
+
+
+def test_a_low_saturation_is_left_two_hours_and_a_check_notes_nothing(inner_hall: None, day: dict[str, Any]) -> None:
+    g = Game(map_id=4004)
+    gang_pages(g)                                            # 99.9%
+    cfg = _cfg(gang_min_saturation=100)
+    gathering.gang_area(as_bot(g), cfg, "Fishing", check_only=True)
+    assert day == {}                                         # a Check only changes nothing a run does
+    gathering.gang_area(as_bot(g), cfg, "Fishing")
+    assert gathering.too_thin_today(as_bot(g), cfg, "", "Fishing")
+    g.clock.now += gathering.THIN_FOR
+    assert gathering.too_thin_today(as_bot(g), cfg, "", "Fishing") is None     # it fills up again: read anew
+
+
+def test_no_fee_is_spent_for_a_few_minutes_of_vitality(inner_hall: None, day: dict[str, Any]) -> None:
+    g = Game(map_id=4004, vitality=5)
+    gang_pages(g, fee=9000)
+    entered, about, over = gathering.gang_area(as_bot(g), _cfg(gang_min_saturation=0), "Fishing")
+    assert not entered and not over and g.mid == 4004 and "5 Vitality" in about
+    g = Game(map_id=4004, vitality=5)
+    gang_pages(g)                                            # free (our own gang): in, whatever is left
+    entered, _about, _over = gathering.gang_area(as_bot(g), _cfg(gang_min_saturation=0), "Fishing")
+    assert entered
+
+
+def test_an_area_never_left_ends_the_run_with_its_notes(monkeypatch: pytest.MonkeyPatch, day: dict[str, Any]) -> None:
+    g = Game(map_id=4222, vitality=30)
+    g.load = 10000                                           # full: out, but the way out never takes us
+    monkeypatch.setattr(g, "leave_instance", lambda: False)
+    sold = _sales(monkeypatch)
+    notes = gathering.run(as_bot(g), _cfg(gang=False, outside=False))
+    assert any("45 minutes" in n for n in notes) and sold == []
+    assert any(line.startswith("gathering finished") for line in g.lines)
+
+
 # ---------------------------------------------------------------------------------------- the way out
 def test_a_way_out_that_fails_is_waited_for_no_longer_than_the_longest_stay(monkeypatch: pytest.MonkeyPatch) -> None:
     g = Game(map_id=4222, vitality=30)
@@ -415,8 +504,11 @@ def test_a_way_out_that_works_takes_us_out_when_the_bag_is_full() -> None:
 class CircleBot(TravelMixin):
     """Just enough of the Bot for leave_instance in a gang's production area."""
 
-    def __init__(self, circle: bool = True, confirm: bool = True, answers_after: int = 0) -> None:
+    def __init__(self, circle: bool = True, confirm: bool = True, answers_after: int = 0, slow: int = 0) -> None:
         self._map = 4201
+        self.clock = Clock()
+        self.slow = slow                     # looks at the menu before the "are you sure?" shows
+        self.talked_at: list[tuple[float, float] | None] = []
         self.p: dict[str, Any] = {"action_menu_key": "lctrl+enter"}
         self.lines: list[str] = []
         self.keys: list[str] = []
@@ -450,8 +542,12 @@ class CircleBot(TravelMixin):
     def set_modes(self) -> None:
         self.modes += 1
 
+    def sleep(self, seconds: float) -> None:
+        self.clock.sleep(seconds)
+
     def talk(self, name: str, at: tuple[float, float] | None = None, stand: tuple[float, float] | None = None) -> bool:
         assert name == travel.GANG_AREA_EXIT
+        self.talked_at.append(at)
         if not self.circle:
             self.talk_problem = "not found"
             return False
@@ -470,6 +566,10 @@ class CircleBot(TravelMixin):
         return []
 
     def dialog(self) -> dict[str, Any]:
+        if self.page == "sure" and self.slow > 0:
+            self.slow -= 1                   # the circle's menu still up: its question comes a moment later
+            rows: list[Entry] = [("Return to Main mansion", "sure")]
+            return {"open": 1, "top": {"rows": [[{"text": t}] for t, _a in rows]}}
         rows = self._rows()
         return {"open": 1 if rows else 0, "top": {"rows": [[{"text": t}] for t, _a in rows]} if rows else None}
 
@@ -505,6 +605,17 @@ def test_a_gangs_area_is_left_through_its_teleportation_circle() -> None:
     assert b.map_id() == 4001
     assert b.keys == []                                       # never the Action menu, which has no "leave" there
     assert b.modes == 1                                       # the target key back on enemies after talking
+
+
+def test_a_slow_are_you_sure_is_waited_for_not_missed() -> None:
+    b = CircleBot(slow=4)                    # the question shows ~0.8 s after the choice
+    assert b.leave_instance() is True and b.map_id() == 4001 and b.asked == 1
+
+
+def test_the_circle_is_walked_to_where_it_stands_on_a_known_area() -> None:
+    b = CircleBot()
+    b.leave_instance()
+    assert b.talked_at == [travel.GANG_AREA_CIRCLES[4201]]
 
 
 def test_a_circle_with_no_question_still_takes_us_out() -> None:

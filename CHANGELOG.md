@@ -9,23 +9,28 @@
   from inside failed.
 - Vitality is looked at before paying for a gang's area and before setting out to gather outside: with none
   left the bot no longer walks there, pays the entry and hears "lack of vitality". With less than a half hour's
-  worth (about 53 of 100) it says so and still goes in.
+  worth (about 53 of 100) it says so and still goes in, but never pays an entry fee with under 10 left.
 - In a gang's area a start that brings nothing is tried again every 30 seconds until the half hour ends, instead
   of walking out after three tries; the bag counts as full there only at its whole load (or "overweight"), not at
   the farm's "bag full" mark, which gave up the rest of the half hour bought.
 - Outside, a start the bot itself missed (the bag's Profession skills panel not reached, its question not come)
   no longer marks the place as refusing us until the next rank.
-- Whatever says no to a gang's area is read before anything is done for it, a sale first included: a fee or a
-  saturation found earlier today, a gang the Gang Entrance's lists didn't have twice today, a gang seen twice
-  without the area (looked at again after a week). Each area's level is kept from day to day.
+- Whatever says no to a gang's area is read before anything is done for it, a sale first included: a fee found
+  earlier today, a saturation found too low in the last two hours (it fills up again), a gang the Gang
+  Entrance's lists didn't have in two runs today, a gang seen without the area on two days after both of its
+  hall's entrances were looked at (looked at again after a week). Each area's level is kept from day to day, in
+  the character's profile apart from its settings: a run no longer undoes what the player changed in Tools,
+  Gathering meanwhile, nor the window what the run learnt (the places that refused us are kept the same way).
 - New box, Tools, Gathering, Gangs: go to the highest-level area first (the list's order otherwise). A half hour
   takes about half the day's Vitality, so the first area is the one gathered in full.
-- A new character's gathering skips gang areas under 80% saturation (0% before); characters whose gathering
-  settings were already saved keep theirs.
+- A character whose gathering settings were never saved now skips gang areas under 80% saturation (0% before);
+  settings already saved keep their own minimum (0% for those saved before it existed).
 - A run that starts inside a gang's area marks that gang's visit as done, by the area's name, and no longer walks
   to its entrance again afterwards. A member standing in their own gang's outer hall goes in by the entrance
-  there, without the inner hall's guard. A stay in an area is never waited out for more than 45 minutes.
-- The Gangs page's shortcut keys are no longer doubled ("order" and "own gang" both took O).
+  there, without the inner hall's guard. A stay in an area is never waited out for more than 45 minutes. Leaving
+  a dungeon or an area, a slow "are you sure?" is waited for instead of being missed.
+- The Gangs page's shortcut keys are no longer doubled ("order" and "own gang" both took O), and seven Urdu
+  messages about heals and caves are no longer written twice over.
 
 **Skills that lay a burn are seen, and Ignition waits for five fire elements**
 
