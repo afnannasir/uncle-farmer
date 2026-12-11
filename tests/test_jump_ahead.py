@@ -75,14 +75,15 @@ class JumpBot(WalkingMixin):
         self.a = Agent(self)
         self.keys: list[tuple[str, int]] = []
         self.logs: list[str] = []
+        self.entities: list[dict[str, Any]] = []
 
     def snap(self) -> dict[str, Any]:
         me = self.me()
-        ents: list[dict[str, Any]] = [me]
+        ents: list[dict[str, Any]] = [me, *self.entities]
         if self.monster is not None:
             ents.append({"id": -7, "kind": "monster", "name": "Wolf", "x": self.monster[0], "y": self.monster[1],
                          "hp": self.monster_hp, "maxhp": 9000})
-        return {"self": me, "entities": ents}
+        return {"map": {"id": self.map_id()}, "self": me, "entities": ents}
 
     def me(self) -> dict[str, Any]:
         return {"id": 1, "x": self.pos[0], "y": self.pos[1], "hp": 100}
@@ -167,6 +168,37 @@ def test_no_jump_with_a_wall_on_the_line_or_off_the_planned_way(grid: Map) -> No
     assert not b._jump_ahead([(14, 10), (14, 40)]) and b.keys == []   # the way turns south after 4
     b = JumpBot()
     assert not b._jump_ahead([(40, 10)], solid=frozenset({(15, 10)})) and b.keys == []   # an NPC on the line
+
+
+def test_jump_clears_an_outdoor_player(grid: Map, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(atlas, "safe_zones", stand_in(atlas.safe_zones, lambda mid: []))
+    b = JumpBot()
+    b.entities.append({"id": 1001, "kind": "player", "x": 18.0, "y": 10.0})
+    assert b._jump_ahead([(40, 10)])
+    assert b.pos == (22.0, 10.0)
+
+
+@pytest.mark.parametrize(("kind", "pid", "x"), [("player", 1001, 22.0), ("npc", -5, 18.0)])
+def test_escape_respects_occupied_landing_and_npcs(grid: Map, monkeypatch: pytest.MonkeyPatch,
+                                                   kind: str, pid: int, x: float) -> None:
+    monkeypatch.setattr(atlas, "safe_zones", stand_in(atlas.safe_zones, lambda mid: []))
+    b = JumpBot()
+    b.entities.append({"id": pid, "kind": kind, "x": x, "y": 10.0})
+    assert not b._jump_ahead([(40, 10)])
+    assert b.keys == []
+
+
+def test_player_steps_onto_landing_before_cast(grid: Map, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(atlas, "safe_zones", stand_in(atlas.safe_zones, lambda mid: []))
+    b = JumpBot()
+
+    def dialog() -> dict[str, Any]:
+        b.entities.append({"id": 1001, "kind": "player", "x": 22.0, "y": 10.0})
+        return {}
+
+    b.dialog = dialog
+    assert not b._jump_ahead([(40, 10)])
+    assert b.keys == []
 
 
 def test_no_jump_on_a_short_walk_in_a_fight_or_with_escape_not_ready(grid: Map) -> None:

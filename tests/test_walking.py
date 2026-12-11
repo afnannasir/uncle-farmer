@@ -457,7 +457,8 @@ def test_walk_to_crosses_open_ground_on_the_diagonal(model: Map) -> None:
     calls: list[tuple[tuple[float, float], int | None, object]] = []
     b.walk_diag = lambda target, map_before=None, tol=0.5, timeout=60.0, near=None: calls.append((target, map_before, near)) or "arrived"
     assert b.walk_to((10, 10)) == "arrived"
-    assert calls == [((10, 10), None, None)]
+    assert len(calls) == 1 and calls[0][:2] == ((10, 10), None)
+    assert callable(calls[0][2]) and not calls[0][2](b.me())
 
 
 def test_walk_to_snaps_an_unwalkable_target_to_the_nearest_cell(model: Map) -> None:
