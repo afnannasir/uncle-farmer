@@ -1004,6 +1004,23 @@ def read_field_log() -> list[dict[str, Any]]:
     return rows
 
 
+def test_a_fight_inside_a_fight_leaves_the_outer_one_in_a_fight(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A fight on the way runs inside another: when it ends, the outer one still fights (requests and the
+    between-fights support wait for it)."""
+    monkeypatch.setattr(fighting.beasts, "ensure", stand_in(fighting.beasts.ensure, lambda b, purpose: None))
+    b = target_bot([monster(-1, x=110.0), monster(-2, x=105.0)])
+    seen: list[bool] = []
+    inner = monster(-2, x=105.0)
+
+    def fake_fight(mob: dict[str, Any]) -> None:
+        if mob["id"] == -1:
+            b.fight(inner)              # attacked on the way: fought inside this one
+            seen.append(b.in_fight)
+    b._fight = fake_fight
+    b.fight(monster(-1, x=110.0))
+    assert seen == [True] and b.in_fight is False
+
+
 def test_a_picked_fight_goes_to_the_field_log(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
     monkeypatch.setattr(fighting.beasts, "ensure", stand_in(fighting.beasts.ensure, lambda b, purpose: None))
     b = target_bot([monster(-1, x=130.0, hp=900), monster(-2, x=105.0)], attack_range=10.0)

@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from ... import atlas, gamekeys, jsonio
 from ...i18n import _
-from .. import combat, potions, repair, teamhunt
+from .. import combat, followopts, potions, repair, teamhunt
 from .base import (CONFIRM, RESPAWN, LosingFight, Respawned, Stopped, is_respawn_menu, potion_kind)
 from ...link import GameLink
 from .parts import as_bot, Parts
@@ -217,6 +217,8 @@ class HealthMixin(Parts):
                 continue
             if not had.get(kind) or any(potion_kind(str(n)) == kind for n in restocked):
                 continue      # never carried any (the start says so), or a restock trip brings more
+            if not self._fights_on():
+                continue      # a tool that stores or sells them, a walk, an errand: nothing to stop for
             since = self._potions_out.get(kind)
             if since is None:
                 self._potions_out[kind] = now
@@ -232,6 +234,13 @@ class HealthMixin(Parts):
                 continue
             self._potions_stopped = True
             raise Stopped(_("out of {kind} potions - stopping", kind=label), final=True)
+
+    def _fights_on(self) -> bool:
+        """Does this run fight on, so that running out of potions must stop it? A farm (a dungeon too),
+        and following a player as a fighter."""
+        if getattr(self, "farm_filter", None) is not None:
+            return True
+        return bool(getattr(self, "following", None)) and not followopts.heal_only(as_bot(self))
 
     def potion_plan(self, kind: str, top: float) -> tuple[float, float, dict[str, Any] | None]:
         """(drink below percent, seconds between, potion info or None) for "hp"/"mp": the profile's
@@ -309,8 +318,20 @@ class HealthMixin(Parts):
         if not sb.ok:
             return
         sb.read_casts(me.get("id"))
-        r = sb.emergency(me, now) if self.in_fight else sb.support(me, now)
-        if isinstance(r, tuple) and not self.dialog().get("open"):
+        # A menu of ours open: nothing at all, before the choice - choosing a skill turns the
+        # skill page and books the press (cooldown, a buff tried, a dispel tried), which never came.
+        # (Walking up to a monster no menu is open. A read that fails skips this look: the next one
+        # comes half a second later; plain upkeep must not end the run.)
+        if not self.in_fight:
+            try:
+                if self.dialog().get("open"):
+                    return
+            except Stopped as e:
+                if type(e) is not Stopped:
+                    raise          # the game lost, broken, another character: not a failed read
+                return
+        r = sb.emergency(me, now, fighting=True) if self.in_fight else sb.support(me, now)
+        if isinstance(r, tuple):
             self.key(r[0])
             self._mp_spent_at = now
 
@@ -592,11 +613,14 @@ class HealthMixin(Parts):
 
     def may_flee(self) -> bool:
         """Would HP staying low now flee to town (flee_on_panic)? Only while farming on the farm's
-        own map (farming_on): not in a dungeon, on a trip, in town or on the XP loser's walk; with a
+        own map (farming_on): not in a dungeon, on a trip (a chest hunt's walk is on the farm map: it
+        may), in town or on the XP loser's walk; with a
         hearthstone (on a key or in the bag - without one, said once, the fight goes on); and not
         within FLEE_RETRY of a hearthstone that didn't take us home."""
-        if not self.p.get("flee_on_panic", False) or self.in_instance or getattr(self, "traveling", False):
+        if not self.p.get("flee_on_panic", False) or self.in_instance:
             return False
+        if getattr(self, "traveling", False) and not getattr(self, "chest_hunting", False):
+            return False        # a trip (a chest hunt walks as one, but on the farm map: it may flee)
         if getattr(self, "fleeing", False):
             return False        # already on the way out: go_home's fighting back mustn't flee again
         farm = getattr(self, "farming_on", None)

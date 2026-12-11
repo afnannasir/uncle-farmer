@@ -370,6 +370,15 @@ def test_no_boss_is_coming_while_travelling_or_on_another_map() -> None:
     assert bosses.coming(as_bot(f), f.s) is not None
 
 
+def test_a_boss_still_comes_during_a_chest_hunt_on_the_farm_map() -> None:
+    """A chest hunt walks as a trip (the Swift beast) for up to minutes, but on the farm map: a boss coming
+    still stops it."""
+    f = Farmer(worm_snap())
+    f.traveling = True
+    f.chest_hunting = True  # type: ignore[attr-defined]
+    assert bosses.coming(as_bot(f), f.s) is not None
+
+
 def test_an_old_boss_hit_before_another_monster_killed_us_is_no_boss_death() -> None:
     f = dead_farmer(100.0)
     f.struck_notes.last_landed = f.clock.time() - 5        # a monster's hit, 95 s after the boss's

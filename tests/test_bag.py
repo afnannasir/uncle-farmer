@@ -46,6 +46,9 @@ class Tally:
 class Bot(BagMixin):
     """Only the pieces the bag mixin touches, with a game whose keys move the cursors."""
 
+    def dialog(self) -> dict[str, Any]:
+        return {"open": False}
+
     def __init__(self, bag: list[dict[str, Any]] | None=None, panel: int=0, category: int=0, cursor: int=0) -> None:
         self.link = Link(bag)
         self.a = self.link
@@ -236,6 +239,13 @@ def test_use_item_presses_the_use_key_on_the_item() -> None:
     assert b.use_item("Large Red Potion") is True
     assert b.keys == ["rctrl"]
     assert any("using Large Red Potion from the bag" in line for line in b.lines)
+
+
+def test_use_item_browses_no_menu_of_ours_with_the_arrow_keys() -> None:
+    b = Bot(bag=[{"name": "Large Red Potion", "count": 3}])
+    b.dialog = lambda: {"open": True}  # type: ignore[method-assign]
+    assert b.use_item("Large Red Potion") is False
+    assert b.keys == []
 
 
 # ---------------------------------------------------------------- bag_rows

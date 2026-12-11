@@ -756,6 +756,7 @@ class FightingMixin(Parts):
 
     def fight(self, mob: dict[str, Any]) -> None:
         beasts.ensure(as_bot(self), beasts.FIGHT)
+        was_fighting = getattr(self, "in_fight", False)   # a fight on the way runs inside another
         self.in_fight = True
         rec = getattr(self, "picked", None)
         self.picked = None
@@ -781,7 +782,7 @@ class FightingMixin(Parts):
             raise
         finally:
             self.field_record = outer
-            self.in_fight = False
+            self.in_fight = was_fighting   # the outer fight goes on (requests, support: still in a fight)
             self.last_combat = self.clock.time()
             self.last_hp = None
             if rec is not None:

@@ -24,7 +24,7 @@ import math
 import os
 import re
 
-from .. import applog, gamekeys, jsonio as json, paths, sounds
+from .. import applog, atlas, gamekeys, jsonio as json, paths, sounds
 from ..link import AgentError
 from ..clock import clock_for
 from ..i18n import _
@@ -69,6 +69,7 @@ SLOT_GAP = 0.08          # the same through agent 45's `slot`: a key's 30 ms hol
                          # server gets no more cast requests (OUT op=15, one per press) than from keys
 BURST_MAX = 1.2          # ... for at most this long (out of range, no target: the cast never comes)
 LONG_BUFF = 60.0         # a buff lasting this long (or longer) is kept up all the time
+UNDER_ATTACK = 4.0       # s: HP that fell this recently still counts as being under attack (emergency)
 BUFF_RETRY = 20.0        # a buff press the game didn't cast (no rage, no combos yet) waits this long
 SPEED_WALK_MIN = 25      # a walk on foot this many steps long or more starts with a speed skill (Wind Step)
 LEAP_PAST_REACH = 1.0    # a leap to reach a monster (Leap Slash) only from this far past our own reach...
@@ -144,6 +145,26 @@ def vitals_active(b: Any, now: float) -> bool:
     return (bool(getattr(b, "in_fight", False))
             or attacking
             or now < float(getattr(b, "_attack_vitals_until", -1e9)))
+
+
+def buffs_between_fights(b: Any) -> bool:
+    """May a long buff go up with no fight going on? Only where fights follow: on the farm (the farm
+    loop is running, the dungeon farmed or held, a wait away from a boss) but not on its trips (the
+    walk, a restock, a town stop), at a dungeon's door (dungeon.make_ready), or following a player
+    whose `buff` message asked for them. Anywhere else - a tool or errand at an NPC, the end of a run,
+    gathering, a script's talk or walk, town after a flight - a buff of minutes runs out before any
+    fight and its cooldown (5 minutes for an aura) is gone when the farm needs it; the first fight
+    anywhere still puts them up (pick passes the fight)."""
+    if getattr(b, "following", None):
+        return bool(getattr(b, "follow_buffs", False))
+    if getattr(b, "readying_dungeon", False):
+        return True
+    if getattr(b, "farm_filter", None) is None:
+        return False
+    if getattr(b, "traveling", False) or getattr(b, "restocking", False):
+        return False
+    phases: list[list[Any]] = getattr(b, "_phases", None) or []
+    return not any(frame and frame[0] == "town" for frame in phases)
 
 
 def base_reach(skill_range: float) -> float:
@@ -1297,16 +1318,22 @@ class SkillBook:
             return "attack"
         return "free"
 
-    def emergency(self, me: dict[str, Any], now: float) -> Press | None:
+    def emergency(self, me: dict[str, Any], now: float, fighting: bool = False) -> Press | None:
         """(key, name) for a bad moment - HP under emergency_below, or a pack on us with HP going -
         else None: first a shield that doesn't stop us fighting (Formless...), then a big heal
         (a totem, Light of Miracles). Under 30% HP a shield that stops attacks is fine too
-        (Turtle Guardian); one that stops us moving only as the last thing, under 25%."""
+        (Turtle Guardian); one that stops us moving only as the last thing, under 25%. Out of a fight
+        (fighting False and the bot not in one) only while something is at us (under_attack)."""
         p = self.b.p
         share = hp_pct(me)
         hitting = len(self.b.attackers()) if share < 75 else 0
         bad = share < p.get("emergency_below", 50) or (hitting >= 3 and share < 75)
         if not bad:
+            return None
+        if not (fighting or getattr(self.b, "in_fight", False)) and not self.under_attack(
+                now, hitting if share < 75 else None):
+            # low HP with nothing at us (after a fight, back from a respawn, on a walk): potions and the
+            # quick heal will do; a shield or a big heal of minutes would be gone for the next bad moment
             return None
         mine = self.support_skills(urgent=True)
         ok_kinds = {"free"} | ({"attack"} if share < 30 else set[str]()) | ({"move"} if share < 25 else set[str]())
@@ -1328,6 +1355,13 @@ class SkillBook:
             if x.get("no_gcd") or not self.gcd_wait(now):
                 return self.press_support(x, now)
         return self.emergency_control(now)
+
+    def under_attack(self, now: float, hitting: int | None = None) -> bool:
+        """Something is at us now: a monster striking, or our HP fell in the last seconds (a burn, a poison,
+        a blow the cast reports missed)."""
+        if hitting is None:
+            hitting = len(self.b.attackers())
+        return hitting > 0 or now - float(getattr(self.b, "last_attacked", 0.0) or 0.0) < UNDER_ATTACK
 
     @staticmethod
     def magic_only(x: Skill) -> bool:
@@ -1452,10 +1486,10 @@ class SkillBook:
             return None
         if getattr(self.b, "following", None) and not getattr(self.b, "follow_buffs", False):
             return None           # following someone: buffs only after their `buff` message
-        if fight is None and getattr(self.b, "traveling", False):
-            # On the way somewhere (home after a dungeon, a restock): a buff put up now runs out
-            # before any farming, and on a Swift beast it can't even be cast. A fight on the way
-            # still gets its buffs from the skill picker (fight is given there).
+        if fight is None and not buffs_between_fights(self.b):
+            # Not where fights follow (on the way somewhere, a tool at an NPC, the end of a run...):
+            # a buff put up now runs out before any farming, and on a Swift beast it can't even be
+            # cast. A fight on the way still gets its buffs from the skill picker (fight is given there).
             return None
         v: dict[str, Any] = me.get("vitals") or {}
         fresh = "buffs" in v and v.get("age_ms", 1e9) < 15000
@@ -1479,9 +1513,18 @@ class SkillBook:
                     continue
             else:
                 continue
+            if fight is None and self._in_town(me):
+                return None           # a town (a boss waited out there): nothing to fight before it runs out
             self.buff_tried[name] = now
             return self.press_support(x, now)
         return None
+
+    def _in_town(self, me: dict[str, Any]) -> bool:
+        """Standing in a town (its safe zone): asked only when a buff is about to go up between fights."""
+        map_id = getattr(self.b, "map_id", None)
+        if map_id is None or "x" not in me or "y" not in me:
+            return False
+        return atlas.in_town(map_id(), float(me["x"]), float(me["y"]))
 
     @classmethod
     def free_buff(cls, x: Skill) -> bool:
@@ -1623,7 +1666,7 @@ class SkillBook:
         "wait" while the global cooldown runs, or None."""
         if not self.ok:
             return None
-        urgent = self.emergency(me, now)
+        urgent = self.emergency(me, now, fighting=fight is not None)
         if urgent:
             return urgent
         heal = self.heal_now(me, now)
@@ -1836,7 +1879,7 @@ class SkillBook:
             # A panic button outside the global cooldown (Concentrated Will, Summon Spirit) still
             # goes now: emergency() lets only those through while the cooldown runs. So do the
             # free presses (free_press): the wait after every cast is their moment.
-            return (self.emergency(me, now) or self.class_press(me, now, (False, 0), free=True)
+            return (self.emergency(me, now, fighting=True) or self.class_press(me, now, (False, 0), free=True)
                     or self.free_press(me, now) or "wait")
         # 0. ourselves first: a heal while HP is down, a dispel when a debuff is on us, buffs
         from . import bosses
