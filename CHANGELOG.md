@@ -42,6 +42,10 @@
   to its entrance again afterwards. A member standing in their own gang's outer hall goes in by the entrance
   there, without the inner hall's guard. A stay in an area is never waited out for more than 45 minutes. Leaving
   a dungeon or an area, a slow "are you sure?" is waited for instead of being missed.
+- Herb gatherers have places outside at last, shown by a player, each near a map's way in from a town: Abundant
+  green hills (level 30), Valley of Luxuriant forests (60) and forest in the deep mountain (90). Fishers get the
+  level-30 lake of beauty of river and mountain, by Giant rock City's side and by Tulip City's, and a second place
+  on thousand miles of rivers.
 - The Gangs page's shortcut keys are no longer doubled ("order" and "own gang" both took O), and seven Urdu
   messages about heals and caves are no longer written twice over.
 

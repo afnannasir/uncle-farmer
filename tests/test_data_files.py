@@ -460,7 +460,9 @@ class GatheringPlace(Strict):
     map: int
     x: int = Field(ge=0)
     y: int = Field(ge=0)
-    casts: int = Field(ge=1)
+    casts: int | None = Field(default=None, ge=1)   # players seen gathering there; none for a place a player showed
+    shown: bool = False                              # a place a player showed (near a map's way in from a town)
+    level: int | None = Field(default=None, ge=1)    # the area's level where the map data has none or another
 
 
 class GatheringFile(Strict):

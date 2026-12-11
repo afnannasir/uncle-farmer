@@ -573,6 +573,17 @@ def test_names_with_doubled_spaces_are_one_gang(day: dict[str, Any]) -> None:
     assert gathering._dear_key("Red  Dragon", "Fishing") == gathering._dear_key("red dragon", "Fishing")
 
 
+def test_herb_places_shown_by_a_player_go_by_their_level() -> None:
+    found = gathering.places(_cfg(), "Collect Herbs")
+    levels = {p["map"]: p["level"] for p in found}
+    assert levels == {1601: 30, 1631: 60, 1661: 90}             # 60 and 90 as the player said (no map data there)
+    assert (gathering.choose(found, 32, 3, _cfg()) or {}).get("map") == 1601
+    assert (gathering.choose(found, 58, 3, _cfg()) or {}).get("map") == 1631
+    assert (gathering.choose(found, 88, 3, _cfg()) or {}).get("map") == 1661
+    fishing = {(p["map"], p["x"], p["y"]): p["level"] for p in gathering.places(_cfg(), "Fishing") if p["map"] == 1501}
+    assert fishing == {(1501, 594, 30): 30, (1501, 9, 31): 30}  # the level-30 lake, by Giant rock and by Tulip
+
+
 # ---------------------------------------------------------------------------------------- the way out
 def test_a_way_out_that_fails_is_waited_for_no_longer_than_the_longest_stay(monkeypatch: pytest.MonkeyPatch) -> None:
     g = Game(map_id=4222, vitality=30)
