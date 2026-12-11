@@ -158,7 +158,11 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                 self._mcp_server = BotServer(self, self._mcp_error)
             self._mcp_server.start()
         elif self._mcp_server is not None:
-            self._mcp_server.stop()
+            try:
+                self._mcp_server.stop(revoke=True)
+            except OSError as exc:
+                error(self, _("The MCP server stopped, but its saved token couldn't be removed: {err}", err=exc),
+                      _("MCP Server"))
 
     def mcp_access_token(self) -> str:
         if self.s.get("mcp_server_enabled") is True and self._mcp_server is not None:

@@ -234,9 +234,10 @@ commands with `run_script`. A job starting does not mean it finished. Use `stop_
 to stop it. Tools beginning with `ui_` operate the desktop and may wait for you to
 finish a dialog. Close open settings dialogs before issuing another command.
 
-The checkbox is remembered. The token changes each time the server starts, including
-after restarting Uncle Farmer. Copy the new token before reconnecting. Uncheck the
-box and save to revoke access. This leaves any already started farming runs alone.
+The checkbox and access token are remembered across restarts. This copy of Uncle Farmer
+stores its token in your Windows user's local app data. Uncheck the box and save to revoke
+the token. If you enable MCP again, copy the new token into your client. Existing farming
+runs continue when you turn MCP off.
 If the server reports a busy port, close the other listener and save Settings again.
 The endpoint accepts local desktop clients only. Browser requests with an Origin
 header are rejected.

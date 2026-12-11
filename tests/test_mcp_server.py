@@ -6,6 +6,7 @@ import asyncio
 import socket
 import time
 from collections.abc import Callable
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -154,11 +155,12 @@ async def connect(url: str, token: str) -> None:
                 assert not good.isError and bad.isError and unknown.isError
 
 
-def test_transport_lifecycle(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_transport_lifecycle(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     def immediate(fn: Callable[..., Any], *args: Any) -> None:
         fn(*args)
 
     monkeypatch.setattr(wx, "CallAfter", immediate)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     errors: list[str] = []
     with socket.socket() as sock:
         sock.bind((HOST, 0))
@@ -186,6 +188,16 @@ def test_transport_lifecycle(monkeypatch: pytest.MonkeyPatch) -> None:
         url = f"http://{HOST}:{port}/mcp"
         asyncio.run(connect(url, first))
         bot.stop()
+        wait_for(lambda: bot.worker is None)
+
+        # A new application instance can authenticate with the client's existing token.
+        bot = BotServer(frame(), errors.append, port=port)
+        bot.start()
+        assert bot.token == first
+        wait_for(ready)
+        asyncio.run(connect(url, first))
+
+        bot.stop(revoke=True)
         bot.start()
         assert first != bot.token
 
@@ -229,3 +241,16 @@ def test_disabled_server_invalidates_pending_dispatch(monkeypatch: pytest.Monkey
 
     asyncio.run(exercise())
     assert not ran
+
+
+def test_token_store_failure_leaves_the_listener_off(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    invalid_directory = tmp_path / "not-a-folder"
+    invalid_directory.touch()
+    monkeypatch.setenv("LOCALAPPDATA", str(invalid_directory))
+    errors: list[str] = []
+    server = BotServer(frame(), errors.append)
+
+    server.start()
+
+    assert server.token == "" and server.worker is None
+    assert len(errors) == 1 and "load or save" in errors[0]

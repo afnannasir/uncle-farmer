@@ -34,8 +34,9 @@ class Server:
     def start(self) -> None:
         self.token = "access-token"
 
-    def stop(self) -> None:
+    def stop(self, *, revoke: bool = False) -> None:
         self.stops += 1
+        self.revoked = revoke
         self.token = ""
 
 
@@ -69,6 +70,7 @@ def test_mcp_listener_tracks_opt_in_and_stops_on_close(monkeypatch: pytest.Monke
     frame.s["mcp_server_enabled"] = False
     frame.sync_mcp_server()
     assert server.stops == 1
+    assert server.revoked
     assert frame.mcp_access_token() == ""
     server.on_error("stale error")
     assert errors == ["Couldn't start MCP server"]
@@ -79,6 +81,7 @@ def test_mcp_listener_tracks_opt_in_and_stops_on_close(monkeypatch: pytest.Monke
     frame.on_close(Event())
     assert frame.destroyed
     assert server.stops == 2
+    assert not server.revoked
     assert frame.s["mcp_server_enabled"] is True
 
 

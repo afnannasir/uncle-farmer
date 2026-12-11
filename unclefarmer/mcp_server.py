@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import os
+import re
 import secrets
 import socket
 import threading
 from collections.abc import Awaitable, Callable, Sequence
 from concurrent.futures import Future
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -17,6 +21,33 @@ type Call = Callable[[Callable[[Any], Any]], Awaitable[Any]]
 HOST = "127.0.0.1"
 PORT = 8765
 ENDPOINT = f"http://{HOST}:{PORT}/mcp"
+
+
+def _token_path() -> Path:
+    """A per-installation credential in this Windows user's local app data."""
+    from . import paths
+
+    local = os.environ.get("LOCALAPPDATA")
+    if not local:
+        raise OSError("Windows local app data folder is unavailable.")
+    installation = os.path.normcase(os.path.realpath(paths.SETTINGS))
+    key = hashlib.sha256(os.fsencode(installation)).hexdigest()
+    return Path(local) / "Uncle Farmer" / "mcp" / (key + ".token")
+
+
+def _load_token() -> str:
+    from . import jsonio
+
+    path = _token_path()
+    try:
+        saved = path.read_text(encoding="ascii").strip()
+    except (FileNotFoundError, UnicodeError):
+        saved = ""
+    if re.fullmatch(r"[A-Za-z0-9_-]{43}", saved):
+        return saved
+    token = secrets.token_urlsafe(32)
+    jsonio.save_text(str(path), token, encoding="ascii")
+    return token
 
 
 def create_server(call: Call, port: int = PORT) -> FastMCP:
@@ -100,7 +131,11 @@ class BotServer:
         with self._lock:
             if self.token:
                 return
-            self.token = secrets.token_urlsafe(32)
+            try:
+                self.token = _load_token()
+            except OSError as exc:
+                self.on_error(f"Couldn't load or save the MCP access token: {exc}")
+                return
             if self.worker is None:
                 self.worker = threading.Thread(target=self._run, name="Uncle Farmer MCP", daemon=True)
                 try:
@@ -110,11 +145,13 @@ class BotServer:
                     self.worker = None
                     self.on_error(str(exc))
 
-    def stop(self) -> None:
+    def stop(self, *, revoke: bool = False) -> None:
         with self._lock:
             self.token = ""
             if self._server is not None:
                 self._server.should_exit = True
+            if revoke:
+                _token_path().unlink(missing_ok=True)
 
     def _run(self) -> None:
         import wx

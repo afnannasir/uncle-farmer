@@ -5585,6 +5585,9 @@ msgstr ""
 msgid "The MCP server is unavailable."
 msgstr ""
 
+msgid "The MCP server stopped, but its saved token couldn't be removed: {err}"
+msgstr ""
+
 msgid "The Shard Broker only"
 msgstr "Somente o Corretor de Fragmentos"
 
