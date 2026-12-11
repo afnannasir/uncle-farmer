@@ -97,6 +97,9 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.hp_seen = None           # our HP at the last look_after, to notice it falling
         self.pets_refused = {}        # pet id -> don't try to summon before (time)
         self.following: str | None = None   # the player a follow run stays with
+        self.follow_buffs = False           # following, and the leader's `buff` message turned buffs on
+        self.farming_on: int | None = None  # the farm loop's map (may_flee, boss watch), None off the farm
+        self.dying_on_purpose = False       # the experience loser's walk: no potions, no fights
         self.coming = False               # walking up to a player who called (follow.come_to)
         self.held_inside = False          # the run stopped inside a dungeon or a wedding hall (dungeonhold)
         self.follow_opts: dict[str, Any] = {}   # a script line's options for that follow (engine/followopts.py)
@@ -139,6 +142,8 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         # Phase 5). Readers that still pass getattr a default must pass these same values
         # (tests/test_run_state.py).
         self.traveling = False            # on a trip (travel()): mounts, poison crossings, no farm fights
+        self.chest_hunting = False        # a chest hunt's walk: a trip's mount, but the farm map's boss stop and flight
+        self.readying_dungeon = False     # at a dungeon's door: long buffs go up (combat.buffs_between_fights)
         self.on_farm_run = False          # this run is a farming one (travel checks restocking on the way)
         self.farmed = False               # it got to its farming map: the after-stop actions may run
         self.crossing_poison = False      # walking through Polson Wetland's poison right now

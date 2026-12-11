@@ -408,8 +408,20 @@ def test_emergency_uses_a_big_heal_when_no_shield(clock: Clock) -> None:
     heal = skill("Light of Miracles", role="heal", targets=0, text="heals a lot")
     s = pinned(sb(slots={0: [heal]}), page=0)
     s.b.p["emergency_below"] = 50
-    r = s.emergency({"hp": 30000, "maxhp": 100000}, clock.now)
+    r = s.emergency({"hp": 30000, "maxhp": 100000}, clock.now, fighting=True)
     assert r == ("j", "Light of Miracles")
+
+
+def test_emergency_keeps_its_long_cooldowns_when_nothing_is_at_us(clock: Clock) -> None:
+    """Low HP after a fight, back from a respawn, on a walk, with nothing striking and HP not falling:
+    potions and the quick heal will do; a shield or a big heal of minutes is kept for a bad moment."""
+    heal = skill("Light of Miracles", role="heal", targets=0, text="heals a lot")
+    s = pinned(sb(slots={0: [heal]}), page=0)
+    s.b.p["emergency_below"] = 50
+    s.b.last_attacked = clock.now - 60  # type: ignore[attr-defined]
+    assert s.emergency({"hp": 30000, "maxhp": 100000}, clock.now) is None
+    s.b.last_attacked = clock.now - 1  # type: ignore[attr-defined]   # HP just fell (a burn, a poison)
+    assert s.emergency({"hp": 30000, "maxhp": 100000}, clock.now) == ("j", "Light of Miracles")
 
 
 # ---------------------------------------------------------------- press_support()
@@ -491,6 +503,7 @@ def test_buff_now_skips_a_press_that_was_never_cast(clock: Clock) -> None:
 def test_buff_now_refreshes_a_long_buff_the_game_says_is_gone(clock: Clock) -> None:
     b = skill("Battle Cry", role="self_buff", text="for 2 minutes")
     s = pinned(sb(slots={0: [b]}, used={"Battle Cry": clock.now - 5}), page=0)
+    s.b.farm_filter = ON_FARM  # type: ignore[attr-defined]   # farming: long buffs are kept up
     me = {"vitals": {"buffs": 0, "age_ms": 0}}
     assert s.buff_now(me, clock.now) == ("j", "Battle Cry")
 
@@ -522,13 +535,13 @@ def test_support_none_when_not_ok() -> None:
 
 def test_support_returns_an_emergency(clock: Clock) -> None:
     s = sb()
-    s.emergency = lambda me, now: ("k", "Formless")
+    s.emergency = lambda me, now, fighting=False: ("k", "Formless")
     assert s.support({}, clock.now) == ("k", "Formless")
 
 
 def test_support_returns_a_heal(clock: Clock) -> None:
     s = sb()
-    s.emergency = lambda me, now: None
+    s.emergency = lambda me, now, fighting=False: None
     s.heal_now = lambda me, now: ("k", "Heal")
     assert s.support({}, clock.now) == ("k", "Heal")
 
@@ -536,7 +549,7 @@ def test_support_returns_a_heal(clock: Clock) -> None:
 def test_support_waits_out_the_global_cooldown(clock: Clock) -> None:
     s = pinned(sb(slots={0: [skill("Battle Cry", role="self_buff", text="for 2 minutes")]}),
                page=0)
-    s.emergency = lambda me, now: None
+    s.emergency = lambda me, now, fighting=False: None
     s.heal_now = lambda me, now: None
     s.confirm = True
     s.press_confirmed = True
@@ -737,6 +750,7 @@ def test_buff_now_puts_no_buff_up_between_fights_while_travelling(clock: Clock) 
     # After a dungeon the trip home kept re-casting the Hunter's auras: nothing left to farm.
     b = skill("Strong-Arm Aura", role="party_buff", text="Increase 25% attack damage for 2 minutes")
     s = pinned(sb(slots={0: [b]}), page=0)
+    s.b.farm_filter = ON_FARM  # type: ignore[attr-defined]   # a farm run, on its trip
     s.b.traveling = True
     assert s.buff_now({}, clock.now) is None
     s.b.traveling = False
@@ -748,6 +762,52 @@ def test_buff_now_still_buffs_for_a_fight_on_the_way(clock: Clock) -> None:
     s = pinned(sb(slots={0: [b]}), page=0)
     s.b.traveling = True
     assert s.buff_now({}, clock.now, fight=(False, 1)) == ("j", "Strong-Arm Aura")
+
+
+def test_buff_now_puts_no_long_buff_up_outside_a_farm(clock: Clock) -> None:
+    """A tool at an NPC, a run's end, gathering, a script's talk: no farm loop, so no aura (a player's
+    Hunter put up both auras while breaking gems, their 5-minute cooldowns gone before the farm)."""
+    b = skill("Strong-Arm Aura", role="party_buff", text="Increase 25% attack damage for 2 minutes")
+    s = pinned(sb(slots={0: [b]}), page=0)
+    assert s.buff_now({}, clock.now) is None
+    assert s.buff_now({}, clock.now, fight=(False, 1)) == ("j", "Strong-Arm Aura")   # a fight still does
+
+
+ON_FARM: tuple[list[float], None, None, list[Any]] = ([], None, None, [])
+
+
+def test_buff_now_puts_no_long_buff_up_in_a_town(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A boss waited out in town (bosses' stand-by), a door's map that is a town: the farm runs, but
+    nothing is fought there before a 2-minute aura runs out."""
+    b = skill("Strong-Arm Aura", role="party_buff", text="Increase 25% attack damage for 2 minutes")
+    s = pinned(sb(slots={0: [b]}), page=0)
+    s.b.farm_filter = ON_FARM  # type: ignore[attr-defined]
+    s.b.map_id = lambda: 1081  # type: ignore[attr-defined]
+    monkeypatch.setattr(combat.atlas, "in_town", stand_in(combat.atlas.in_town, lambda mid, x, y: True))
+    assert s.buff_now({"x": 10.0, "y": 10.0}, clock.now) is None
+    monkeypatch.setattr(combat.atlas, "in_town", stand_in(combat.atlas.in_town, lambda mid, x, y: False))
+    assert s.buff_now({"x": 10.0, "y": 10.0}, clock.now) == ("j", "Strong-Arm Aura")   # the farm map
+
+
+@pytest.mark.parametrize(("state", "allowed"), [
+    ({}, False),                                                        # a tool, an errand, a run's end
+    ({"farm_filter": ON_FARM}, True),                      # the farm loop
+    ({"farm_filter": ON_FARM, "traveling": True}, False),  # its trip
+    ({"farm_filter": ON_FARM, "restocking": True}, False),  # its restock
+    ({"farm_filter": ON_FARM, "_phases": [["town", 0.0, 0.0]]}, False),  # a bag trip's NPC
+    ({"farm_filter": ON_FARM, "_phases": [["fight", 0.0, 0.0]]}, True),
+    ({"readying_dungeon": True}, True),                                 # a dungeon's door
+    ({"following": "Bob"}, False),
+    ({"following": "Bob", "follow_buffs": True}, True),
+    ({"following": "Bob", "farm_filter": ON_FARM}, False),  # following: only on its word
+])
+def test_buffs_between_fights_only_where_fights_follow(state: dict[str, Any], allowed: bool) -> None:
+    class Where:
+        pass
+    b = Where()
+    for k, v in state.items():
+        setattr(b, k, v)
+    assert combat.buffs_between_fights(b) is allowed
 
 
 # ---------------------------------------------------------------- forget_the_map()

@@ -173,7 +173,7 @@ def test_a_magic_only_shield_comes_after_the_others_and_the_big_heals() -> None:
 
 def test_shadow_cloak_alone_still_goes_in_an_emergency(clock: Clock) -> None:
     _g, _b, sb = book(clock, ["Blade Strike", "Shadow Cloak"], profile={"emergency_below": 50})
-    got = sb.emergency(me(30000), clock.now)
+    got = sb.emergency(me(30000), clock.now, fighting=True)
     assert got is not None and got[1] == "Shadow Cloak"
 
 
@@ -183,7 +183,7 @@ def test_a_general_shield_goes_before_shadow_cloak(clock: Clock) -> None:
     other = dict(sb.skill("Shadow Cloak") or {}, name="Wall", text="reduce 30% of all damage taken for 5 seconds",
                  key="z", still="z")
     sb.slots[0].append(other)
-    got = sb.emergency(me(30000), clock.now)
+    got = sb.emergency(me(30000), clock.now, fighting=True)
     assert got is not None and got[1] == "Wall"
 
 
@@ -364,7 +364,7 @@ def test_a_big_heal_goes_before_shadow_cloak(clock: Clock) -> None:
     totem.pop("cast", None)
     assert combat.SkillBook.big_heal(totem) and not combat.SkillBook.magic_only(totem)
     sb.slots[0].append(totem)
-    got = sb.emergency(me(30000), clock.now)
+    got = sb.emergency(me(30000), clock.now, fighting=True)
     assert got is not None and got[1] == "Spring"
 
 

@@ -349,9 +349,32 @@ def test_a_run_that_cannot_reach_its_map_has_not_farmed(monkeypatch: pytest.Monk
     labels(monkeypatch)
     b = Farm()
     b.travel_error = Stopped("no way there")
+    before = (getattr(b, "farm_filter", None), getattr(b, "spot_no_go", []))
     with pytest.raises(Stopped):
         b.farm(5121, minutes=1)
     assert b.farmed is False
+    # and nothing the farm sets for itself is left set for the rest of the run (an after-farming
+    # list, an on_stop block, a tool: the restock on the way, the experience card, fight-back rules)
+    assert getattr(b, "on_farm_run", False) is False and getattr(b, "farming_on", None) is None
+    assert (getattr(b, "farm_filter", None), getattr(b, "spot_no_go", [])) == before
+
+
+def test_a_farm_that_fails_after_its_trip_puts_its_state_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    labels(monkeypatch)
+    monkeypatch.setattr(farming.atlas, "monster_area", stand_in(farming.atlas.monster_area, lambda mid: [10, 10, 20, 20]))
+    zone_stub(monkeypatch)
+    b = Farm()
+
+    def no_modes() -> None:
+        raise Stopped("the game's modes can't be read")
+    b.set_modes = no_modes
+    before = (getattr(b, "farm_filter", None), getattr(b, "spot_no_go", []))
+    with pytest.raises(Stopped):
+        b.farm(5121, minutes=1, nogo=[(1, 2, 3)])
+    assert b.farmed is True                       # it did get to its map
+    assert getattr(b, "timing", None) is None     # the timing it started counts nothing outside a farm
+    assert getattr(b, "on_farm_run", False) is False and getattr(b, "farming_on", None) is None
+    assert (getattr(b, "farm_filter", None), getattr(b, "spot_no_go", [])) == before
 
 
 def test_farm_sets_up_and_tears_down(monkeypatch: pytest.MonkeyPatch) -> None:

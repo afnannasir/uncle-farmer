@@ -51,7 +51,8 @@ NOT_DUNGEONS = frozenset({
 WEDDING = "wedding"
 # what a farm sets for itself and clears when it ends: the farm inside is held within a trip, which may
 # itself be the way to another farm (its travel comes before it sets them) - put back as they were
-FARM_STATE = ("farm_filter", "spot_no_go", "on_farm_run", "farm_top_hp", "farming_on", "traveling")
+# (timing too: the farm inside ends with timing None, and the trip's own timed() phase still adds to it)
+FARM_STATE = ("farm_filter", "spot_no_go", "on_farm_run", "farm_top_hp", "farming_on", "traveling", "timing")
 
 
 def kept(mid: int) -> str | None:
@@ -137,6 +138,7 @@ def _farm_inside(bot: Bot, mid: int, over: Callable[[], bool]) -> None:
     what attacks it), and the farm's own state put back as the trip had it."""
     held = {name: getattr(bot, name, None) for name in FARM_STATE if hasattr(bot, name)}
     bot.traveling = False
+    bot.timing = None       # its own hourly timing: the trip's farm reported once, not twice
     try:
         bot.farm(mid, until=over, instance=True)
     finally:

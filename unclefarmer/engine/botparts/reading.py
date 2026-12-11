@@ -613,8 +613,9 @@ class ReadingMixin(Parts):
 
     def run_requests(self) -> None:
         """Do what was asked by private message (messages.py), between steps: never while a
-        walking key is held, never inside another request."""
-        if self.doing_request or self.held:
+        walking key is held, never inside another request, never in a fight (a `wait` logged out,
+        a `come` walked off and the team commands opened their menu between two attacks)."""
+        if self.doing_request or self.held or getattr(self, "in_fight", False):
             return
         while True:
             try:

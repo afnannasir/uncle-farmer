@@ -749,7 +749,8 @@ class WalkingMixin(Parts):
     def get_unstuck(self, at: str) -> bool:
         """Stuck again and again in one place: fight what is near, then try every way out before
         giving up - push each way, walk to another spot on the map, leave the map by its nearest
-        exit, and last the hearthstone. True once we are away from here (or on another map)."""
+        exit, and last the hearthstone (neither where we must stay: _must_stay; no stone in a town).
+        True once we are away from here (or on another map)."""
         self._unsticking = True
         try:
             self.log(_("stuck {n} times near {cell} - fighting, then trying to get out", n=self.stuck_in_a_row,
@@ -759,9 +760,17 @@ class WalkingMixin(Parts):
             # Never the hearthstone for a follower that only heals: it fights nothing, so a monster in
             # the way stays there, and the stone would take it out of its player's dungeon.
             home = not followopts.heal_only(as_bot(self))
-            steps = (lambda: self._push_out(mid, start), lambda: self._walk_out(m, mid, start),
-                     lambda: self.leave_by_exit(m, start) and self._away(mid, start),
-                     lambda: home and self.has_hearthstone() and self.go_home(tries=1))
+            # Never off the map in a dungeon or a wedding hall (the day's visit is lost: the bot never
+            # leaves one by itself); never the hearthstone in a town, where it only lands us in a town
+            # again for its cooldown (the exit stays: a trip that crosses the town plans again from it).
+            stay = self._must_stay(mid)
+            in_town = atlas.in_town(mid, float(start.get("x", 0.0)), float(start.get("y", 0.0)))
+            ways: list[Callable[[], bool]] = [lambda: self._push_out(mid, start), lambda: self._walk_out(m, mid, start)]
+            if not stay:
+                ways.append(lambda: self.leave_by_exit(m, start) and self._away(mid, start))
+            if not stay and not in_town:
+                ways.append(lambda: home and self.has_hearthstone() and self.go_home(tries=1))
+            steps = tuple(ways)
             for step in steps:
                 self.fight_back()
                 try:
@@ -777,6 +786,12 @@ class WalkingMixin(Parts):
         finally:
             self._unsticking = False
             self.stuck_in_a_row = 0
+
+    def _must_stay(self, mid: int) -> bool:
+        """Stuck here, must the way out stay on this map (no exit, no hearthstone)? In a dungeon or a
+        wedding hall, or inside an instance (a follower in its player's dungeon too)."""
+        from .. import dungeonhold
+        return bool(dungeonhold.kept(mid) or getattr(self, "in_instance", False))
 
     def _away(self, mid: int, start: dict[str, Any]) -> bool:
         """On another map, or 6 tiles or more from where the stuck was."""

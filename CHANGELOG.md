@@ -15,6 +15,32 @@
   and never counted a Pyroblast's critical hit for Blazing Combo. A marked report now counts as the cast
   when it answers a press of that skill made just before (its channel included); any other stays a tick.
 
+**Each automatic action where it belongs**
+
+- Stuck again and again, the bot no longer leaves the map by its exit or its hearthstone in a dungeon or a
+  wedding hall (the day's visit was lost): there it only pushes and walks elsewhere on the map. In a town it no
+  longer uses the hearthstone (it only lands in a town again); the town's exit still gets a trip going.
+- Long buffs (a Hunter's auras, 2 minutes with a 5-minute cooldown) go up between fights only on the farm, at a
+  dungeon's door, or following a player who asked for them. A tool at an NPC (a player's Hunter put up both auras
+  while breaking gems), the end of every run, gathering, a script's talk or walk and town after a flight no
+  longer spend them before the farm, nor does a town (a boss waited out there); any fight still puts them up.
+- A chest hunt walks as a trip but on the farm map: its walk now stops for a boss coming, as a patrol does, and a
+  lost fight may still flee.
+- Private-message requests wait for the fight to end (a wait logged out, a come walked off between two attacks);
+  a fight on the way inside another no longer leaves the outer one counted as over.
+- With a menu of ours open, no skill is chosen at all: the page turned and a buff or a dispel was booked as tried
+  though nothing was pressed, so the dispel could be taken for refused.
+- Low HP with nothing striking and HP not falling (after a fight, back from a respawn) no longer spends an
+  emergency shield or a big heal of minutes: potions and the quick heal do.
+- The wait away from a boss runs the experience card the trip there paused. Running out of potions stops only a
+  farm or a follower that fights (no longer a tool that stores or sells them; the warnings stay everywhere).
+  The repair reads no sheet while a menu of ours is open and spends no toolbox while the experience loser dies
+  on purpose. An item used by the arrow keys no longer browses a menu of ours.
+- No corpse harvest in a timed experience dungeon (its minutes are its kills). A follower that fights keeps its
+  pet out; one that only heals leaves it in.
+- A farm that stops on its way (a death, a stop, a trip that fails) no longer leaves its own state set for the rest
+  of the run; a survey, a follow's buffs-on and a dungeon held inside a trip put theirs back too.
+
 **Gang bases: an ally's or another gang's told apart from ours**
 
 - A run started in an ally's or another gang's outer hall (to craft, fish, mine or garden there) comes back to

@@ -72,6 +72,14 @@ def test_it_may_flee_only_farming_on_the_farm_map_with_a_hearthstone() -> None:
     assert b.may_flee() is False
 
 
+def test_a_chest_hunt_on_the_farm_map_may_still_flee() -> None:
+    b = Fleer([100])
+    b.traveling = True
+    assert b.may_flee() is False                     # a trip: no
+    b.chest_hunting = True
+    assert b.may_flee() is True                      # a chest hunt's walk is on the farm map
+
+
 def test_without_a_hearthstone_it_fights_on_and_says_so_once() -> None:
     b = Fleer([100])
     b.hearthstone = False
