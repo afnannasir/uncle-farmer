@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Gem Breaker asks for what fits**
+
+- When the Gem Craftsman refuses an amount (a bag too full for all it would leave), the amount that went is
+  asked for again, not all that is left: a player's log showed 42 refusals for 14 breaks. After a sale for room
+  the rest goes at once again.
+
 **A planned restart, from the game's own chat lines**
 
 - The game says a planned restart in the chat too, with no player's name (seen on a real one): its announcement

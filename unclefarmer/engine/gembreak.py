@@ -182,9 +182,13 @@ def _landed(b: Bot, product: str, want: int) -> None:
         b.sleep(0.25)
 
 
-def _break(b: Bot, where: str, item: Item, n: int) -> int:
+def _break(b: Bot, where: str, item: Item, n: int, fits: dict[str, int] | None = None) -> int:
     """Break up to n of one item, asking for half when the bag shows nothing came of it. How many
-    went. TooHeavy: the game said "overweight" even for one."""
+    went. TooHeavy: the game said "overweight" even for one. fits: the amount that last went of each
+    item - asked for again, not all that is left: a bag too full for all of it took 12 of 100, and
+    starting from the 88 left again cost three refusals for each break (a player's log: 42 for 14)."""
+    fits = {} if fits is None else fits
+    n = min(n, fits.get(item.name, n))
     name = _names(b).get(item.name) or pretty(item.name)
     sizes = 0
     while True:
@@ -207,6 +211,7 @@ def _break(b: Bot, where: str, item: Item, n: int) -> int:
         gone = was - _left(b, item.name, was)
         b.close_dialogs()
         if gone > 0:
+            fits[item.name] = n
             _landed(b, product, had + gone * page.gives)
             b.log(_("broke {n} {item} into {k} {product}", n=gone, item=name, k=gone * page.gives,
                     product=page.product))
@@ -255,6 +260,7 @@ def _work(b: Bot, cfg: Mapping[str, Any], where: str) -> tuple[int, bool]:
     """Break all there is to break: (how many went, the bag was left too heavy to go on). With
     selling on, a bag too heavy is sold from and the work goes on, as long as something sells."""
     left_out: set[str] = set()
+    fits: dict[str, int] = {}          # each item's amount that last went (_break)
     broken = fails = 0
     for _step in range(MOST_STEPS):
         if b.stop_event.is_set():
@@ -264,9 +270,10 @@ def _work(b: Bot, cfg: Mapping[str, Any], where: str) -> tuple[int, bool]:
             break
         item, n = rows[0]
         try:
-            gone = _break(b, where, item, n)
+            gone = _break(b, where, item, n, fits)
         except TooHeavy:
             if cfg.get("sell") and _sell(b):
+                fits.clear()           # the bag has room again: all that is left may go at once
                 continue
             b.close_dialogs()
             b.log(_("the bag is too heavy to break any more: make room and start again"), speak=True)
