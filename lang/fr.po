@@ -1093,7 +1093,7 @@ msgid "Accept their team &invites"
 msgstr "Accepter leurs &invitations d'équipe"
 
 msgid "Access token:"
-msgstr ""
+msgstr "Jeton d'accès :"
 
 msgid "Accumulation points"
 msgstr "Points d'accumulation"
@@ -1922,7 +1922,7 @@ msgid "Copy &selection"
 msgstr "Copier la &sélection"
 
 msgid "Copy MCP access token"
-msgstr ""
+msgstr "Copier le jeton d'accès MCP"
 
 msgid "Copy from another character"
 msgstr "Copier depuis un autre personnage"
@@ -2276,13 +2276,14 @@ msgid "Empty the l&ist"
 msgstr "&Vider la liste"
 
 msgid "Enable MCP Server"
-msgstr ""
+msgstr "Activer le serveur MCP"
 
 msgid "Enable Team Monster Hunting"
 msgstr "Activer la chasse aux monstres en équipe"
 
 msgid "Enable the server, save, and reopen Settings to copy the access token."
 msgstr ""
+"Activez le serveur, enregistrez, puis rouvrez les Paramètres pour copier le jeton d'accès."
 
 msgid "Enable/&disable"
 msgstr "Activer/&désactiver"
@@ -3364,7 +3365,7 @@ msgid "Loading the changelog…"
 msgstr "Chargement du journal des modifications…"
 
 msgid "Local connection"
-msgstr ""
+msgstr "Connexion locale"
 
 msgid "Location:"
 msgstr "Position :"
@@ -3427,7 +3428,7 @@ msgid "M&P potion:"
 msgstr "Potion M&P :"
 
 msgid "MCP Server"
-msgstr ""
+msgstr "Serveur MCP"
 
 msgid "MP"
 msgstr "MP"
@@ -4996,7 +4997,7 @@ msgid "Send wait and 1 to 999 minutes, for example: wait 45"
 msgstr "Envoyez wait et 1 à 999 minutes, par exemple : wait 45"
 
 msgid "Server URL:"
-msgstr ""
+msgstr "Adresse du serveur :"
 
 msgid "Set the arnebia transfer up first: Tools, Arnebia transfer."
 msgstr "Réglez d'abord le transfert d'arnebia : Tools, Arnebia transfer."
@@ -5631,10 +5632,11 @@ msgstr ""
 "L'onglet Journal de la fenêtre principale affiche toujours les lignes d'une partie. Ce niveau concerne les fichiers journaux, qui reçoivent aussi les avertissements du programme et les plantages avec leur trace."
 
 msgid "The MCP server is unavailable."
-msgstr ""
+msgstr "Le serveur MCP n'est pas disponible."
 
 msgid "The MCP server stopped, but its saved token couldn't be removed: {err}"
 msgstr ""
+"Le serveur MCP s'est arrêté, mais son jeton enregistré n'a pas pu être supprimé : {err}"
 
 msgid "The Shard Broker only"
 msgstr "Le Shard Broker seulement"
@@ -5819,7 +5821,7 @@ msgstr ""
 "Le personnage est sur {here}, pas sur {map} : aller d'abord sur la carte de ce spot."
 
 msgid "The character signed out before the job started."
-msgstr ""
+msgstr "Le personnage s'est déconnecté avant le début de la tâche."
 
 msgid "The character's plan"
 msgstr "Le plan du personnage"
@@ -5984,7 +5986,7 @@ msgid "The listener is busy or disconnected. Try again."
 msgstr "L'écoute est occupée ou déconnectée. Réessayez."
 
 msgid "The logged-in character changed before the job started."
-msgstr ""
+msgstr "Le personnage connecté a changé avant le début de la tâche."
 
 msgid "The main character's Gem C&raftsman:"
 msgstr "Gem Craftsman du perso principa&l :"
@@ -6085,6 +6087,7 @@ msgstr ""
 
 msgid "The server is unavailable. Save Settings to try starting it again."
 msgstr ""
+"Le serveur n'est pas disponible. Enregistrez les Paramètres pour essayer de le redémarrer."
 
 msgid "The settings couldn't be saved: {err}"
 msgstr "Les réglages n'ont pas pu être enregistrés : {err}"
