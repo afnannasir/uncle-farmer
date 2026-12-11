@@ -123,13 +123,24 @@ def chat_mark(b: Bot) -> int:
 
 def game_chat(b: Bot, since: int) -> tuple[int, list[str]]:
     """(the chat cursor now, the game's own lines - no player's name - after since), in one reading."""
+    last, lines = game_chat_aged(b, since)
+    return last, [text for text, _age in lines]
+
+
+def game_chat_aged(b: Bot, since: int) -> tuple[int, list[tuple[str, float]]]:
+    """game_chat, each line with how many seconds ago it came (0 when the agent doesn't say)."""
     try:
         got = b.a.json("chat %d" % since)
     except Exception:
         return since, []
     lines: list[dict[str, Any]] = got.get("chat", [])
     return (int(got.get("last", since) or since),
-            [str(m.get("text") or "").strip() for m in lines if not m.get("name") and m.get("text")])
+            [(str(m.get("text") or "").strip(), _age(m.get("age_ms")))
+             for m in lines if not m.get("name") and m.get("text")])
+
+
+def _age(ms: object) -> float:
+    return ms / 1000.0 if isinstance(ms, (int, float)) and not isinstance(ms, bool) and ms > 0 else 0.0
 
 
 def game_lines(b: Bot, since: int) -> list[str]:

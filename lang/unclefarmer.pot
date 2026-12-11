@@ -6912,6 +6912,12 @@ msgstr ""
 msgid "built {n} times; {why}"
 msgstr ""
 
+msgid "buying"
+msgstr ""
+
+msgid "buying at the market"
+msgstr ""
+
 msgid "buying collection items"
 msgstr ""
 
@@ -9145,6 +9151,9 @@ msgstr ""
 msgid "sellers"
 msgstr ""
 
+msgid "selling"
+msgstr ""
+
 msgid "selling shards"
 msgstr ""
 
@@ -9424,6 +9433,9 @@ msgstr ""
 msgid "takes out, breaks down and sells"
 msgstr ""
 
+msgid "taking from the storehouse"
+msgstr ""
+
 msgid "taking {pet} into the dungeons (Tools, Dungeons)"
 msgstr ""
 
@@ -9495,6 +9507,9 @@ msgid "that would leave {n} {item}"
 msgstr ""
 
 msgid "the Animal Shed has nothing to feed now"
+msgstr ""
+
+msgid "the Arnebia transfer"
 msgstr ""
 
 msgid "the Blacksmith didn't ask to confirm"
@@ -10374,6 +10389,9 @@ msgstr ""
 msgid "the server didn't come back, and the day's farming is over"
 msgstr ""
 
+msgid "the server didn't restart: {job} goes on"
+msgstr ""
+
 msgid "the server doesn't answer"
 msgstr ""
 
@@ -10396,6 +10414,9 @@ msgstr ""
 msgid "the server is back, but logging in to it fails"
 msgstr ""
 
+msgid "the server is back: {job} goes on"
+msgstr ""
+
 msgid "the server is restarting, as announced: waiting for it to come back"
 msgstr ""
 
@@ -10408,6 +10429,12 @@ msgstr ""
 msgid "the server restarts at {time} - not going into {cave} now"
 msgstr ""
 
+msgid "the server restarts at {time}: no trip to town until it is back"
+msgstr ""
+
+msgid "the server restarts at {time}: {job} waits until it is back"
+msgstr ""
+
 msgid "the server sent nothing"
 msgstr ""
 
@@ -10416,6 +10443,9 @@ msgid ""
 msgstr ""
 
 msgid "the server's restart is cancelled, its announcement says"
+msgstr ""
+
+msgid "the server's restart is cancelled, the game says"
 msgstr ""
 
 msgid "the setting menu didn't open"
@@ -10743,6 +10773,9 @@ msgid "transfer what? give or take"
 msgstr ""
 
 msgid "travel to {map} didn't arrive"
+msgstr ""
+
+msgid "tried again: {names} (written off as the server went away)"
 msgstr ""
 
 msgid "trying the {npc} once more"

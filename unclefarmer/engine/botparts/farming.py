@@ -525,6 +525,8 @@ class FarmingMixin(Parts):
         dungeon: its visit can't be left and taken up again. Returns when it last looked."""
         if self.in_instance or self.clock.time() - last <= self.p.get("restock_check_every", 30):
             return last
+        if restarts.put_off(as_bot(self)):
+            return self.clock.time()       # the server restarts within minutes: after it
         with self.timed("town"):
             if self.restock_now():
                 self.log(_("back to {map}", map=atlas.label(map_id)))
@@ -1006,7 +1008,8 @@ class FarmingMixin(Parts):
         if now - getattr(self, "restock_looked", 0.0) <= self.p.get("restock_check_every", 30):
             return
         self.restock_looked = now
-        self.restock_now()
+        if not restarts.put_off(as_bot(self)):     # (the server restarts within minutes: after it)
+            self.restock_now()
 
     POINT_NEAR = 20       # cells a patrol point may be moved to reach walkable ground
 

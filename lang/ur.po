@@ -7234,6 +7234,12 @@ msgstr "{n} baar build kiya; {made} aaj pehle hi ho chuke"
 msgid "built {n} times; {why}"
 msgstr "{n} baar build kiya; {why}"
 
+msgid "buying"
+msgstr "khareedna"
+
+msgid "buying at the market"
+msgstr "market se khareedna"
+
 msgid "buying collection items"
 msgstr "collection items ki khareedari"
 
@@ -9611,6 +9617,9 @@ msgstr "select kar rahe hain"
 msgid "sellers"
 msgstr "bechne wale"
 
+msgid "selling"
+msgstr "bechna"
+
 msgid "selling shards"
 msgstr "shards bech rahe hain"
 
@@ -9902,6 +9911,9 @@ msgstr "take out"
 msgid "takes out, breaks down and sells"
 msgstr "nikalta, torta aur bechta hai"
 
+msgid "taking from the storehouse"
+msgstr "storehouse se nikalna"
+
 msgid "taking {pet} into the dungeons (Tools, Dungeons)"
 msgstr "{pet} ko dungeons mein le ja raha hai (Tools, Dungeons)"
 
@@ -9975,6 +9987,9 @@ msgstr "is se {n} {item} bachenge"
 
 msgid "the Animal Shed has nothing to feed now"
 msgstr "Animal Shed par abhi khilane ko kuch nahi"
+
+msgid "the Arnebia transfer"
+msgstr "Arnebia ki muntaqili"
 
 msgid "the Blacksmith didn't ask to confirm"
 msgstr "Blacksmith ne tasdeeq nahi poochi"
@@ -10919,6 +10934,9 @@ msgstr "server {n} ghanton mein wapas nahi aaya"
 msgid "the server didn't come back, and the day's farming is over"
 msgstr "server wapas nahi aaya, aur aaj ki farming khatam ho chuki hai"
 
+msgid "the server didn't restart: {job} goes on"
+msgstr "server restart nahin hua: {job} jari hai"
+
 msgid "the server doesn't answer"
 msgstr "server jawab nahi de raha"
 
@@ -10942,6 +10960,9 @@ msgstr "server {n} minutes baad wapas aa gaya: kaam jari hai"
 msgid "the server is back, but logging in to it fails"
 msgstr "server wapas aa gaya, lekin login nahi ho raha"
 
+msgid "the server is back: {job} goes on"
+msgstr "server wapas aa gaya: {job} jari hai"
+
 msgid "the server is restarting, as announced: waiting for it to come back"
 msgstr ""
 "server restart ho raha hai, jaisa announce hua tha: uske wapas aane ka intezar hai"
@@ -10955,6 +10976,13 @@ msgstr "server {time} par restart hoga ({left} mein): tab tak farming jari hai"
 msgid "the server restarts at {time} - not going into {cave} now"
 msgstr "server {time} par restart hoga - abhi {cave} mein nahi jana"
 
+msgid "the server restarts at {time}: no trip to town until it is back"
+msgstr ""
+"server {time} par restart hoga: uske wapas aane tak town ka koi trip nahin"
+
+msgid "the server restarts at {time}: {job} waits until it is back"
+msgstr "server {time} par restart hoga: {job} uske wapas aane tak ruka hai"
+
 msgid "the server sent nothing"
 msgstr "server ne kuch nahi bheja"
 
@@ -10965,6 +10993,9 @@ msgstr ""
 
 msgid "the server's restart is cancelled, its announcement says"
 msgstr "server ka restart cancel ho gaya hai, uski announcement ke mutabiq"
+
+msgid "the server's restart is cancelled, the game says"
+msgstr "server ka restart cancel ho gaya hai, game ke mutabiq"
 
 msgid "the setting menu didn't open"
 msgstr "setting menu nahin khula"
@@ -11314,6 +11345,9 @@ msgstr "transfer kya? give ya take"
 
 msgid "travel to {map} didn't arrive"
 msgstr "{map} tak safar nahi pohancha"
+
+msgid "tried again: {names} (written off as the server went away)"
+msgstr "dobara koshish: {names} (server jaate waqt chhor diye gaye the)"
 
 msgid "trying the {npc} once more"
 msgstr "{npc} ko ek dafa aur try kar raha hoon"

@@ -25,6 +25,9 @@ SERVER = re.compile(r"\b(servers?|maintenance)\b", re.I)
 COMING = re.compile(r"\b(will|going to|about to|schedul|plan(?:s|ned)?\b|conducting|postponed|moved|rescheduled)", re.I)
 OVER = re.compile(r"\b(apolog|sorry|compensat|completed|finished|unexpected|cancel)", re.I)
 CANCELLED = re.compile(r"\bcancel", re.I)
+_NOW = re.compile(r"\bservers?\b.*\b(?:about to|now)\s+(?:be\s+)?(?:shut(?:ting)?[ -]?down|re-?(?:boot|start)\w*)|"
+                  r"\bservers?\b.*\bis\s+(?:shutting[ -]?down|re-?(?:booting|starting))\b(?!\s+(?:at|on|in|tomorrow)\b)",
+                  re.I)
 MOVED = re.compile(r"\b(postponed|moved|rescheduled|changed)\b.*\bto\b", re.I)
 
 _TIME = re.compile(r"(?<![\d:])(\d{1,2}):(\d{2})(?::\d{2})?(?![\d:])\s*(am|pm)?\b|(?<![\d:])(\d{1,2})\s*(am|pm)\b", re.I)
@@ -65,16 +68,24 @@ def _sentences(text: str) -> list[str]:
     return re.split(r"(?<=[.!?])\s+", flat)
 
 
-def restart_in(text: str, issued: float) -> float | None:
+def restart_in(text: str, issued: float, near: float | None = None) -> float | None:
     """When the restart this announcement tells of comes, None when it tells of none, or of one whose
-    time isn't understood. An hour with no date is the first one after the announcement; a date with
-    no year, the first one from the day before it."""
+    time isn't understood. An hour with no date is the first one after the announcement - and none at
+    all when that is more than `near` seconds after it (a line of the chat read after the hour it
+    gives would otherwise tell of the next day's); a date with no year, the first one from the day
+    before it."""
     for sentence in _sentences(text):
         if ABOUT.search(sentence) and COMING.search(sentence) and not OVER.search(sentence):
-            at = _moment(sentence, issued)
+            at = _moment(sentence, issued, near)
             if at is not None:
                 return at
     return None
+
+
+def shutting_down(text: str) -> bool:
+    """Does it say that the server goes down now? The game's last line, seconds before it does (2026-12-11:
+    "The server is about to shut down", 6 s before the cut). A sentence giving an hour is restart_in's."""
+    return any(_NOW.search(s) and not OVER.search(s) and not _TIME.search(s) for s in _sentences(text))
 
 
 def cancels(text: str) -> bool:
@@ -87,7 +98,7 @@ def unclear(text: str) -> bool:
     return any(ABOUT.search(s) and SERVER.search(s) for s in _sentences(text)) and not OVER.search(text)
 
 
-def _moment(sentence: str, issued: float) -> float | None:
+def _moment(sentence: str, issued: float, near: float | None = None) -> float | None:
     times, dates = list(_TIME.finditer(sentence)), list(_DATE.finditer(sentence))
     offset = _offset(sentence)
     if not times or offset is None:
@@ -107,6 +118,8 @@ def _moment(sentence: str, issued: float) -> float | None:
             at = then.replace(hour=clock[0], minute=clock[1], second=0, microsecond=0)
             if _TOMORROW.search(sentence) or at <= then:
                 at += dt.timedelta(days=1)
+            if near is not None and (at - then).total_seconds() > near:
+                return None
     except ValueError:
         return None
     return at.timestamp() if at is not None and at.timestamp() - issued <= FAR else None

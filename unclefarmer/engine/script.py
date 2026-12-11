@@ -118,8 +118,8 @@ from ..settings import LEVEL_KEEP_MOST
 from ..link import AgentError
 from ..clock import CLOCK, Clock, clock_for
 from ..i18n import N_, _
-from . import (activities, bosses, chores, constructionscan, dungeon, follow, keyboard, market, resume, survey, transfer,
-               teamlead, town, xpcard)
+from . import (activities, bosses, chores, constructionscan, dungeon, follow, keyboard, market, restarts, resume, survey,
+               transfer, teamlead, town, xpcard)
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import GameLost, WrongCharacter
 from collections.abc import Callable, Mapping
@@ -1317,7 +1317,21 @@ class Runner:
         sub and on_stop blocks are kept aside when the script is read)."""
         do = getattr(self, "_do_" + node.kind, None)
         if do is not None:
+            job = self._holds(node)
+            if job:
+                restarts.hold(self.bot, _(job))      # (the Tools menu's jobs wait in activities.run)
             do(node, self.bot, node.opts)
+
+    # The commands that move things or money: each waits out a restart due within minutes (restarts.hold)
+    HOLDS = {"buy": N_("buying"), "sell": N_("selling"), "withdraw": N_("taking from the storehouse"),
+             "deposit": N_("storing items"), "market": N_("buying at the market"), "transfer": N_("the Arnebia transfer")}
+
+    @classmethod
+    def _holds(cls, node: Node) -> str | None:
+        """What the log calls this command when it is one that waits for a restart due within minutes."""
+        if node.kind == "market" and (node.opts.get("what") != "buy" or node.opts.get("check")):
+            return None              # a scan or a search reads, and moves nothing
+        return cls.HOLDS.get(node.kind)
 
     def _loop_turn(self, body: list[Node], began: float) -> bool:
         """One turn of a repeat or while; False when a break ended the loop."""

@@ -392,6 +392,7 @@ class ReadingMixin(Parts):
             return
         from .. import restarts            # (as in _server_away)
         restarts.came_through(as_bot(self))
+        restarts.forget_write_offs(as_bot(self), away.since)
         self.__dict__["server_down"] = False
         # as after a pause: a walk plans again, a fight's clocks count from now
         self.resumed_at, self._snap_at = self.clock.time(), 0.0
