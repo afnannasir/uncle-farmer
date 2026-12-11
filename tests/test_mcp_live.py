@@ -12,7 +12,7 @@ import pytest
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
-from unclefarmer import mcp_live
+from unclefarmer import chat, mcp_live
 from unclefarmer.engine import market
 
 
@@ -74,6 +74,96 @@ def test_chat_keeps_only_public_text(tools: tuple[Any, Callable[..., Any]]) -> N
     assert invoke("read_public_chat", pid=42, channel="map") == {"result": [{"name": "Player", "text": "On the map"}]}
     with pytest.raises(ToolError):
         invoke("read_public_chat", pid=42, channel="private")
+
+
+@pytest.fixture
+def outgoing_chat(tools: tuple[Any, Callable[..., Any]], monkeypatch: pytest.MonkeyPatch
+                  ) -> tuple[list[str], Callable[..., Any]]:
+    frame, invoke = tools
+    feed = chat.Feed(42)
+    frame.chats[42] = feed
+    frame.runs[42] = object()
+    commands: list[str] = []
+
+    def ask(command: str) -> str:
+        commands.append(command)
+        return {"idof Player Name": "1205", "idof Missing": "0", "say 3 refused": "not in a gang",
+                "pm 1205 refused": "not available"}.get(command, "sent")
+
+    def character(pid: int) -> tuple[bool, str]:
+        return pid == 42, "Hero"
+
+    monkeypatch.setattr(feed, "_ask", ask)
+    monkeypatch.setattr(mcp_live, "character_in", character)
+    return commands, invoke
+
+
+@pytest.mark.parametrize(("channel", "room_id", "command"), [
+    ("global", None, "say 0 hello world"),
+    ("map", None, "say 1 hello world"),
+    ("nearby", None, "say 2 hello world"),
+    ("gang", None, "say 3 hello world"),
+    ("team", None, "say 4 hello world"),
+    ("international", 99, "sayin 5 99 hello world"),
+    ("private_channel", 99, "sayin 6 99 hello world"),
+])
+def test_send_chat_on_a_running_game(outgoing_chat: tuple[list[str], Callable[..., Any]],
+                                    channel: str, room_id: int | None, command: str) -> None:
+    commands, invoke = outgoing_chat
+    assert invoke("send_chat_message", pid=42, channel=channel, room_id=room_id, text=" hello\nworld ") == {
+        "pid": 42, "channel": channel, "room_id": room_id, "queued": True,
+    }
+    assert commands == [command]
+
+
+def test_send_private_message_by_name_or_id(outgoing_chat: tuple[list[str], Callable[..., Any]]) -> None:
+    commands, invoke = outgoing_chat
+    for recipient in (" Player Name ", "1205"):
+        assert invoke("send_private_message", pid=42, recipient=recipient, text="Hello") == {
+            "pid": 42, "recipient_id": 1205, "queued": True,
+        }
+    assert commands == ["idof Player Name", "pm 1205 Hello", "pm 1205 Hello"]
+
+
+def test_chat_reports_game_refusals(outgoing_chat: tuple[list[str], Callable[..., Any]]) -> None:
+    commands, invoke = outgoing_chat
+    with pytest.raises(ToolError, match="not in a gang"):
+        invoke("send_chat_message", pid=42, channel="gang", text="refused")
+    with pytest.raises(ToolError, match="not available"):
+        invoke("send_private_message", pid=42, recipient="1205", text="refused")
+    with pytest.raises(ToolError, match="Unknown player"):
+        invoke("send_private_message", pid=42, recipient="Missing", text="Hello")
+    assert commands == ["say 3 refused", "pm 1205 refused", "idof Missing"]
+
+
+def test_chat_rejects_invalid_input_without_sending(outgoing_chat: tuple[list[str], Callable[..., Any]]) -> None:
+    commands, invoke = outgoing_chat
+    for text in ("  ", "invalid\x00text", "a" * 301):
+        with pytest.raises(ToolError, match="1 to 300"):
+            invoke("send_chat_message", pid=42, channel="team", text=text)
+    with pytest.raises(ToolError, match="Room IDs apply only"):
+        invoke("send_chat_message", pid=42, channel="team", room_id=1, text="Hello")
+    with pytest.raises(ToolError):
+        invoke("send_chat_message", pid=42, channel="private", text="Hello")
+    with pytest.raises(ToolError):
+        invoke("send_chat_message", pid=42, channel="international", room_id=0, text="Hello")
+    with pytest.raises(ToolError, match="Unknown player"):
+        invoke("send_private_message", pid=42, recipient="2147483648", text="Hello")
+    assert commands == []
+
+
+def test_chat_blocks_a_stale_sender(outgoing_chat: tuple[list[str], Callable[..., Any]],
+                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    commands, invoke = outgoing_chat
+    def character(pid: int) -> tuple[bool, str]:
+        return pid == 42, "DifferentCharacter"
+
+    monkeypatch.setattr(mcp_live, "character_in", character)
+    with pytest.raises(ToolError, match="character or server changed"):
+        invoke("send_chat_message", pid=42, channel="team", text="Hello")
+    with pytest.raises(ToolError, match="character or server changed"):
+        invoke("send_private_message", pid=42, recipient="1205", text="Hello")
+    assert commands == []
 
 
 def test_results_and_speech_use_the_requested_game(tools: tuple[Any, Callable[..., Any]],

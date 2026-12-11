@@ -1,4 +1,4 @@
-"""Live game information and speech control exposed through MCP."""
+"""Live game information, chat, and speech control exposed through MCP."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import Field
 
 from . import jsonio, settings, stats
-from .engine import market
-from .link import AgentError, AgentLink
+from .engine import market, script
+from .link import AgentError, AgentLink, character_in
 from .mcp_actions import require_game
 
 if TYPE_CHECKING:
@@ -23,6 +23,8 @@ if TYPE_CHECKING:
 
 
 _PUBLIC_CHANNELS = {"global": "0", "map": "1", "nearby": "2"}
+type ChatChannel = Literal["global", "map", "nearby", "gang", "team", "international", "private_channel"]
+type RoomId = Annotated[int, Field(gt=0, le=2**31 - 1)]
 _RESULT_FIELDS = (
     "character", "run", "kind", "start", "minutes", "kills", "deaths", "chests", "arnebia", "shards", "items",
     "picked", "used", "contribution", "merit", "experience", "experience_lost", "levels", "level", "xp_needed",
@@ -51,7 +53,7 @@ async def _state(call: Call, pid: int) -> dict[str, Any]:
     return data
 
 
-def _public_feed(frame: MainFrame, pid: int) -> Feed:
+def _chat_feed(frame: MainFrame, pid: int) -> Feed:
     require_game(frame, pid)
     feed = frame.chats.get(pid)
     if feed is None or feed.unsupported:
@@ -71,6 +73,7 @@ def _set_speech(pid: int, want: str) -> None:
 
 def register(server: FastMCP, call: Call) -> None:
     _register_market(server, call)
+    _register_chat_sends(server, call)
 
     @server.tool()
     async def get_character_state(pid: int) -> dict[str, Any]:
@@ -111,7 +114,7 @@ def register(server: FastMCP, call: Call) -> None:
     async def read_public_chat(pid: int, channel: Literal["global", "map", "nearby"],
                                limit: Annotated[int, Field(ge=1, le=100)] = 30) -> list[dict[str, Any]]:
         """Read recently received public text lines from a specific game and channel."""
-        feed: Feed = await call(lambda frame: _public_feed(frame, pid))
+        feed: Feed = await call(lambda frame: _chat_feed(frame, pid))
         key = _PUBLIC_CHANNELS[channel]
         lines = [line for line in feed.buffer(key) if line.get("channel") == key and not line.get("voice")]
         return [_select(line, ("when", "name", "text", "mine")) for line in lines[-limit:]]
@@ -145,6 +148,72 @@ def register(server: FastMCP, call: Call) -> None:
 
         await call(remember)
         return {"pid": pid, "enabled": enabled}
+
+
+def _chat_sender(frame: MainFrame, pid: int) -> tuple[str, Feed]:
+    _, profile, _ = require_game(frame, pid)
+    if not profile:
+        raise ToolError("Log in to the character before sending chat.")
+    return profile, _chat_feed(frame, pid)
+
+
+def _check_sender(pid: int, profile: str, feed: Feed) -> None:
+    connected, live = character_in(pid)
+    server = settings.profile_server(profile)
+    if (not connected or not live or not settings.is_profile_of(live, profile)
+            or (server and settings.profile_server(live) != server) or feed.elsewhere(settings.profile_server(live))):
+        raise ToolError("The character or server changed. Refresh list_games before sending.")
+
+
+def _chat_text(text: str) -> str:
+    text = " ".join(text.split())
+    if not text or "\x00" in text or len(text) > script.CHAT_MOST:
+        raise ToolError(f"Enter a message of 1 to {script.CHAT_MOST} characters without NUL.")
+    return text
+
+
+def _register_chat_sends(server: FastMCP, call: Call) -> None:
+    @server.tool()
+    async def send_chat_message(
+        pid: int, channel: ChatChannel, text: str, room_id: RoomId | None = None,
+    ) -> dict[str, object]:
+        """Queue a text message to a game channel. Use room_id for a joined international or private channel room."""
+        message = _chat_text(text)
+        if room_id is not None and channel not in ("international", "private_channel"):
+            raise ToolError("Room IDs apply only to international and private channel chat.")
+        number = script.CHAT_ROOMS["private" if channel == "private_channel" else channel]
+        profile, feed = await call(lambda frame: _chat_sender(frame, pid))
+
+        def send() -> None:
+            _check_sender(pid, profile, feed)
+            if why := feed.say(number, message, room=room_id or 0):
+                raise ToolError(why)
+
+        await asyncio.to_thread(send)
+        return {"pid": pid, "channel": channel, "room_id": room_id, "queued": True}
+
+    @server.tool()
+    async def send_private_message(
+        pid: int, recipient: Annotated[str, Field(min_length=1, max_length=100)], text: str,
+    ) -> dict[str, object]:
+        """Queue a one-to-one text to a player by name or numeric ID on the game's current server."""
+        message = _chat_text(text)
+        name = recipient.strip()
+        if not name or not name.isprintable() or (name.isdigit() and not name.isdecimal()):
+            raise ToolError("Enter one player name or numeric player ID.")
+        profile, feed = await call(lambda frame: _chat_sender(frame, pid))
+
+        def send() -> int:
+            _check_sender(pid, profile, feed)
+            player_id = feed.id_of(name)
+            if player_id is None or not 0 < player_id <= 2**31 - 1:
+                raise ToolError("Unknown player. Use a name the game has seen or a numeric ID on this server.")
+            if why := feed.send_private_text(player_id, message):
+                raise ToolError(why)
+            return player_id
+
+        player_id = await asyncio.to_thread(send)
+        return {"pid": pid, "recipient_id": player_id, "queued": True}
 
 
 def _register_market(server: FastMCP, call: Call) -> None:
