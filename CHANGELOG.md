@@ -11,7 +11,7 @@
 - Following a player, a healer whose own heal is due (under its "heal below" mark) heals a teammate first only
   when the teammate is worse off. A teammate whose HP never moves at all, in a fight too, is a reading the game
   doesn't refresh: after five such heals the teammate heals rest five minutes (a player's Priest healed a leader
-  at full HP over and over while its own HP went).
+  the game kept showing low, over and over, while its own HP went). The pet's heal follows the same rule.
 
 **No more spinning on a monster shooting at us while someone else kills it**
 

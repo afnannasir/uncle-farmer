@@ -123,6 +123,14 @@ def test_healing_in_town_takes_the_skills_off_and_ends_at_the_potions_mark(clock
     assert b.travels == [(5281, None)]
 
 
+def test_with_no_red_potion_town_has_nothing_to_wait_for(clock: Clock) -> None:
+    b = Fleer([40])                                          # no red potion (Fleer.red is (None, None))
+    b.sleep = lambda s: clock.advance(s)                     # type: ignore[method-assign]
+    start = clock.now
+    b._flee(5281)                                            # pyright: ignore[reportPrivateUsage]
+    assert clock.now - start < 5 and b.travels == [(5281, None)]
+
+
 def test_healing_in_town_gives_up_after_a_while(clock: Clock) -> None:
     b = Fleer([40])
     b.sleep = lambda s: clock.advance(s)              # type: ignore[method-assign]

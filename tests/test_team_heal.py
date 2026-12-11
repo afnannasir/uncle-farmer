@@ -28,6 +28,11 @@ class Book:
     def healer(self) -> Skill | None:
         return self.heal
 
+    own_mark: float | None = 85.0          # heal_now's mark (None: no skill heals us)
+
+    def own_heal_mark(self) -> float | None:
+        return self.own_mark
+
     def gcd_wait(self, now: float) -> bool:
         return self.cooling
 
@@ -159,7 +164,7 @@ def test_heals_in_a_fight_that_the_monsters_outdo_are_no_misses(clock: Clock) ->
 
 
 def test_in_a_fight_an_hp_that_never_moves_is_a_reading_the_game_doesn_t_refresh(clock: Clock) -> None:
-    # a player's Priest healed its leader at full HP over and over: the HP the bot read never moved
+    # a player's Priest healed its leader over and over: the low HP the bot read never moved
     b = Healer(clock)
     b.in_fight = True
     for _round in range(teamheal.TEAM_MISSES + 2):
@@ -176,6 +181,14 @@ def test_our_own_heal_comes_first_unless_the_teammate_is_worse_off(clock: Clock)
     assert b.pressed == []
     assert teamheal.look_after(as_bot(b), snap(player(LEADER, "Leader", 3000), my_hp=6500))       # 30%: worse off
     assert b.pressed == ["alt+3"]
+
+
+def test_with_no_skill_healing_us_a_teammate_is_never_held_back(clock: Clock) -> None:
+    b = Healer(clock)
+    book = Book()
+    book.own_mark = None                         # heal_with_skill off, or a rule keeps our heal back
+    b.skillbook = book
+    assert teamheal.look_after(as_bot(b), snap(player(LEADER, "Leader", 6800), my_hp=6500))
 
 
 def test_why_a_teammate_isn_t_healed_is_said_once(clock: Clock) -> None:

@@ -644,9 +644,9 @@ class FarmingMixin(Parts):
                 top = me.get("maxhp") or 1
                 share = 100.0 * me.get("hp", 0) / top
                 key, name = self.potion("hp")
-                mark = min(float(self.FLEE_HEALED), self.potion_plan("hp", top)[0]) if (key or name) \
-                    else float(self.FLEE_HEALED)
-                if share >= mark:
+                if not (key or name):
+                    return              # no red potion and no skill here: nothing to wait for
+                if share >= min(float(self.FLEE_HEALED), self.potion_plan("hp", top)[0]):
                     return
                 self.sleep(1.0)
         finally:
