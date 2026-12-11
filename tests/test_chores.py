@@ -1149,3 +1149,51 @@ def test_taken_highlands_need_the_highlands_ticked_too(world: type[Game]) -> Non
 
 def test_repairing_taken_highlands_is_off_by_default() -> None:
     assert chores.DEFAULTS["build_taken_highlands"] is False
+
+
+def test_fed_today_said_after_the_confirm_ends_the_wait_for_arnebia(monkeypatch: pytest.MonkeyPatch) -> None:
+    from conftest import Clock, returning
+    monkeypatch.setattr(chores, "_arnebia", returning(0))
+    monkeypatch.setattr(chores, "said_since", returning(["You have fed today"]))
+
+    class B:
+        clock = Clock()
+
+        def sleep(self, s: float) -> None:
+            self.clock.advance(s)
+    b = B()
+    start = b.clock.time()
+    assert chores._paid(as_bot(b), 0, 3) is False and b.clock.time() == start     # pyright: ignore[reportPrivateUsage]
+    assert chores._paid(as_bot(b), 0) is False and b.clock.time() - start >= chores.PAID_WAIT  # pyright: ignore[reportPrivateUsage]
+
+
+def test_no_entry_at_another_gangs_guard_is_heard_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    from conftest import Clock, returning
+    monkeypatch.setattr(crafting, "in_gang", returning(True))
+    def at_the_guard_only(_b: Any, cell: tuple[int, int]) -> bool:
+        return cell == chores.HALL_GUARD[1]
+    monkeypatch.setattr(crafting, "reachable_cell", at_the_guard_only)
+    monkeypatch.setattr(chores, "said_mark", returning(0))
+    monkeypatch.setattr(chores, "said_since", returning(["No Entry"]))
+
+    class B:
+        clock = Clock()
+        closed = 0
+
+        def close_dialogs(self) -> None:
+            self.closed += 1
+
+        def talk(self, *_a: Any) -> bool:
+            return True
+
+        def wait_dialog(self, _s: float = 3.0) -> dict[str, Any]:
+            return {"open": 1}
+
+        def choose(self, _p: str) -> dict[str, Any]:
+            return {"text": "Enter Inner hall"}
+
+        def sleep(self, s: float) -> None:
+            self.clock.advance(s)
+    b = B()
+    start = b.clock.time()
+    assert chores._by_the_guard(as_bot(b)) is False and b.clock.time() == start     # pyright: ignore[reportPrivateUsage]

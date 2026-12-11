@@ -1095,9 +1095,11 @@ writes become silence; already-buffered audio without hardware MUTE may finish f
 
 Uncle Farmer includes several tools for tasks outside regular farming. You can run them manually from the **Tools** menu or use them in scripts.
 
-Some tools can use craftsmen from your own gang, another gang, or the nearest city. Gang craftsmen are found in the **Outer Hall** of the gang's base, and their services cost less.
+Some tools can use craftsmen from your own gang, another gang, or the nearest city. Gang craftsmen are found in the **Outer Hall** of the gang's base. Each gang sets its prices as a share of a city's, one for its members, one for its allies and one for everyone else; the gang's manager in the outer hall shows them. Your own gang's are cheaper than a city's, an ally's nearly as cheap, but another gang's can cost more than a city (170% for gems in one gang).
 
-When using another gang's craftsmen, enter that gang's name.
+When using another gang's craftsmen, enter that gang's name. The bot looks for it in the Gang Entrance's **Allied gangs** list first, then in **All gangs**. "My own gang's" always means your gang: started in an ally's base, the bot goes to your own gang's craftsmen. The bot knows whose base it stands in by the base's name ("Disorder Guild encampment").
+
+A run started in a gang base's outer hall, yours, an ally's or another gang's, comes back to it at its end by that gang's name; one started in your gang's inner hall comes back by your own way in (other gangs' inner halls are for their members only).
 
 All tools respect your arnebia reserve. They will not spend money that you have set aside.
 
@@ -1179,7 +1181,7 @@ Open **Tools, Potion Maker** or press **Ctrl+Shift+O**. It uses the Pharmacist i
 
 ### Craft equipment
 
-Open **Tools, Craft equipment** or press **Ctrl+Shift+Q**. It crafts a list of equipment pieces at the **Equipment Maker** in a gang base's outer hall (your own gang's, or another gang's by its name) or at the nearest city's blacksmith. Every gang has its own fees and they are always lower than a city's, so the gang is the default; the city is used when the gang's can't be reached.
+Open **Tools, Craft equipment** or press **Ctrl+Shift+Q**. It crafts a list of equipment pieces at the **Equipment Maker** in a gang base's outer hall (your own gang's, or another gang's by its name) or at the nearest city's blacksmith. Every gang has its own fees, lower than a city's for its members and its allies (another gang's may not be), so the gang is the default; the city is used when the gang's can't be reached.
 
 - **List**: choose the level (30 to 100), the class, the piece and the quality of the recipe, how many (0: as many as there are materials for), and **Add to the list**. The list is crafted from top to bottom; change a line's number, move it up or down, or take it off. The materials one piece needs are shown with what your bag had at the last scan.
 - **Quality of the recipe**: a sophisticated, perfect or rare recipe always makes that grade; a normal one makes any grade, crude to legendary, which is how players hunt for a legendary piece.
@@ -1402,7 +1404,7 @@ You can add your own gang with **Add our own gang**. To add another gang, use **
 
 To change the order or take a gang off the list, select it and open its menu (**Applications** key, **Shift+F10**, or right-click): **Move up**, **Move down**, and **Remove**. **Delete** also removes it.
 
-Uncle Farmer visits each gang in the order listed. For another gang, it first finds the gang through the Gang Entrance's **All gangs** list. It then enters the base and talks to the entrance to check the gathering area for your skill.
+Uncle Farmer visits each gang in the order listed. For another gang, it first finds the gang through the Gang Entrance's **Allied gangs** list, then **All gangs**, which takes it straight into that gang's outer hall. It then talks to the entrance to check the gathering area for your skill. An area dearer than your limit is left for the rest of the day; raising the limit lifts that.
 
 Before entering, the bot checks the area's level, saturation, and entry fee. It enters only if the fee is within your configured limit and paying it would not use your arnebia reserve.
 

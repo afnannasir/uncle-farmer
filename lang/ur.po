@@ -10052,6 +10052,9 @@ msgid ""
 msgstr ""
 "Gang Entrance mein gang ke andarune hall ka rasta nahi - kya yeh kirdaar kisi gang mein hai?"
 
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
+msgstr "Gang Entrance {now} le gaya, gang {gang} nahin"
+
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
 msgstr "Gang Entrance {now} le gaya, {was} nahi - yahin ruk rahe hain"
 

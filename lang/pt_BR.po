@@ -10030,6 +10030,9 @@ msgid ""
 msgstr ""
 "a Entrada da Guilda não oferece acesso ao salão interno de uma guilda — este personagem pertence a uma guilda?"
 
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
+msgstr ""
+
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
 msgstr "a Gang Entrance levou a {now}, não a {was} — ficando aqui"
 

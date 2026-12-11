@@ -871,8 +871,10 @@ def test_gangless_gathering_check_leaves_the_open_buyer_alone(monkeypatch: pytes
 def test_another_gangs_base_is_found_by_name_at_the_gang_entrance(monkeypatch: pytest.MonkeyPatch) -> None:
     g = Game(map_id=1041)
     g.pages["Gang Entrance"] = [("Enter the Outer hall of the gang", None), ("all gangs", None)]
-    g.pages["Friends"] = [("Enter the Outer hall of the gang", None),
-                          ("Enter the inner  hall of the gang", lambda gg: setattr(gg, "mid", 4002))]
+    # (should a hall menu come after the pick: its outer hall - another gang's inner hall says "No Entry",
+    # and the Gang Entrance's own inner hall entry is OUR gang's)
+    g.pages["Friends"] = [("Enter the Outer hall of the gang", lambda gg: setattr(gg, "mid", 4002)),
+                          ("Enter the inner  hall of the gang", lambda gg: setattr(gg, "mid", 4999))]
     picked: list[str] = []
 
     def visit(b: Game, role: str | None, name: str | None = None, candidates: object = None) -> None:
@@ -882,7 +884,7 @@ def test_another_gangs_base_is_found_by_name_at_the_gang_entrance(monkeypatch: p
                         stand_in(gathering.crafting.pick_at_entrance, lambda b, gang: picked.append(gang) or setattr(b, "page", gang) or True))
     monkeypatch.setattr(gathering.crafting, "in_gang", stand_in(gathering.crafting.in_gang, lambda b: g.mid == 4002))
     gathering._into_gang(as_bot(g), "Friends")
-    assert picked == ["Friends"] and g.mid == 4002                  # its inner hall, where the Lake Entrance is
+    assert picked == ["Friends"] and g.mid == 4002                  # its outer hall, where its areas' entrances are
     # the game took us straight into the gang's base on choosing its name (no hall menu)
     g.mid = 1041
     monkeypatch.setattr(gathering.crafting, "pick_at_entrance",
@@ -1025,3 +1027,23 @@ def test_it_doesnt_set_out_with_vitality_already_that_low(market: None, monkeypa
     notes = gathering.run(as_bot(g), cfg)
     assert g.travelled == [] and any("30" in n for n in notes)
     assert gathering.vitality_kept(as_bot(g), dict(cfg, stop_vitality=0)) is None     # 0: until it runs out
+
+
+def test_an_area_dearer_than_the_limit_is_left_for_the_day(monkeypatch: pytest.MonkeyPatch) -> None:
+    day: dict[str, Any] = {}
+    monkeypatch.setattr(gathering.chores, "who", returning("Hero"))
+    def done_today(_name: str | None, _day: str | None = None) -> dict[str, Any]:
+        return dict(day)
+
+    def put(_name: str | None, key: str, value: object, _day: str | None = None) -> None:
+        day[key] = value
+    monkeypatch.setattr(gathering.chores, "done_today", done_today)
+    monkeypatch.setattr(gathering.chores, "put", put)
+    g = Game(map_id=1041)
+    cfg = {"gang_fee_max": 20000}
+    assert gathering.too_dear_today(as_bot(g), cfg, "StormRiders", "Fishing") is None
+    gathering._note_dear(as_bot(g), "StormRiders", "Fishing", 70000, 20000)     # pyright: ignore[reportPrivateUsage]
+    said = gathering.too_dear_today(as_bot(g), cfg, "stormriders", "fishing")
+    assert said and "70000" in said
+    assert gathering.too_dear_today(as_bot(g), {"gang_fee_max": 80000}, "StormRiders", "Fishing") is None  # limit raised
+    assert gathering.too_dear_today(as_bot(g), cfg, "StormRiders", "Mining") is None                      # another area

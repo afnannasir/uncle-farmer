@@ -9924,6 +9924,9 @@ msgid ""
 msgstr ""
 "la Entrada de pandilla no tiene acceso al pasillo interior de una pandilla: ¿está este personaje en una pandilla?"
 
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
+msgstr ""
+
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
 msgstr ""
 

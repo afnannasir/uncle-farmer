@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+**Gang bases: an ally's or another gang's told apart from ours**
+
+- A run started in an ally's or another gang's outer hall (to craft, fish, mine or garden there) comes back to
+  it by the gang's name at the Gang Entrance. It used to go through "Enter the Outer hall of the gang", which
+  is always our own gang's, and then stop there ("led to ..., not ... - staying here").
+- The bot knows which gang's base it stands in from the base's name ("Disorder Guild encampment": the map
+  number is only the base's style, which two gangs may share) and learns the character's own gang. "My own
+  gang's" in the crafting tools now means ours, not the ally's base we happen to stand in (arnebia went at the ally's
+  rates); a named gang's base we already stand in isn't left and entered again; a way in that leads to
+  another gang's base than the one asked for is said and not used.
+- "Allied gangs" is looked at before "all gangs" (one short page against twenty gangs a page), and its rows
+  ("GoldStars; level 5") are recognised: an ally was only ever found through the long list. Choosing a gang
+  there goes straight into its outer hall; gathering no longer asks for an inner hall afterwards (only our
+  own gang's can be entered).
+- "No Entry" from another gang's Inner hall Guard is heard at once (it was a 5 s wait), and no guard is asked
+  in a base known to be another gang's; "You have fed today" ends the wait for the feed's arnebia.
+- A gang's production area dearer than the gathering limit is left for the rest of the day (70,000 and
+  90,000 seen): later runs no longer walk there only to read the fee again. Raising the limit lifts it.
+- "river gangster" (a dungeon) is no longer taken for a gang base because of its name.
+
 **Gem Breaker asks for what fits**
 
 - When the Gem Craftsman refuses an amount (a bag too full for all it would leave), the amount that went is

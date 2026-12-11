@@ -13,9 +13,13 @@ from the craftsmen's own instruction pages (data/game_texts.json, gametexts.py):
       chance falls as the level rises; a failure drops the level by one unless Enhance Protection
       Runes are used; Boost Runes add 5%.
 
-Where: a gang's own craftsmen are cheaper (its Lake lowers gem costs, its Mining Area forging
-costs: the game's gang production rules), so the bot goes to a gang's base when you choose that -
-your own gang's, or another gang's by its name. Every gang base has the same layout (maps 4001-4006):
+Where: a gang's craftsmen charge a share of a city's price that its manager shows for its own members,
+its allies and everyone else (its Lake lowers gem costs, its Mining Area forging costs: the game's gang
+production rules). Seen 2026-12-11: gems 89% for members, 94% for allies, 170% for others; cooking and
+pharmacy 56%, 59%, 107% - another gang's may cost MORE than a city. The bot goes to a gang's base when
+you choose that - your own gang's, or another gang's by its name (an ally's is the cheaper one). Its
+map's name is the gang's ("Disorder Guild encampment"), the same for both halls; the map (4001-4006)
+is the base's style, which two gangs may share. Every gang base has the same layout (maps 4001-4006):
 two halves with a solid wall between them at y=60 and no way through. The Gang Entrance's "Enter the
 inner hall" lands in the north half (Head of inner hall, Guru Elder, storage); the craftsmen (Gem
 Craftsman 59,93, Artificer 53,94, Forger 28,94, Equipment Maker 22,93) are in the south half, the
@@ -55,12 +59,13 @@ Menus as the game shows them (from logged sessions):
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
 
-from .. import atlas, knowledge
+from .. import atlas, jsonio, knowledge, paths
 from ..clock import clock_for
 from ..i18n import _
 from . import bagrules, menus, town
@@ -83,7 +88,11 @@ MAX_ROUNDS = 1000        # a safety net only: every round that counts changed th
 OFFER_WAIT = 5.0         # seconds the Forger's page for an item is given to show what its next level takes
 MENU_POLL = 0.15         # seconds between reads of a menu that is still changing
 GANG_PAGE_WAIT = 4.0
-GANG_LISTS = (r"(?i)^\s*all\s+gangs\s*$", r"(?i)^\s*allied\s+gangs\s*$")
+# the short list of allied gangs first ("GoldStars; level 5"), then all of them, 20 a page ("1;Olympus; level 5"):
+# either takes the character straight into the chosen gang's outer hall
+GANG_LISTS = (r"(?i)^\s*allied\s+gangs\s*$", r"(?i)^\s*all\s+gangs\s*$")
+CAMP = re.compile(r"^\s*(.+?)\s+Guild\s+encampment\s*$", re.I)   # a gang base's name: the gang's, both halls
+OWN_GANGS = "_own_gangs.json"     # in the profiles folder: {character profile: the name of its gang}
 GANG_NEXT = r"(?i)^\s*(?:next(?:\s+page)?(?:\s*:\s*\d+)?|>>)\s*$"
 GANG_SEARCH = r"(?i)^\s*(?:search(?:\s+gang)?(?:\s+by\s+name)?|(?:please\s+)?enter\s+(?:the\s+)?gang\s+name)\s*[:?]?\s*$"
 PAGE_WAIT = 3.0          # seconds a gem's own page is given to come up: nothing is spent on any other page
@@ -92,11 +101,81 @@ REFUSALS = 3             # batch sizes tried (each half the last) when the game 
 
 # ---------------------------------------------------------------------------------------- getting there
 def gang_map(mid: int) -> bool:
-    return atlas.kind(mid) == "gang" or "gang" in atlas.label(mid).lower()
+    """A gang base (maps 4001-4006: the base's style, not the gang - two gangs may have the same one).
+    By its kind; by its name only for a map whose kind isn't known (a new style): "river gangster"
+    (4521) is a dungeon, kind "instance", not a base."""
+    kind = atlas.kind(mid)
+    return kind == "gang" or (kind is None and "gang" in atlas.label(mid).lower())
 
 
 def in_gang(b: Bot) -> bool:
     return gang_map(b.map_id())
+
+
+def camp_gang(name: str | None) -> str | None:
+    """The gang a base's map name tells of: "Disorder Guild encampment" -> "Disorder"; None for another name."""
+    m = CAMP.match(name or "")
+    return m.group(1).strip() if m else None
+
+
+def base_gang(b: Bot) -> str | None:
+    """The gang whose base we stand in, by the name the game gives it; None outside one, or not told."""
+    if not in_gang(b):
+        return None
+    place: object = b.snap().get("map")
+    return camp_gang(str(place.get("name") or "")) if jsonio.is_object(place) else None
+
+
+def same_name(one: str | None, other: str | None) -> bool:
+    return bool(one and other) and str(one).strip().lower() == str(other).strip().lower()
+
+
+def _own_path() -> str:
+    return os.path.join(paths.PROFILES, OWN_GANGS)
+
+
+def own_gang(b: Bot) -> str | None:
+    """This character's own gang, as last seen (note_own); None when not known yet."""
+    key = getattr(b, "profile_key", None)
+    if not key:
+        return None
+    path = _own_path()
+    try:
+        with jsonio.lock_for(path):
+            rows: object = jsonio.read(path, {})
+    except (OSError, ValueError):
+        return None
+    name = rows.get(key) if jsonio.is_object(rows) else None
+    return name if isinstance(name, str) and name else None
+
+
+def note_own(b: Bot) -> None:
+    """We stand where only our own gang lets us (its inner hall, or where its own way in led): its name is
+    the character's gang's, kept for the next runs (and learnt afresh when the character changes gang)."""
+    key, gang = getattr(b, "profile_key", None), base_gang(b)
+    if not key or not gang or same_name(gang, own_gang(b)):
+        return
+    path = _own_path()
+    try:
+        with jsonio.lock_for(path):
+            try:
+                rows: object = jsonio.read(path, {})
+            except ValueError:
+                rows = {}
+            out: dict[str, Any] = dict(rows) if jsonio.is_object(rows) else {}
+            out[key] = gang
+            jsonio.save(path, out, indent=1)
+    except OSError:
+        pass                          # (held by another program: learnt again next time)
+
+
+def not_ours(b: Bot) -> bool:
+    """We stand in a gang base we know is another gang's than the character's own."""
+    mine = own_gang(b)
+    if not mine:
+        return False                  # (not known yet: as before, any base is taken for ours)
+    here = base_gang(b)
+    return bool(here) and not same_name(here, mine)
 
 
 def is_gangless(b: Bot) -> bool:
@@ -107,13 +186,15 @@ def is_gangless(b: Bot) -> bool:
 
 
 def _same_gang(b: Bot, gang: str | None) -> bool:
-    """True when the bot is inside the gang base that matches `gang`: any gang base when no gang
-    name was asked for, or the named gang entered this run on its current map."""
+    """True when the bot is inside the gang base that matches `gang`: with no gang name asked for, any
+    gang base but one known to be another gang's than ours (a run started in an ally's outer hall spent
+    at the ally's rates for "My own gang's"); with one, the named gang entered this run on its current
+    map, or the base the game names after it."""
     if not gang:
-        return True
+        return not not_ours(b)
     base: tuple[int, str] | None = getattr(b, "gang_base", None)
     if base is None:
-        return False
+        return same_name(base_gang(b), gang)
     rem_map, rem_gang = base
     if b.map_id() != rem_map:
         b.gang_base = None
@@ -181,7 +262,7 @@ def _wait_gang_list(b: Bot, previous: object) -> tuple[dict[str, Any] | None, bo
 def _pick_gang(b: Bot, gang: str) -> bool:
     """Look for the exact gang in each page, never its members or application entries."""
     name = re.escape(gang.strip())
-    numbered = rf"(?i)^\s*\d+\s*;\s*{name}\s*;\s*level\s+\d+\s*$"
+    numbered = rf"(?i)^\s*(?:\d+\s*;\s*)?{name}\s*;\s*level\s+\d+\s*$"    # all gangs "1;X; level 5", allied "X; level 5"
     plain = rf"(?i)^\s*{name}\s*$"
     previous = None
     seen: set[str] = set()
@@ -213,9 +294,10 @@ def _pick_gang(b: Bot, gang: str) -> bool:
 
 
 def pick_at_entrance(b: Bot, gang: str) -> bool:
-    """At an open Gang Entrance menu: the gang named `gang`, through "all gangs" (or "Allied
-    gangs"), chosen. Its own menu (which hall to enter) is what opens next. False, said, when no
-    list has it."""
+    """At an open Gang Entrance menu: the gang named `gang`, through "Allied gangs" (one short page)
+    and else "all gangs" (20 a page), chosen: that takes us straight into its outer hall (seen
+    2026-12-11; a hall menu, should one come, is answered by the caller). False, said, when no list
+    has it."""
     b.log(_("looking for the gang {gang} at the Gang Entrance", gang=gang))
     top: dict[str, Any] = b.dialog().get("top") or {}
     listings = [pattern for pattern in GANG_LISTS if b.find_entry(top, pattern) is not None]
@@ -294,7 +376,7 @@ def _entrance_choice(b: Bot, gang: str | None) -> bool:
 
 def enter_gang(b: Bot, gang: str | None=None, role: str="gem_craftsman") -> bool:
     """Into a gang base's OUTER hall, where the craftsmen are: your own gang's through the nearest
-    Gang Entrance, or the gang named `gang` through its "all gangs" list. Already in a gang base
+    Gang Entrance, or the gang named `gang` through the allied or all gangs lists. Already in a gang base
     but in the walled-off inner hall (or the wrong gang's): out and in again."""
     if in_gang(b) and _reachable(b, role) and _same_gang(b, gang):
         return True
@@ -314,8 +396,15 @@ def enter_gang(b: Bot, gang: str | None=None, role: str="gem_craftsman") -> bool
         b.log(_("landed in the gang's inner hall, which is walled off from the craftsmen"), speak=True)
         return False
     b.log(_("in {where}", where=b.snap().get("map", {}).get("name") or atlas.label(b.map_id())))
+    here = base_gang(b)
+    if gang and here and not same_name(here, gang):
+        # (the map's number is the base's style: only its name tells the gangs apart)
+        b.log(_("the Gang Entrance led to {now}, not the gang {gang}", now=here, gang=gang), speak=True)
+        return False
     if gang:
         b.gang_base = (int(b.map_id()), gang.strip())
+    else:
+        note_own(b)                    # our own gang's way in led here: this is our gang
     return True
 
 

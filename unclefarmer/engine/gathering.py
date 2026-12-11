@@ -474,12 +474,39 @@ def gang_done_today(b: Bot, gang: str = "") -> dict[str, Any] | None:
     return chores.done_today(chores.who(b)).get(_gang_key(gang))
 
 
+def _dear_key(gang: str, skill: str) -> str:
+    """A gang's area found dearer than the player's limit, in the chores' day list: its fee is the gang's
+    for the day (70,000 and 90,000 seen), so later runs don't walk there again only to read it."""
+    return "_gang_fee:%s:%s" % (gang.lower(), skill.lower())
+
+
+def _note_dear(b: Bot, gang: str, skill: str, fee: int, limit: int) -> None:
+    try:
+        chores.put(chores.who(b), _dear_key(gang, skill), {"fee": fee, "limit": limit})
+    except OSError:
+        pass                      # (not kept: the next run reads the fee again)
+
+
+def too_dear_today(b: Bot, cfg: dict[str, Any], gang: str, skill: str) -> str | None:
+    """Why this gang's area is left today: found dearer than the limit, and the limit not changed since."""
+    seen: object = chores.done_today(chores.who(b)).get(_dear_key(gang, skill))
+    if not json.is_object(seen):
+        return None
+    fee, limit = seen.get("fee"), int(cfg.get("gang_fee_max", 0))
+    if seen.get("limit") != limit or not isinstance(fee, int) or fee <= limit:
+        return None
+    return _("the gang's area costs {fee} arnebia, more than your limit of {max}", fee=fee, max=limit)
+
+
 def _into_gang(b: Bot, gang: str) -> None:
-    """Into a gang's base where its production area entrances stand: our own gang's inner hall, or
-    the gang named `gang`, found by name at the Gang Entrance ("all gangs"), its inner hall when the
-    game offers it to us, else its outer hall."""
+    """Into a gang's base where its production area entrances stand (both halls have them): our own
+    gang's inner hall, or the gang named `gang`, found by name at the Gang Entrance ("Allied gangs",
+    then "all gangs"), which takes us straight into its outer hall - the only one open to those who
+    aren't its members. Already in that gang's base: we stay."""
     if not gang:
         chores.inner_hall(b)
+        return
+    if crafting.same_name(crafting.base_gang(b), gang):
         return
     b.close_dialogs()
     town.visit(b, "gang_entrance")
@@ -487,7 +514,7 @@ def _into_gang(b: Bot, gang: str) -> None:
     if not crafting.pick_at_entrance(b, gang):
         raise Stopped(_("the Gang Entrance lists no gang called {gang}", gang=gang))
     d = None if b.map_id() != mid else b.wait_dialog(2.0)
-    for hall in (r"(?i)inner\s+hall", r"(?i)outer\s+hall", r"(?i)^\s*enter\b"):
+    for hall in (r"(?i)outer\s+hall", r"(?i)^\s*enter\b"):    # (never "inner hall": the Gang Entrance's is ours)
         if d and d.get("top") and b.find_entry(d["top"], hall) is not None:
             b.choose(hall)
             break
@@ -496,6 +523,10 @@ def _into_gang(b: Bot, gang: str) -> None:
     if (b.map_id() == mid and not b.wait_map_change(mid, 15)) or not crafting.in_gang(b):
         b.close_dialogs()
         raise Stopped(_("couldn't get into the gang {gang}'s base", gang=gang))
+    here = crafting.base_gang(b)
+    if here and not crafting.same_name(here, gang):
+        # (the base's map is its style: only its name tells the gangs apart)
+        raise Stopped(_("the Gang Entrance led to {now}, not the gang {gang}", now=here, gang=gang))
 
 
 def _entrance(b: Bot, cfg: dict[str, Any], name: str) -> tuple[float, float] | None:
@@ -556,6 +587,7 @@ def gang_area(b: Bot, cfg: dict[str, Any], skill: str, check_only: bool = False,
         return False, _("the gang's area: {about}", about=about), False
     if fee > int(cfg.get("gang_fee_max", 0)):
         b.close_dialogs()
+        _note_dear(b, gang, skill, fee, int(cfg.get("gang_fee_max", 0)))
         return False, _("the gang's area costs {fee} arnebia, more than your limit of {max}", fee=fee,
                         max=int(cfg.get("gang_fee_max", 0))), False
     if fee and crafting.spare_arnebia(b) < fee:
@@ -740,6 +772,12 @@ def _gang_round(b: Bot, cfg: dict[str, Any], skill: str, end_at: float | None, n
         _sell(b, cfg, skill)              # the half hour inside can't be left to sell and come back
     if not _room(b, cfg, skill, notes):
         return "full"
+    dear = too_dear_today(b, cfg, gang, skill)
+    if dear:                              # (read earlier today: no walk there again only to read it)
+        about = _("{gang}: {about}", gang=gang_name(gang), about=dear)
+        b.log(about)
+        notes.append(about)
+        return ""
     try:
         entered, about, over = gang_area(b, cfg, skill, gang=gang)
     except Stopped as e:

@@ -10122,6 +10122,9 @@ msgid ""
 msgstr ""
 "la Gang Entrance ne propose aucun accès à l'inner hall d'un gang : ce personnage est-il dans un gang ?"
 
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
+msgstr "la Gang Entrance a mené à {now}, pas au gang {gang}"
+
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
 msgstr "la Gang Entrance a mené à {now}, pas à {was} : le bot reste ici"
 

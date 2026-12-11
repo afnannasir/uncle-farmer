@@ -9846,6 +9846,9 @@ msgid ""
 msgstr ""
 "Çete Girişi'nde bir çetenin iç salonuna giriş yok - bu karakter bir çetede mi?"
 
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
+msgstr ""
+
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
 msgstr ""
 
