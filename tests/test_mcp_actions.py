@@ -92,7 +92,8 @@ class Frame:
     def transfer_active(self, pid: int) -> bool:
         return self.transfer_job == pid
 
-    def kill_game(self, pid: int, profile: str | None, *, confirm: bool) -> bool:
+    def kill_game(self, pid: int, profile: str | None, *, confirm: bool, remote: bool = False) -> bool:
+        assert remote and not confirm
         self.closed.append((pid, profile, confirm))
         return not confirm
 
@@ -226,9 +227,12 @@ def test_chain_transfer_and_close_use_requested_pid(tools: tuple[Frame, Callable
             invoke(tool, pid=pid)
         assert invoke("stop_run", pid=pid)["stop_requested"] is True
         assert invoke("game_status", pid=pid)["state"] == "idle"
-    assert invoke("close_game", pid=20)["close_requested"] is False
+    with pytest.raises(ToolError):
+        invoke("close_game", pid=20)
+    with pytest.raises(ToolError):
+        invoke("close_game", pid=20, force=False)
     assert invoke("close_game", pid=20, force=True)["close_requested"] is True
-    assert frame.closed == [(20, "Second", True), (20, "Second", False)]
+    assert frame.closed == [(20, "Second", False)]
 
 
 def test_saved_items_and_walk_commands(tools: tuple[Frame, Callable[..., Any]],

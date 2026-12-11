@@ -17,7 +17,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.server.fastmcp.exceptions import ToolError
 
-from unclefarmer import mcp_commands, shortcuts
+from unclefarmer import mcp_commands
 from unclefarmer.engine import activities, script
 from unclefarmer.mcp_server import HOST, BotServer, create_server
 
@@ -64,8 +64,7 @@ def test_tool_coverage_and_execution() -> None:
         assert all(t.description and t.inputSchema["type"] == "object" for t in tools)
         assert {"bot_" + a.key for a in activities.ACTIVITIES} <= names
         assert {"bot_" + w for w in script.COMMANDS if w not in mcp_commands.DIRECTIVES} <= names
-        assert {"ui_" + a.id for a in shortcuts.ACTIONS if a.id not in mcp_commands.DIRECT} <= names
-        assert set(mcp_commands.DIRECT.values()) <= names
+        assert all(not name.startswith("ui_") for name in names)
         await sdk.call_tool("bot_gem_maker", {"pid": 7, "check": True})
         await sdk.call_tool("bot_walk", {"pid": 7, "arguments": "3 5"})
         await sdk.call_tool("bot_restock", {"pid": 7})
@@ -77,61 +76,6 @@ def test_tool_coverage_and_execution() -> None:
         with pytest.raises(ToolError, match="arguments only"):
             await sdk.call_tool("bot_walk", {"pid": 7, "arguments": "3 5\nclean_bag"})
         assert len(dispatched) == 3
-
-    asyncio.run(exercise())
-
-
-def test_desktop_targets_and_confirmations() -> None:
-    window = frame()
-    window.games = [(12, "First", "Town"), (24, "Second", "Cave")]
-    window.pid = 12
-    events: list[tuple[str, int]] = []
-
-    def select(pid: int) -> None:
-        window.pid = pid
-
-    def close(pid: int, profile: str, *, confirm: bool) -> bool:
-        assert profile == "Second"
-        events.append(("confirm" if confirm else "force", pid))
-        return not confirm
-
-    def invoke(action: str) -> None:
-        events.append((action, window.pid))
-
-    window.select_game = select
-    window.selected_pid = lambda: window.pid
-    window.kill_game = close
-    window.action_handlers = {"tools_gem": invoke}
-    window.action_items = {"tools_gem": SimpleNamespace(IsEnabled=lambda: True)}
-    window.sync_action_menus = lambda: None
-    window.do_action = invoke
-    window.items = [("plan", "Farm")]
-    window.nb = SimpleNamespace(GetSelection=lambda: 1)
-    window.plan_list = SimpleNamespace(SetSelection=select)
-    window.export_plan = lambda: invoke("export")
-    window.import_plan = lambda: invoke("import")
-    window.copy_log_selection = lambda: invoke("copy")
-
-    async def call(fn: Callable[[Any], Any]) -> Any:
-        return fn(window)
-
-    async def exercise() -> None:
-        sdk = create_server(call)
-        await sdk.call_tool("ui_tools_gem", {"pid": 24})
-        with pytest.raises(ToolError, match="unavailable"):
-            await sdk.call_tool("ui_tools_gem", {"pid": 13})
-        window.action_items["tools_gem"].IsEnabled = lambda: False
-        with pytest.raises(ToolError, match="unavailable"):
-            await sdk.call_tool("ui_tools_gem", {"pid": 12})
-        await sdk.call_tool("close_game", {"pid": 24})
-        await sdk.call_tool("close_game", {"pid": 24, "force": True})
-        assert events == [("tools_gem", 24), ("confirm", 24), ("force", 24)]
-        with pytest.raises(ToolError, match="existing plan"):
-            await sdk.call_tool("ui_export_plan", {"name": "missing"})
-        await sdk.call_tool("ui_export_plan", {"name": "Farm"})
-        await sdk.call_tool("ui_import_plan", {})
-        await sdk.call_tool("ui_copy_log_selection", {})
-        assert events[-3:] == [("export", 0), ("import", 0), ("copy", 0)]
 
     asyncio.run(exercise())
 

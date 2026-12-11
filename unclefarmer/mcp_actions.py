@@ -210,11 +210,11 @@ def _register_walking(server: FastMCP, call: Call) -> None:
 
 def _register_close(server: FastMCP, call: Call) -> None:
     @server.tool()
-    async def close_game(pid: int, force: bool = False) -> dict[str, bool]:
-        """Terminate one game. Shows the local Delete confirmation unless force=true (Shift+Delete)."""
+    async def close_game(pid: int, force: Literal[True]) -> dict[str, bool]:
+        """Terminate the specified game. Set force=true to authorize immediate termination."""
         def close(frame: MainFrame) -> dict[str, bool]:
             _, profile, _ = require_game(frame, pid)
-            return {"close_requested": frame.kill_game(pid, profile, confirm=not force)}
+            return {"close_requested": frame.kill_game(pid, profile, confirm=False, remote=True)}
 
         return await call(close)
 

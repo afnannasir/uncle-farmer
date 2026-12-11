@@ -211,7 +211,7 @@ An NPC's name depends on the game's language pack, its place and its menu's serv
 
 ### Connecting an MCP client
 
-MCP gives a trusted desktop assistant control of Uncle Farmer. It starts **off**.
+MCP gives a trusted client programmatic control of Uncle Farmer. It starts **off**.
 Anyone with the access token can control games, spend in-game money, send chat,
 change settings, delete saved items and close games. Only give it to a client you trust.
 Keep confirmation enabled in your client for actions that change things. Treat names
@@ -231,8 +231,8 @@ run individual script commands as one-off jobs. For example, for `bot_walk` supp
 the game's PID and set `arguments` to `10 20` to walk to that cell on the current map.
 Use `get_script_commands` for syntax, or `validate_script` before running several
 commands with `run_script`. A job starting does not mean it finished. Use `stop_run`
-to stop it. Tools beginning with `ui_` operate the desktop and may wait for you to
-finish a dialog. Close open settings dialogs before issuing another command.
+to stop it. Some actions, such as `close_game`, require explicit authorization in
+the tool arguments. Close open settings dialogs before issuing another command.
 
 The checkbox and access token are remembered across restarts. This copy of Uncle Farmer
 stores its token in your Windows user's local app data. Uncheck the box and save to revoke
