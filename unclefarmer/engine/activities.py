@@ -33,7 +33,7 @@ class Activity:
     checks: bool = False    # it has a Check only (walks there, reads, changes nothing)
     town: str = ""          # the engine.town function a town job is
     listed: bool = True     # offered as it is in the trigger and schedule lists
-    holds: bool = True      # it moves things or money: it waits for a restart due within minutes (restarts.hold)
+    holds: bool = True      # it moves things or money (sells, buys, stores, crafts...): it waits for a restart due within minutes (restarts.hold)
 
 
 def _town(fn: str) -> Run:

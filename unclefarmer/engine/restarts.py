@@ -59,6 +59,9 @@ CHAT_NEAR = 3 * 3600.0      # an hour with no date, in the chat, is this close o
 HOLD = 300.0                # seconds before a restart with no sale, purchase, storehouse, market or transfer begun
 HOLD_STEP = 5.0             # ... looking this often whether it has come and gone
 WRITE_OFF = 120.0           # monsters written off this long before the server went away are tried again after
+LONG_CUT = 120.0            # a cut this long or longer may be a restart that came a little early ...
+EARLY = 60.0                # ... a shorter one is one only this close to its time
+PAST = 60.0                 # a restart whose time had gone by this long when a run first heard of it: over
 LIST, TEXT = [2], [5, 2]    # the commands of "announcement" and, before its number, of one announcement
 RETURN = 256                # the flags of a text's last entry, "return"
 
@@ -148,8 +151,11 @@ class State:
     chat: int | None = None           # the chat cursor of the game's own lines
     next_hear: float = 0.0
     heard: set[str] = field(default_factory=lambda: set[str]())
-    heard_at: set[float] = field(default_factory=lambda: set[float]())    # restarts the chat told of (this run's)
+    heard_at: set[float] = field(default_factory=lambda: set[float]())    # restarts the chat told the time of (this run's)
+    now_at: set[float] = field(default_factory=lambda: set[float]())      # ... and those it said were now ("about to")
+    dropped_at: set[float] = field(default_factory=lambda: set[float]())  # ... and those it moved or cancelled
     put_off: set[float] = field(default_factory=lambda: set[float]())     # restarts the farm's trips were held for
+    back_at: float = 0.0              # when the server last came back: the chat's lines from before tell nothing new
     found: Times = field(default_factory=lambda: dict[int, float]())      # this run's own findings, file or no file
     dropped: set[int] = field(default_factory=lambda: set[int]())
     times: Times = field(default_factory=lambda: dict[int, float]())
@@ -166,8 +172,15 @@ def state(b: Bot) -> State:
 
 
 def _ats(st: State) -> set[float]:
-    """Every restart known: from the announcements (the menu) and from the game's lines in the chat."""
-    return {*st.times.values(), *st.heard_at}
+    """Every restart known: from the announcements (the menu) and from the game's lines in the chat, but
+    those the chat has moved or cancelled since."""
+    return {*st.times.values(), *st.heard_at, *st.now_at} - st.dropped_at
+
+
+def _label(st: State, at: float) -> float:
+    """The time to say for a restart: the one announced, not the moment "about to shut down" came."""
+    told = [t for t in {*st.times.values(), *st.heard_at} - st.dropped_at if abs(t - at) <= HOLD + LATE]
+    return min(told, default=at)
 
 
 def next_at(b: Bot) -> float | None:
@@ -188,10 +201,14 @@ def expected(b: Bot) -> bool:
     return any(at - TELL[-1] <= now <= at + AFTER for at in _ats(st) if at not in st.over)
 
 
-def came_through(b: Bot) -> None:
-    """The server went away and is back: an announced restart whose time had come was that."""
+def came_through(b: Bot, since: float | None = None) -> None:
+    """The server went away (at `since`) and is back: an announced restart whose time had come was that -
+    up to TELL[-1] early for a cut as long as a restart's, but only once its time has all but come for a
+    moment's (the player's internet, minutes before: the restart is still to come)."""
     now, st = b.clock.time(), state(b)
-    st.over.update(at for at in _ats(st) if at - TELL[-1] <= now)
+    early = TELL[-1] if since is None or now - since >= LONG_CUT else EARLY
+    st.over.update(at for at in _ats(st) if at - early <= now)
+    st.back_at = now
 
 
 def holding(b: Bot) -> float | None:
@@ -205,16 +222,20 @@ def holding(b: Bot) -> float | None:
     return min((at for at in ats if at - HOLD <= now < at + LATE and at not in st.over), default=None)
 
 
-def put_off(b: Bot) -> bool:
-    """Between fights: is a trip to town (to restock, or to sell and store a full bag) to wait? The farm
-    goes on meanwhile, and the trip is made once the server is back. Said once a restart."""
+def put_off(b: Bot, fresh: bool = False) -> bool:
+    """Between fights: is a trip to town (to restock, to sell and store a full bag, to share arnebia) to
+    wait? The farm goes on meanwhile, and the trip is made once the server is back. Said once a restart.
+    fresh: before the farm has looked at the announcements (its start), know what there is first."""
+    if fresh:
+        _refresh(b)
     at = holding(b)
     if at is None:
         return False
     st = state(b)
-    if at not in st.put_off:
-        st.put_off.add(at)
-        b.log(_("the server restarts at {time}: no trip to town until it is back", time=hour(at)), speak=True)
+    shown = _label(st, at)
+    if shown not in st.put_off:        # (once a restart: "about to shut down" adds no second one)
+        st.put_off.add(shown)
+        b.log(_("the server restarts at {time}: no trip to town until it is back", time=hour(shown)), speak=True)
     return True
 
 
@@ -227,7 +248,8 @@ def hold(b: Bot, job: str) -> None:
     at = holding(b)
     if at is None:
         return
-    b.log(_("the server restarts at {time}: {job} waits until it is back", time=hour(at), job=job), speak=True)
+    b.log(_("the server restarts at {time}: {job} waits until it is back", time=hour(_label(state(b), at)), job=job),
+          speak=True)
     while holding(b) is not None:
         b.snap()                       # a lost connection is waited out in here (reading's Outage)
         if b.attackers():
@@ -307,7 +329,11 @@ def _know(st: State, now: float) -> int:
     """The restarts as the file has them now (another game of ours may have read a new one), with this
     run's own. The newest announcement read."""
     seen, times = known(st.server)
+    before = set(st.times.values())
     st.times = joined(times, st.found, st.dropped, now)
+    # one first known when its time had gone by - a run started after the restart, the file read by a
+    # tool: the run can read the game, so it came and went (a cut it was there for is came_through's)
+    st.over.update(at for at in st.times.values() if at not in before and at + PAST <= now)
     return seen
 
 
@@ -342,25 +368,35 @@ def hear(b: Bot) -> None:
             if not first:              # (the lines from before the run tell the time, not the log)
                 b.log(_("the game says: {line}", line=line), speak=line not in st.heard)
             st.heard.add(line)
-            _heard(b, st, line, now - age)
+            _heard(b, st, line, now - age, first)
 
 
-def _heard(b: Bot, st: State, line: str, when: float) -> None:
+def _heard(b: Bot, st: State, line: str, when: float, first: bool = False) -> None:
     """A line of the game's about the server, which came at `when`: the restart it tells of - now, for
-    "about to shut down" - or one cancelled. Kept for this run only: every character of the server
-    is sent the same lines."""
+    "about to shut down" - or one moved or cancelled. Kept for this run only: every character of the
+    server is sent the same lines. A run's first reading is of the lines from before it, which the
+    agent keeps through a restart: a restart they tell of whose time has gone by is over by now (the
+    run can read the game), and "about to shut down" among them is long past."""
     now = b.clock.time()
+    if when < st.back_at:
+        return                         # said before a cut the run has come through (read only after it)
     if notice.shutting_down(line):
-        if when + LATE > now:          # (one read only after the server came back says nothing now)
-            st.heard_at.add(when)
+        if not first and when + LATE > now:     # (read only after the server came back: says nothing now)
+            st.now_at.add(when)
         return
     at = notice.restart_in(line, when, CHAT_NEAR)
     if at is not None:
-        if at + LATE > now:            # (a line from before a restart that has come and gone)
-            st.heard_at.add(at)
-    elif notice.cancels(line) and st.heard_at:
-        st.heard_at.clear()
-        b.log(_("the server's restart is cancelled, the game says"), speak=True)
+        if at + (PAST if first else LATE) <= now:
+            return                     # a restart that has come and gone
+        if notice.MOVED.search(line):  # "postponed to 8:00 am": the time it had before is no more
+            st.dropped_at |= {t for t in _ats(st) if t != at and abs(t - at) <= SAME and t not in st.over}
+        st.heard_at.add(at)
+        st.dropped_at.discard(at)
+    elif notice.cancels(line):
+        pending = {t for t in _ats(st) if t + LATE > now and t not in st.over}
+        if pending:
+            st.dropped_at |= pending
+            b.log(_("the server's restart is cancelled, the game says"), speak=True)
 
 
 def _tell(b: Bot, st: State) -> None:
@@ -406,6 +442,7 @@ def _read_new(b: Bot, st: State, seen: int, newest: int) -> None:
     if done:
         st.done = newest
         st.found.update(found)
+        st.dropped_at -= set(found.values())     # (announced anew after the chat moved or cancelled it)
         st.dropped |= dropped
         keep(st.server, newest, found, dropped, now)
         _know(st, now)

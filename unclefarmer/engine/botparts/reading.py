@@ -388,11 +388,16 @@ class ReadingMixin(Parts):
     def _server_back(self) -> None:
         """Our character can be read again after the server was away."""
         away: Any = self.__dict__.pop("outage", None)
+        lost: float | None = self.__dict__.pop("lost_at", None)     # when the game's connection was found closed
         if away is None:
+            if lost is not None:           # logged back in at once: a restart that came on time was this
+                from .. import restarts    # (as in _server_away)
+                restarts.came_through(as_bot(self), lost)
             return
         from .. import restarts            # (as in _server_away)
-        restarts.came_through(as_bot(self))
-        restarts.forget_write_offs(as_bot(self), away.since)
+        since = min(away.since, lost) if lost is not None else away.since
+        restarts.came_through(as_bot(self), since)
+        restarts.forget_write_offs(as_bot(self), since)
         self.__dict__["server_down"] = False
         # as after a pause: a walk plans again, a fight's clocks count from now
         self.resumed_at, self._snap_at = self.clock.time(), 0.0
@@ -419,6 +424,8 @@ class ReadingMixin(Parts):
                     self._server_back()
                 return r
             why = (r.get("error") if jsonio.is_object(r) else None) or "?"
+            if why.startswith(self.CONNECTION_CLOSED):
+                self.__dict__.setdefault("lost_at", self.clock.time())     # (for _server_back)
             if self._once == "pause" or (self._once and why.startswith(self.CONNECTION_GONE)):
                 raise PausedUnread(why)
             taken = back is not None and back.out

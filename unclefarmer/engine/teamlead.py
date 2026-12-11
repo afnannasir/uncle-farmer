@@ -34,7 +34,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
-from .. import atlas, gamekeys, sounds, trust
+from .. import atlas, gamekeys, jsonio, sounds, trust
 from ..i18n import _
 from . import listening, team
 
@@ -133,10 +133,13 @@ def game_chat_aged(b: Bot, since: int) -> tuple[int, list[tuple[str, float]]]:
         got = b.a.json("chat %d" % since)
     except Exception:
         return since, []
-    lines: list[dict[str, Any]] = got.get("chat", [])
-    return (int(got.get("last", since) or since),
+    if not jsonio.is_object(got):
+        return since, []
+    lines: object = got.get("chat")
+    last: object = got.get("last")
+    return (last if isinstance(last, int) and not isinstance(last, bool) and last else since,
             [(str(m.get("text") or "").strip(), _age(m.get("age_ms")))
-             for m in lines if not m.get("name") and m.get("text")])
+             for m in (lines if jsonio.is_array(lines) else []) if jsonio.is_object(m) and not m.get("name") and m.get("text")])
 
 
 def _age(ms: object) -> float:

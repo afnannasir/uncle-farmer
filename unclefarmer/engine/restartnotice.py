@@ -25,9 +25,15 @@ SERVER = re.compile(r"\b(servers?|maintenance)\b", re.I)
 COMING = re.compile(r"\b(will|going to|about to|schedul|plan(?:s|ned)?\b|conducting|postponed|moved|rescheduled)", re.I)
 OVER = re.compile(r"\b(apolog|sorry|compensat|completed|finished|unexpected|cancel)", re.I)
 CANCELLED = re.compile(r"\bcancel", re.I)
-_NOW = re.compile(r"\bservers?\b.*\b(?:about to|now)\s+(?:be\s+)?(?:shut(?:ting)?[ -]?down|re-?(?:boot|start)\w*)|"
-                  r"\bservers?\b.*\bis\s+(?:shutting[ -]?down|re-?(?:booting|starting))\b(?!\s+(?:at|on|in|tomorrow)\b)",
-                  re.I)
+# "is about to shut down", "will be restarted now", "is now restarting", "is shutting down." - a cut to come at
+# once; never one done ("has now restarted", "is now restarted") nor one with more to say ("restarting soon",
+# "shutting down for maintenance tomorrow")
+_GOES = r"(?:shut(?:ting)?[ -]?down|re-?(?:boot|start)(?:ing)?)"
+_NOW = re.compile(r"\bservers?\b.*\b(?:"
+                  r"about to\s+(?:be\s+)?%s\b|"
+                  r"(?:will\s+)?(?:be\s+)?(?:shut[ -]?down|re-?(?:boot|start)(?:ed)?)\s+now\b|"
+                  r"is\s+now\s+(?:shutting[ -]?down|re-?(?:booting|starting))\b|"
+                  r"is\s+(?:shutting[ -]?down|re-?(?:booting|starting))(?:\s+now)?\s*[.!]*\s*$)" % _GOES, re.I)
 MOVED = re.compile(r"\b(postponed|moved|rescheduled|changed)\b.*\bto\b", re.I)
 
 _TIME = re.compile(r"(?<![\d:])(\d{1,2}):(\d{2})(?::\d{2})?(?![\d:])\s*(am|pm)?\b|(?<![\d:])(\d{1,2})\s*(am|pm)\b", re.I)

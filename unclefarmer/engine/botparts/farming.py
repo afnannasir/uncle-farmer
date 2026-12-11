@@ -159,9 +159,10 @@ class FarmingMixin(Parts):
         map_id = int(map_id)
         if not instance and self.map_id() == map_id and dungeonhold.kept(map_id) == "dungeon":
             instance = True       # standing in a dungeon: no trip out for the bag, supplies or drop time
-        if not self.restocked_once and not instance:
+        if not self.restocked_once and not instance and not restarts.put_off(as_bot(self), fresh=True):
             # Before setting out: only what is down to its min (a full top-up of everything under
-            # its stock made a trip to town for 199 potions of 200).
+            # its stock made a trip to town for 199 potions of 200). (Not with the server restarting
+            # within minutes: the farm's own checks restock once it is back.)
             self.restocked_once = True
             self.restock_now()
         if getattr(self, "bag_start", None) is None:
@@ -545,7 +546,8 @@ class FarmingMixin(Parts):
         why, self.away_reason = getattr(self, "away_reason", None), None
         with self.timed("town"):
             if why:
-                self.restock_now()
+                if not restarts.put_off(as_bot(self)):     # (the server restarts within minutes: after it)
+                    self.restock_now()
                 teamlead.after_trip(as_bot(self))    # members gone offline, when checked in town only
                 self.log(_("back to {map} after {why}", map=atlas.label(map_id), why=why))
             else:
@@ -595,7 +597,8 @@ class FarmingMixin(Parts):
                     stop = Stopped(_("fled too many lost fights"))
                     stop.stay = True
                     raise stop
-                self.restock_now()
+                if not restarts.put_off(as_bot(self)):     # (the server restarts within minutes: after it)
+                    self.restock_now()
                 self.log(_("back to {map} after fleeing a lost fight", map=atlas.label(map_id)))
                 self.travel(map_id)
         except Respawned:
@@ -690,8 +693,8 @@ class FarmingMixin(Parts):
         before a half hour, so one visit shares arnebia in two of them), then go back. True when
         it went."""
         from .. import chores          # chores uses the town errands, which use the whole Bot
-        if not chores.trip_due(as_bot(self)):
-            return False
+        if not chores.trip_due(as_bot(self)) or restarts.put_off(as_bot(self)):
+            return False               # (the server restarting within minutes: the next half hour's)
         self.log(_("off to the secret room to share arnebia"))
         me = self.me()
         farm = (map_id, (float(me.get("x", 0)), float(me.get("y", 0))))     # where the trip comes back to

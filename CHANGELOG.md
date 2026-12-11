@@ -10,12 +10,15 @@
   before the cut. The bot now takes the time from those lines as well as from the notices menu, every 10 seconds
   between fights (it was every minute, for the log only); a player copying them into Global changes nothing.
   "About to shut down" makes the coming cut a restart even with no time known.
-- For the last 5 minutes, and until the server is back, no trip to town to restock or to empty the bag (the farm
-  goes on, the trip comes after), and a job that sells, buys, stores, takes from the Storehouse, uses the market
-  or transfers Arnebia - Tools, triggers, schedules, scripts - waits where it is, fighting back, then goes on. One
-  whose restart doesn't come within 10 minutes of its time goes on anyway; a job under way is never cut.
-- A monster written off as "takes no damage" in the two minutes before the server went away is fought again
-  once it is back: nothing took damage then (seen: a Flaming Wolf, seconds before the cut).
+- For the last 5 minutes, and until the server is back, no trip to town to restock, empty the bag or share
+  arnebia (the farm goes on, the trip comes after), and a job that moves things or money - Tools, triggers,
+  schedules, scripts: selling, buying, storing, restocking, crafting, breaking gems, gathering, the chores, the
+  collection, the market's buy, the Arnebia transfer - waits where it is, fighting back, then goes on. Shard
+  prices, losing experience, dungeons, bounties, the construction scan and Check only never wait. One whose
+  restart doesn't come within 10 minutes of its time goes on anyway; a job under way is never cut; a run started
+  just after a restart doesn't wait for it.
+- A monster written off as "takes no damage" in the two minutes before the game's connection was found closed
+  is fought again once the server is back: nothing took damage then (seen: a Flaming Wolf, seconds before the cut).
 
 **A shield for a pack that hurts**
 
