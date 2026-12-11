@@ -24,6 +24,14 @@
   90,000 seen): later runs no longer walk there only to read the fee again. Raising the limit lifts it.
 - "river gangster" (a dungeon) is no longer taken for a gang base because of its name.
 
+**Sell the collection sells all of it**
+
+- Sell the collection now (and a trigger, a schedule or a script's bare `sell_collection`) went only to the
+  buyer for the character's gathering skill: a fisher's ore or herbs, bought at the market or got any other
+  way, stayed in the bag. It now goes to that buyer first, then to the buyers for the other goods in the bag,
+  and only to those with something to sell. Whatever the bag manager keeps is never sold, as before. Gathering
+  still sells only what it gathers.
+
 **Gem Breaker asks for what fits**
 
 - When the Gem Craftsman refuses an amount (a bag too full for all it would leave), the amount that went is

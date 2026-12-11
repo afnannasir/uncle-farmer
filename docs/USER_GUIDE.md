@@ -1508,7 +1508,7 @@ This setting tells the bot how much Vitality to save for later. It reads your cu
 
 The **Check only** option reads the gang gathering area's entrance and tells you where Uncle Farmer would gather. It does not start gathering.
 
-Use **Sell the collection now** in the game's menu in the Games list to go to the buyer for your gathering skill. If the character has no gathering skill, the bot chooses buyers for the goods it recognizes in the bag.
+Use **Sell the collection now** in the game's menu in the Games list to sell the fish, ore and herbs in the bag. The bot goes to the buyer for your gathering skill first, then to the buyers for the other goods it recognizes in the bag, wherever they came from (gathered, bought at the market, or got any other way). Whatever the bag manager says to keep is never sold, nor the number you keep of an item: mark there what you want to hold on to. Gathering itself still sells only what it gathers.
 
 In a script, use:
 

@@ -529,8 +529,9 @@ def test_the_buyers_rows_are_read() -> None:
 @pytest.mark.parametrize(("activity", "role"), [
     ("Mining", "ore_buyer"), ("Fishing", "fish_buyer"), ("Collect Herbs", "herb_buyer"),
 ])
-def test_sell_collection_without_a_kind_routes_only_to_the_characters_buyer(
+def test_sell_collection_without_a_kind_starts_at_the_characters_buyer_then_sells_the_rest(
         activity: str, role: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A fisher's ore and herbs, bought or got another way, used to stay in the bag."""
     g = Game()
     g.skills = {"profession": [{"id": 13, "name": activity}]}
     g.bag.update({"Milkfish": 3, "Silver ore": 4, "Sunflower": 5})
@@ -548,8 +549,27 @@ def test_sell_collection_without_a_kind_routes_only_to_the_characters_buyer(
     monkeypatch.setattr(town.knowledge, "service_npcs", candidates)
     monkeypatch.setattr(town, "visit", visit)
     script.Runner(as_bot(g), "sell_collection").run()
-    assert inspected == [role]
-    assert visited == [role]
+    others = [r for r in ("fish_buyer", "ore_buyer", "herb_buyer") if r != role]
+    assert inspected == [role, *others]
+    assert visited == [role, *others]
+
+
+def test_a_bare_sale_leaves_the_kinds_the_bag_manager_keeps_and_goes_nowhere_for_nothing(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    g = Game()
+    g.skills = {"profession": [{"id": 13, "name": "Fishing"}]}
+    g.bag.update({"Milkfish": 3, "Silver ore": 4, "Sunflower": 5})
+    g.p["bag_rules"] = {"silver ore": {"action": "keep", "keep": 0}, "sunflower": {"action": "sell", "keep": 5}}
+    assert town._collection_kinds(as_bot(g)) == ("fish",)          # pyright: ignore[reportPrivateUsage]
+    g.p["bag_rules"]["sunflower"] = {"action": "sell", "keep": 2}
+    assert town._collection_kinds(as_bot(g)) == ("fish", "herb")  # pyright: ignore[reportPrivateUsage]
+    g.skills = {"profession": []}                                  # no profession: only the goods' buyers
+    assert town._collection_kinds(as_bot(g)) == ("fish", "herb")  # pyright: ignore[reportPrivateUsage]
+    g.bag.update({"Milkfish": 0, "Sunflower": 0})
+    assert town._collection_kinds(as_bot(g)) == ()                # pyright: ignore[reportPrivateUsage]
+    g.skills = {"profession": [{"id": 13, "name": "Fishing"}]}
+    g.bag["Mystery Thing"] = 4                                     # the data doesn't know it: no other buyer
+    assert town._collection_kinds(as_bot(g)) == ("fish",)         # pyright: ignore[reportPrivateUsage]
 
 
 def test_reopening_the_same_collection_buyer_does_not_plan_another_trip(

@@ -42,8 +42,10 @@ One command per line; `#` starts a comment. Blocks end with `end`.
                                      in Tools, XP loser (check: only read the numbers and look)
     dungeon [check] [<cave>]         the cave named (Spider cave, Scorpion Cave), else the one chosen in
                                      Tools, Dungeons - one a game day: supplies first, then all 15 minutes inside
-    sell_collection [fish|ore|herb|all]   sell to the buyer for the character's gathering skill
-                                     (or the goods in the bag), unless a kind or all is specified
+    sell_collection [fish|ore|herb|all]   sell the collection in the bag: the buyer for the character's
+                                     gathering skill first, then those for the other goods in it (bought
+                                     or got any other way), never what the bag manager keeps; or only
+                                     the kind given, or all three buyers
     sell_shards                      sell the shards the bag manager says to sell, at the nearest
                                      Shard Market (this city's when it has one)
     clean_bag                        throw away, where you stand, what is on the bag manager's
