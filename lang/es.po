@@ -7154,6 +7154,12 @@ msgstr "construido {n} veces; {made} ya hechas hoy"
 msgid "built {n} times; {why}"
 msgstr "construido {n} veces; {why}"
 
+msgid "buying"
+msgstr ""
+
+msgid "buying at the market"
+msgstr ""
+
 msgid "buying collection items"
 msgstr "comprando objetos de colección"
 
@@ -9489,6 +9495,9 @@ msgstr "seleccionando"
 msgid "sellers"
 msgstr ""
 
+msgid "selling"
+msgstr ""
+
 msgid "selling shards"
 msgstr "vendiendo fragmentos"
 
@@ -9777,6 +9786,9 @@ msgstr ""
 msgid "takes out, breaks down and sells"
 msgstr ""
 
+msgid "taking from the storehouse"
+msgstr ""
+
 msgid "taking {pet} into the dungeons (Tools, Dungeons)"
 msgstr "llevando a {pet} a las mazmorras (Herramientas, Mazmorras)"
 
@@ -9851,6 +9863,9 @@ msgstr ""
 msgid "the Animal Shed has nothing to feed now"
 msgstr "el Cobertizo para animales no tiene nada que alimentar ahora"
 
+msgid "the Arnebia transfer"
+msgstr ""
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr ""
 
@@ -9908,6 +9923,9 @@ msgid ""
 "the Gang Entrance has no way into a gang's inner hall - is this character in a gang?"
 msgstr ""
 "la Entrada de pandilla no tiene acceso al pasillo interior de una pandilla: ¿está este personaje en una pandilla?"
+
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
+msgstr ""
 
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
 msgstr ""
@@ -10771,6 +10789,9 @@ msgstr "el servidor no volvió en {n} horas"
 msgid "the server didn't come back, and the day's farming is over"
 msgstr "el servidor no volvió, y el farmeo del día ha terminado"
 
+msgid "the server didn't restart: {job} goes on"
+msgstr ""
+
 msgid "the server doesn't answer"
 msgstr "el servidor no responde"
 
@@ -10794,6 +10815,9 @@ msgstr "el servidor volvió después de {n} minutos: se continúa"
 msgid "the server is back, but logging in to it fails"
 msgstr "el servidor volvió, pero la conexión falla"
 
+msgid "the server is back: {job} goes on"
+msgstr ""
+
 msgid "the server is restarting, as announced: waiting for it to come back"
 msgstr ""
 "el servidor se está reiniciando, como se anunció: esperando a que vuelva"
@@ -10808,6 +10832,12 @@ msgstr ""
 msgid "the server restarts at {time} - not going into {cave} now"
 msgstr "el servidor se reinicia a las {time}: no se entra en {cave} ahora"
 
+msgid "the server restarts at {time}: no trip to town until it is back"
+msgstr ""
+
+msgid "the server restarts at {time}: {job} waits until it is back"
+msgstr ""
+
 msgid "the server sent nothing"
 msgstr "el servidor no envió nada"
 
@@ -10818,6 +10848,9 @@ msgstr ""
 
 msgid "the server's restart is cancelled, its announcement says"
 msgstr "el reinicio del servidor se cancela, según su anuncio"
+
+msgid "the server's restart is cancelled, the game says"
+msgstr ""
 
 msgid "the setting menu didn't open"
 msgstr ""
@@ -11163,6 +11196,9 @@ msgstr ""
 
 msgid "travel to {map} didn't arrive"
 msgstr "el viaje a {map} no llegó"
+
+msgid "tried again: {names} (written off as the server went away)"
+msgstr ""
 
 msgid "trying the {npc} once more"
 msgstr "probando el {npc} una vez más"

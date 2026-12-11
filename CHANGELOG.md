@@ -15,6 +15,71 @@
   and never counted a Pyroblast's critical hit for Blazing Combo. A marked report now counts as the cast
   when it answers a press of that skill made just before (its channel included); any other stays a tick.
 
+**Gang bases: an ally's or another gang's told apart from ours**
+
+- A run started in an ally's or another gang's outer hall (to craft, fish, mine or garden there) comes back to
+  it by the gang's name at the Gang Entrance. It used to go through "Enter the Outer hall of the gang", which
+  is always our own gang's, and then stop there ("led to ..., not ... - staying here"); back in our own base
+  of the same style (two gangs may share one), it took that for the start. A character in no gang goes back
+  by the name too.
+- The bot knows which gang's base it stands in from the base's name ("Disorder Guild encampment": the map
+  number is only the base's style, which two gangs may share) and learns the character's own gang. "My own
+  gang's" in the crafting tools now means ours, not the ally's base we happen to stand in (arnebia went at the ally's
+  rates); a named gang's base we already stand in isn't left and entered again; a way in that leads to
+  another gang's base than the one asked for is said and not used.
+- "Allied gangs" is looked at before "all gangs" (one short page against twenty gangs a page), and its rows
+  ("GoldStars; level 5") are recognised: an ally was only ever found through the long list. Choosing a gang
+  there goes straight into its outer hall; gathering no longer asks for an inner hall afterwards (only our
+  own gang's can be entered).
+- "No Entry" from another gang's Inner hall Guard is heard at once (it was a 5 s wait), and no guard is asked
+  in a base known to be another gang's; "You have fed today" ends the wait for the feed's arnebia.
+- A gang's production area dearer than the gathering limit is left for the rest of the day (70,000 and
+  90,000 seen): later runs no longer walk there only to read the fee again. Raising the limit lifts it.
+- "river gangster" (a dungeon) is no longer taken for a gang base because of its name.
+
+**JSON through Python's own library: orjson is gone**
+
+- Four advisories published in December 2026 (PYSEC-2026-4403 to 4406) cover every orjson release, with no
+  fix. Uncle Farmer now reads and writes JSON with Python's standard library, through the same one module
+  (jsonio): no native code of a third party left to patch, one dependency less. Measured on our data: the atlas
+  (2 MB, read once at start) in 35 ms instead of 15, an agent's answer in 59 µs instead of 20 - nothing a run
+  notices. Saved files keep their shape (one compact line, or two spaces a level) and their content (NaN
+  is written null, as before: an older version would refuse a file holding NaN).
+- The build still ships an `orjson` folder holding only a note: every release up to this one refuses an update
+  without it.
+
+**Sell the collection sells all of it**
+
+- Sell the collection now (and a trigger, a schedule or a script's bare `sell_collection`) went only to the
+  buyer for the character's gathering skill: a fisher's ore or herbs, bought at the market or got any other
+  way, stayed in the bag. It now goes to that buyer first, then to the buyers for the other goods in the bag,
+  and only to those with something to sell. Whatever the bag manager keeps is never sold, as before. Gathering
+  still sells only what it gathers.
+
+**Gem Breaker asks for what fits**
+
+- When the Gem Craftsman refuses an amount (a bag too full for all it would leave), the amount that went is
+  asked for again, not all that is left: a player's log showed 42 refusals for 14 breaks. After a sale for room
+  the rest goes at once again.
+
+**A planned restart, from the game's own chat lines**
+
+- The game says a planned restart in the chat too, with no player's name (seen on a real one): its announcement
+  an hour before, "The server will be restarted at 6:00 am UTC. Please do not perform important operations
+  before restarting to avoid losing items." four minutes before, and "The server is about to shut down" seconds
+  before the cut. The bot now takes the time from those lines as well as from the notices menu, every 10 seconds
+  between fights (it was every minute, for the log only); a player copying them into Global changes nothing.
+  "About to shut down" makes the coming cut a restart even with no time known.
+- For the last 5 minutes, and until the server is back, no trip to town to restock, empty the bag or share
+  arnebia (the farm goes on, the trip comes after), and a job that moves things or money - Tools, triggers,
+  schedules, scripts: selling, buying, storing, restocking, crafting, breaking gems, gathering, the chores, the
+  collection, the market's buy, the Arnebia transfer - waits where it is, fighting back, then goes on. Shard
+  prices, losing experience, dungeons, bounties, the construction scan and Check only never wait. One whose
+  restart doesn't come within 10 minutes of its time goes on anyway; a job under way is never cut; a run started
+  just after a restart doesn't wait for it.
+- A monster written off as "takes no damage" in the two minutes before the game's connection was found closed
+  is fought again once the server is back: nothing took damage then (seen: a Flaming Wolf, seconds before the cut).
+
 **A shield for a pack that hurts**
 
 - Elf and Witcher: Magic Shield and Undying Resolve no longer go up just because three monsters strike at us:

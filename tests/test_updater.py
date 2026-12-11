@@ -340,6 +340,9 @@ def make_release(tmp_path: Path) -> Path:
             path = path / "__init__.py"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"new")
+    for name, note in updater.LEGACY_DIRS.items():
+        (src / name).mkdir(parents=True, exist_ok=True)
+        (src / name / "README.txt").write_text(note, encoding="utf-8")
     updater.write_build(str(src), "0.5.0", "master")
     return src
 
