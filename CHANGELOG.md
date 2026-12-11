@@ -47,7 +47,7 @@
   level-30 lake of beauty of river and mountain, by Giant rock City's side and by Tulip City's, and a second place
   on thousand miles of rivers. Miners get Lifting Platform No. 2 and the underground mine (level 30), a place by
   each of its ways in (the three Lifting Platforms and Ancient Ruins); the Lifting Platforms have no level any more
-  (any character mines there, as any fishes in central plains), and Ancient Ruins is level 60 with a second place.
+  (any character mines there, as any fishes in central plains), Ancient Ruins is level 60 with a second place, and portal of the demon world (level 90) is new.
 - Among places of the same level, the bot now goes to the one with the shortest trip from where it stands: by
   Tulip City's way in from Tulip City, by Giant rock City's from there (it always took the list's first).
 - The Gangs page's shortcut keys are no longer doubled ("order" and "own gang" both took O), and seven Urdu
