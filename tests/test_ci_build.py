@@ -34,6 +34,8 @@ def fake_folder(root: Path, leave_out: str = "") -> Path:
         path = out / name / "__init__.py" if pattern in build_exe.updater.RUNTIME_DIRS else out / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("x", encoding="utf-8")
+    if leave_out not in build_exe.updater.LEGACY_DIRS:
+        build_exe.legacy_dirs(str(out))
     return out
 
 
@@ -388,7 +390,8 @@ def test_uv_lock_keeps_dev_and_build_tools_out_of_runtime_dependencies() -> None
          "--no-header", "--format", "requirements-txt"],
         cwd=ci_build.ROOT, text=True, encoding="utf-8",
     ).lower()
-    for runtime in ("wxpython==", "numpy==", "orjson==", "pydantic==", "certifi=="):
+    assert "orjson==" not in text            # (JSON through the standard library since 2026-12)
+    for runtime in ("wxpython==", "numpy==", "pydantic==", "certifi=="):
         assert runtime in text
     for tool in ("pytest==", "nuitka==", "pyright=="):
         assert tool not in text

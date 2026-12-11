@@ -134,9 +134,14 @@ UNPACK_MOST_BYTES = 4 * 1024 ** 3       # all of them
 REQUIRED = (EXE, BOOTSTRAP, "python3*.dll", "wxmsw*_core_*.dll", "wxbase*.dll", "agent/unclefarmer-agent.jar",
             "nvdaControllerClient64.dll", "unclefarmer/native/_routing-*.dll", "data/knowledge.json",
             "data/atlas.json", "data/skills.json", "lang/unclefarmer.pot", "lang/ur/LC_MESSAGES/unclefarmer.mo",
-            "docs/USER_GUIDE.md", "README.html", "LICENSE", "numpy", "orjson", "pydantic_core", "wx",
+            "docs/USER_GUIDE.md", "README.html", "LICENSE", "numpy", "pydantic_core", "wx",
             "certifi/cacert.pem")
-RUNTIME_DIRS = ("numpy", "orjson", "pydantic_core", "wx")
+RUNTIME_DIRS = ("numpy", "pydantic_core", "wx")
+# Folders a build still ships though nothing in it uses them: every release up to 1.2.4-dev.637 checks
+# that an update has an "orjson" folder (its REQUIRED, a folder in RUNTIME_DIRS) and refuses one that
+# hasn't. JSON has gone through the standard library since (jsonio.py); the folder holds only a note.
+LEGACY_DIRS = {"orjson": "orjson is no longer used. This folder stays so that older versions of Uncle Farmer "
+                         "accept this update.\n"}
 # A stable release is exactly three numbers (release.py publishes only these); a dev build adds
 # "-dev.<build>", which version_tuple reads as the fourth number, so a fourth number is never a release's.
 STABLE_VERSION = re.compile(r"\d+\.\d+\.\d+")

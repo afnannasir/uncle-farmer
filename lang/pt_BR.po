@@ -7227,6 +7227,12 @@ msgstr "construiu {n} vezes; {made} já feitas hoje"
 msgid "built {n} times; {why}"
 msgstr "construiu {n} vezes; {why}"
 
+msgid "buying"
+msgstr ""
+
+msgid "buying at the market"
+msgstr ""
+
 msgid "buying collection items"
 msgstr "comprando itens de coleção"
 
@@ -9591,6 +9597,9 @@ msgstr "selecionando"
 msgid "sellers"
 msgstr ""
 
+msgid "selling"
+msgstr ""
+
 msgid "selling shards"
 msgstr "vendendo fragmentos"
 
@@ -9881,6 +9890,9 @@ msgstr "take out"
 msgid "takes out, breaks down and sells"
 msgstr "retira, desmonta e vende"
 
+msgid "taking from the storehouse"
+msgstr ""
+
 msgid "taking {pet} into the dungeons (Tools, Dungeons)"
 msgstr "levando {pet} às masmorras (Ferramentas, Masmorras)"
 
@@ -9956,6 +9968,9 @@ msgstr "isso deixaria {n} {item}"
 msgid "the Animal Shed has nothing to feed now"
 msgstr "o Abrigo de Animais não tem nada para alimentar agora"
 
+msgid "the Arnebia transfer"
+msgstr ""
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr "o Blacksmith não pediu para confirmar"
 
@@ -10014,6 +10029,9 @@ msgid ""
 "the Gang Entrance has no way into a gang's inner hall - is this character in a gang?"
 msgstr ""
 "a Entrada da Guilda não oferece acesso ao salão interno de uma guilda — este personagem pertence a uma guilda?"
+
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
+msgstr ""
 
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
 msgstr "a Gang Entrance levou a {now}, não a {was} — ficando aqui"
@@ -10893,6 +10911,9 @@ msgstr "o servidor não voltou em {n} horas"
 msgid "the server didn't come back, and the day's farming is over"
 msgstr "o servidor não voltou, e o farm do dia terminou"
 
+msgid "the server didn't restart: {job} goes on"
+msgstr ""
+
 msgid "the server doesn't answer"
 msgstr "o servidor não responde"
 
@@ -10915,6 +10936,9 @@ msgstr "o servidor voltou após {n} minutos: continuando"
 msgid "the server is back, but logging in to it fails"
 msgstr "o servidor voltou, mas a conexão falha"
 
+msgid "the server is back: {job} goes on"
+msgstr ""
+
 msgid "the server is restarting, as announced: waiting for it to come back"
 msgstr "o servidor está reiniciando, como anunciado: esperando ele voltar"
 
@@ -10927,6 +10951,12 @@ msgstr "o servidor reinicia às {time} (em {left}): o farm continua até lá"
 msgid "the server restarts at {time} - not going into {cave} now"
 msgstr "o servidor reinicia às {time}: sem entrar em {cave} agora"
 
+msgid "the server restarts at {time}: no trip to town until it is back"
+msgstr ""
+
+msgid "the server restarts at {time}: {job} waits until it is back"
+msgstr ""
+
 msgid "the server sent nothing"
 msgstr "o servidor não enviou nada"
 
@@ -10937,6 +10967,9 @@ msgstr ""
 
 msgid "the server's restart is cancelled, its announcement says"
 msgstr "o reinício do servidor foi cancelado, segundo o anúncio"
+
+msgid "the server's restart is cancelled, the game says"
+msgstr ""
 
 msgid "the setting menu didn't open"
 msgstr "o menu de configurações não abriu"
@@ -11287,6 +11320,9 @@ msgstr "transfer o quê? give ou take"
 
 msgid "travel to {map} didn't arrive"
 msgstr "a viagem até {map} não chegou ao destino"
+
+msgid "tried again: {names} (written off as the server went away)"
+msgstr ""
 
 msgid "trying the {npc} once more"
 msgstr "tentando novamente com {npc}"

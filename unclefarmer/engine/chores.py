@@ -127,6 +127,7 @@ BOUNTY_ROW = r"(?i)^\s*(collect|claim|receive|get)\b(?!\s+hunting)"     # a list
 HEAD = ("Head of inner hall", (40, 40))          # the same cells in every gang base
 # at the inner door, on the outer hall's side: "Enter Inner hall", for the gang's own members
 HALL_GUARD = ("Inner hall Guard", (38, 62))
+NO_ENTRY = re.compile(r"^\s*no entry\b", re.I)    # the guard's answer in another gang's base (allies' too)
 HALL_WAIT = 5.0                                   # seconds the guard's door is given to take us in
 SHED = ("Animal Shed", (29, 50))
 CHEST_OFFICER = "Guard Captain Suke"
@@ -430,22 +431,24 @@ def _talk(b: Bot, npc: str, cell: tuple[float, float] | None = None) -> None:
 def _by_the_guard(b: Bot) -> bool:
     """From the outer hall, through the Inner hall Guard. True once the hall can be walked in; False
     (nothing lost) when we aren't there, or it isn't our gang's and the guard turns us away."""
-    if not (crafting.in_gang(b) and crafting.reachable_cell(b, HALL_GUARD[1])):
-        return False
+    if not (crafting.in_gang(b) and crafting.reachable_cell(b, HALL_GUARD[1])) or crafting.not_ours(b):
+        return False                   # (another gang's base, allies' too: its inner hall is for its members)
     b.close_dialogs()
     if not b.talk(*HALL_GUARD):
         return False
     b.wait_dialog(3.0)
+    since = said_mark(b)
     if b.choose(r"enter\s+inner\s+hall") is None:
         b.close_dialogs()
         return False
     clock = clock_for(b)
     end = clock.time() + HALL_WAIT
     while not crafting.reachable_cell(b, HEAD[1]):
-        if clock.time() >= end:
-            b.close_dialogs()
+        if clock.time() >= end or any(NO_ENTRY.search(s) for s in said_since(b, since)):
+            b.close_dialogs()          # ("No Entry": not our gang's base, said at once)
             return False
         b.sleep(0.25)
+    crafting.note_own(b)               # only our own gang's inner hall lets us in
     return True
 
 
@@ -456,6 +459,7 @@ def inner_hall(b: Bot) -> None:
     if crafting.is_gangless(b):
         raise Stopped(no_hall)
     if crafting.in_gang(b) and crafting.reachable_cell(b, HEAD[1]):
+        crafting.note_own(b)                     # (an inner hall is only ever our own gang's)
         return
     if _by_the_guard(b):
         return
@@ -474,11 +478,13 @@ def inner_hall(b: Bot) -> None:
         else:
             confirm(b)
             if crafting.left_map(b, mid) and crafting.in_gang(b):
+                crafting.note_own(b)
                 return
             why = _("couldn't get into the gang's inner hall")
         b.close_dialogs()
         if b.map_id() != mid:                    # in (or elsewhere) after all: never walk out again
             if crafting.in_gang(b):
+                crafting.note_own(b)
                 return
             break
         if attempt < crafting.ENTRANCE_TRIES:
@@ -499,19 +505,40 @@ def _in_the_hall(mid: int, cell: tuple[int, int]) -> bool:
         return False                  # no map data: an ordinary trip
 
 
+def _into_start_base(b: Bot, gang: str | None) -> bool:
+    """Into the outer hall of the gang base a run started in: an ally's or another gang's (players go
+    there to craft, fish, mine or garden) by its name at the Gang Entrance, our own by our way in.
+    Our own gang not known yet: ours first, and the named one when ours turns out to be another."""
+    mine = crafting.own_gang(b)
+    if gang and ((mine and not crafting.same_name(gang, mine)) or crafting.is_gangless(b)):
+        return crafting.enter_gang(b, gang)    # (a character in no gang has no way in of its own)
+    if not crafting.enter_gang(b):
+        return False
+    here = crafting.base_gang(b)
+    if gang and here and not crafting.same_name(here, gang):
+        return crafting.enter_gang(b, gang)
+    return True
+
+
 def back_to_gang_base(b: Bot, mid: int, cell: tuple[int, int], name: str | None) -> bool:
     """A run that started in a gang base and can't walk back to that spot (it left the base, or the
-    hall's one-way door is in the way): the way in is the hall's guard or the Gang Entrance, which
-    lead to the character's own gang. True when this was that case, however it went (what went wrong is said,
-    and the character stays where it is); False for any other place, which the ordinary trip
+    hall's one-way door is in the way): the way in is the hall's guard or the Gang Entrance - to our
+    own gang's halls, or by the name the base had ("Disorder Guild encampment") to an ally's or
+    another gang's outer hall. True when this was that case, however it went (what went wrong is
+    said, and the character stays where it is); False for any other place, which the ordinary trip
     handles. name: the base's name when the run started, so another gang's is not taken for it."""
-    if not crafting.gang_map(mid) or (b.map_id() == mid and crafting.reachable_cell(b, cell)):
+    if not crafting.gang_map(mid):
         return False
+    if b.map_id() == mid and crafting.reachable_cell(b, cell):
+        # the same map is the same style of base only: the start's gang, when its name tells, must be this one
+        start, here = crafting.camp_gang(name), crafting.base_gang(b)
+        if not (start and here) or crafting.same_name(start, here):
+            return False
     b.log(_("going back to where the run started in the gang's base"))
     try:
         if _in_the_hall(mid, cell):
-            inner_hall(b)
-        elif not crafting.enter_gang(b):
+            inner_hall(b)              # (an inner hall is only ever our own gang's)
+        elif not _into_start_base(b, crafting.camp_gang(name)):
             raise Stopped(_("the Gang Entrance didn't let us in"))
     except Stopped as e:
         if b.stop_event.is_set() or isinstance(e, (GameLost, WrongCharacter)):
@@ -752,12 +779,14 @@ def reward(b: Bot) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def _paid(b: Bot, before: int) -> bool:
+def _paid(b: Bot, before: int, since: int | None = None) -> bool:
+    """The arnebia came in (within PAID_WAIT). since: a refusal said after it ("You have fed today")
+    ends the wait at once."""
     end = b.clock.time() + PAID_WAIT
     while True:
         if _arnebia(b) > before:
             return True
-        if b.clock.time() >= end:
+        if b.clock.time() >= end or (since is not None and any(REFUSED.search(s) for s in said_since(b, since))):
             return False
         b.sleep(0.25)
 
@@ -1100,7 +1129,7 @@ def feed(b: Bot, cfg: dict[str, Any], check_only: bool) -> tuple[str, bool]:
     t0 = said_mark(b)
     b.choose(FEED)
     confirm(b)
-    paid = _paid(b, before)
+    paid = _paid(b, before, t0)
     heard = [s for s in said_since(b, t0) if REFUSED.search(s)]
     if heard:
         return _("not fed: {why}", why="; ".join(heard)), bool(re.search(r"today", " ".join(heard), re.I))
