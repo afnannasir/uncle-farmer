@@ -262,6 +262,42 @@
    "x": 47,
    "y": 167,
    "shown": true
+  },
+  {
+   "skill": "Mining",
+   "map": 1703,
+   "x": 39,
+   "y": 51,
+   "level": 30,
+   "shown": true
+  },
+  {
+   "skill": "Mining",
+   "map": 1701,
+   "x": 21,
+   "y": 34,
+   "shown": true
+  },
+  {
+   "skill": "Mining",
+   "map": 1701,
+   "x": 379,
+   "y": 34,
+   "shown": true
+  },
+  {
+   "skill": "Mining",
+   "map": 1701,
+   "x": 34,
+   "y": 236,
+   "shown": true
+  },
+  {
+   "skill": "Mining",
+   "map": 1701,
+   "x": 200,
+   "y": 34,
+   "shown": true
   }
  ]
 }

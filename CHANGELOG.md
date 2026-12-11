@@ -45,7 +45,8 @@
 - Herb gatherers have places outside at last, shown by a player, each near a map's way in from a town: Abundant
   green hills (level 30), Valley of Luxuriant forests (60) and forest in the deep mountain (90). Fishers get the
   level-30 lake of beauty of river and mountain, by Giant rock City's side and by Tulip City's, and a second place
-  on thousand miles of rivers.
+  on thousand miles of rivers. Miners get Lifting Platform No. 2 (level 30) and the underground mine (45 to 60), a
+  place by each of its ways in (the three Lifting Platforms and Ancient Ruins).
 - The Gangs page's shortcut keys are no longer doubled ("order" and "own gang" both took O), and seven Urdu
   messages about heals and caves are no longer written twice over.
 
