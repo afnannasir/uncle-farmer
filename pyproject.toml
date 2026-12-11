@@ -12,7 +12,6 @@ requires-python = ">=3.14"
 # What the built app ships: the only packages a player's copy carries.
 dependencies = [
     "wxPython>=4.2",
-    "orjson>=3.10",
     "pydantic>=2.6",
     "numpy>=2",
     "certifi>=2026",

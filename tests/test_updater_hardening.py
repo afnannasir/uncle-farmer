@@ -40,6 +40,7 @@ def flat(folder: Path, marker: str = "new") -> Path:
             target = target / "__init__.py"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(marker.encode())
+    build_exe.legacy_dirs(str(folder))
     updater.write_build(str(folder), "0.5.0", "master")
     return folder
 

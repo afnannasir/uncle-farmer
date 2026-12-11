@@ -24,6 +24,17 @@
   90,000 seen): later runs no longer walk there only to read the fee again. Raising the limit lifts it.
 - "river gangster" (a dungeon) is no longer taken for a gang base because of its name.
 
+**JSON through Python's own library: orjson is gone**
+
+- Four advisories published in December 2026 (PYSEC-2026-4403 to 4406) cover every orjson release, with no
+  fix. Uncle Farmer now reads and writes JSON with Python's standard library, through the same one module
+  (jsonio): no native code of a third party left to patch, one dependency less. Measured on our data: the atlas
+  (2 MB, read once at start) in 35 ms instead of 15, an agent's answer in 59 µs instead of 20 - nothing a run
+  notices. Saved files keep their shape (one compact line, or two spaces a level) and their content (NaN
+  is written null, as before: an older version would refuse a file holding NaN).
+- The build still ships an `orjson` folder holding only a note: every release up to this one refuses an update
+  without it.
+
 **Sell the collection sells all of it**
 
 - Sell the collection now (and a trigger, a schedule or a script's bare `sell_collection`) went only to the
