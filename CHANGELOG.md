@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**No more spinning on a monster shooting at us while someone else kills it**
+
+- A monster attacking us from afar while another player (a teammate too) is about to kill it was picked, turned
+  down on the way as "about to be killed by someone else", and picked again at once because it attacks us: the
+  same monster about 16 times a second until it died, the character standing still under its shots (an
+  Assassin's night: 713 times). The bot now leaves it as about to die and fights another one. One attacking us
+  that nobody else is killing is always fought back, as before.
+
 **Gathering: the gang's areas used to the full, and nothing spent for nothing**
 
 - A gang's production area is now left through its Teleportation circle ("Return to Main mansion"). Its Action
