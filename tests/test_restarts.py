@@ -21,7 +21,7 @@ from test_runner import reconnecting, ReconnectLink
 from unclefarmer import paths, settings
 from unclefarmer.engine import activities, dungeon, restartnotice as notice, restarts, runner as R, script as S, takeback, xpcard
 from unclefarmer.engine.botparts.bag import BagMixin
-from unclefarmer.engine.botparts.base import GameLost, Stopped
+from unclefarmer.engine.botparts.base import GameLost, PausedUnread, Stopped
 from unclefarmer.engine.botparts.farming import FarmingMixin
 
 clock = _clock           # the fixture that moves the bot's clock by hand
@@ -764,7 +764,8 @@ def test_other_ways_of_saying_it_is_now(text: str) -> None:
     "Hero got 6 Yellow pearl", "The server is shutting down tomorrow.", "The server has now restarted",
     "The server is now restarted, thank you for your patience.", "The server is restarting soon.",
     "The server is restarting for maintenance on Thursday.", "The server is rebooting tonight for maintenance.",
-    "The server is shutting down for maintenance tomorrow"])
+    "The server is shutting down for maintenance tomorrow", "The server has been restarted now.",
+    "The server has restarted now, thanks for waiting", "Server restarted now! Have fun"])
 def test_not_now(text: str) -> None:
     assert not notice.shutting_down(text)
 
@@ -856,12 +857,19 @@ def test_the_last_line_read_only_after_a_short_restart_says_nothing(profiles: st
 
 
 def test_a_moments_cut_minutes_before_isnt_the_restart() -> None:
-    """The player's internet, four minutes before: the restart is still to come and still held for."""
+    """The player's internet, or a character taken back from elsewhere, minutes before: the restart is still
+    to come and still held for. Only a cut that began near its time, lasted and ended after it was it."""
     h = holding(DEC11 - 240)
-    restarts.came_through(as_bot(h), DEC11 - 250)
-    assert restarts.holding(as_bot(h)) == DEC11
-    restarts.came_through(as_bot(h), DEC11 - 900)                          # a long cut, a little early: that was it
-    assert restarts.holding(as_bot(h)) is None
+    b = as_bot(h)
+    restarts.came_through(b, DEC11 - 250)                                  # ten seconds
+    restarts.came_through(b, DEC11 - 290)                                  # 140 s from 5:55:10, back before 6:00
+    restarts.came_through(b, DEC11 - 600)                                  # taken back after six minutes
+    h.clock.now = DEC11 + 30
+    restarts.came_through(b, DEC11 + 10)                                   # 20 s around the time: a moment's
+    assert restarts.holding(b) == DEC11
+    h.clock.now = DEC11 + 500
+    restarts.came_through(b, DEC11 - 120)                                  # began a little early, back after
+    assert restarts.holding(b) is None
 
 
 def test_about_to_shut_down_doesnt_say_the_restart_twice() -> None:
@@ -889,6 +897,37 @@ def test_a_restart_from_the_menu_cancelled_in_the_chat(profiles: str) -> None:
     later(g, restarts.LOOK_EVERY)                                          # (the file still has it)
     assert restarts.next_at(as_bot(g)) is None
     assert "the server's restart is cancelled, the game says" in g.spoken
+
+
+def test_a_cancel_said_before_a_cut_and_read_after_it_still_counts(profiles: str) -> None:
+    g = chat_game(DEC11 - 1200)
+    heard(g, ("", FOUR, 0))
+    restarts.came_through(as_bot(g), g.clock.now - 5)                     # the player's internet, a moment
+    heard(g, ("", "The server restart at 6:00 am UTC has been cancelled.", 20))
+    assert restarts.next_at(as_bot(g)) is None
+
+
+def test_a_cancel_from_before_the_run_finds_the_files_time(profiles: str) -> None:
+    """The first look reads the file before the chat: a cancel line from before the run finds the time."""
+    restarts.keep("S1", 460, {460: DEC11}, set(), DEC11 - 7200)
+    g = Game(DEC11 - 1200)
+    g.texts, g.issued = {460: LONG}, {460: "Dec 10, 06:08:31, 2026"}
+    g.chat = [{"name": "", "text": "The server restart at 6:00 am UTC has been cancelled.", "age_ms": 60_000}]
+    restarts.look(as_bot(g))
+    assert restarts.next_at(as_bot(g)) is None
+
+
+def test_a_restart_cancelled_then_announced_again_by_another_character(profiles: str) -> None:
+    restarts.keep("S1", 460, {460: DEC11}, set(), DEC11 - 7200)
+    g = Game(DEC11 - 3 * 3600)
+    g.texts, g.issued = {460: LONG}, {460: "Dec 10, 06:08:31, 2026"}
+    restarts.look(as_bot(g))
+    heard(g, ("", "The server restart at 6:00 am UTC has been cancelled.", 0))
+    assert restarts.next_at(as_bot(g)) is None
+    restarts.keep("S1", 461, {461: DEC11}, set(), g.clock.now)            # another character read a new one
+    g.texts[461], g.issued[461] = LONG, "Dec 11, 04:00:00, 2026"
+    later(g, restarts.LOOK_EVERY)
+    assert restarts.next_at(as_bot(g)) == DEC11
 
 
 def test_a_chat_answer_that_isnt_one_is_nothing() -> None:
@@ -1126,9 +1165,22 @@ def test_the_write_offs_count_from_when_the_connection_was_found_closed(clock: C
     assert b.__dict__["skip_names"] == {} and "lost_at" not in b.__dict__
 
 
-def test_logged_back_in_at_once_the_restart_on_time_was_that(clock: Clock) -> None:
+def test_logged_back_in_with_no_outage_counts_the_cut_from_when_it_was_found(clock: Clock) -> None:
+    """A restart whose logins failed with no word of the server being away (no Outage): the cut is
+    judged from when the connection was found closed - a long one around the time was it, a moment's not."""
     b = Away(clock, 0)
-    restarts.state(as_bot(b)).heard_at = {clock.now - 20}
+    restarts.state(as_bot(b)).heard_at = {clock.now - 400}
     b.__dict__["lost_at"] = clock.now - 10
     b._server_back()
-    assert restarts.holding(as_bot(b)) is None and "lost_at" not in b.__dict__
+    assert restarts.holding(as_bot(b)) == clock.now - 400 and "lost_at" not in b.__dict__
+    b.__dict__["lost_at"] = clock.now - 420
+    b._server_back()
+    assert restarts.holding(as_bot(b)) is None
+
+
+def test_a_paused_read_marks_no_lost_connection(clock: Clock) -> None:
+    b = Away(clock, 600)
+    b._once = "pause"
+    with pytest.raises(PausedUnread):
+        b._read("mem self", good)
+    assert "lost_at" not in b.__dict__

@@ -31,7 +31,7 @@ CANCELLED = re.compile(r"\bcancel", re.I)
 _GOES = r"(?:shut(?:ting)?[ -]?down|re-?(?:boot|start)(?:ing)?)"
 _NOW = re.compile(r"\bservers?\b.*\b(?:"
                   r"about to\s+(?:be\s+)?%s\b|"
-                  r"(?:will\s+)?(?:be\s+)?(?:shut[ -]?down|re-?(?:boot|start)(?:ed)?)\s+now\b|"
+                  r"will\s+(?:be\s+)?(?:shut[ -]?down|re-?(?:boot|start)(?:ed)?)\s+now\b|"
                   r"is\s+now\s+(?:shutting[ -]?down|re-?(?:booting|starting))\b|"
                   r"is\s+(?:shutting[ -]?down|re-?(?:booting|starting))(?:\s+now)?\s*[.!]*\s*$)" % _GOES, re.I)
 MOVED = re.compile(r"\b(postponed|moved|rescheduled|changed)\b.*\bto\b", re.I)

@@ -424,10 +424,10 @@ class ReadingMixin(Parts):
                     self._server_back()
                 return r
             why = (r.get("error") if jsonio.is_object(r) else None) or "?"
-            if why.startswith(self.CONNECTION_CLOSED):
-                self.__dict__.setdefault("lost_at", self.clock.time())     # (for _server_back)
             if self._once == "pause" or (self._once and why.startswith(self.CONNECTION_GONE)):
                 raise PausedUnread(why)
+            if why.startswith(self.CONNECTION_CLOSED):
+                self.__dict__.setdefault("lost_at", self.clock.time())     # (for _server_back)
             taken = back is not None and back.out
             if ((why.startswith(self.CONNECTION_CLOSED) or (taken and why.startswith("noplayer: id 0 ")))
                     and next_reconnect == began + self.RECONNECT_GRACE):

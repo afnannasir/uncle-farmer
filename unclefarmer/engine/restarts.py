@@ -59,9 +59,9 @@ CHAT_NEAR = 3 * 3600.0      # an hour with no date, in the chat, is this close o
 HOLD = 300.0                # seconds before a restart with no sale, purchase, storehouse, market or transfer begun
 HOLD_STEP = 5.0             # ... looking this often whether it has come and gone
 WRITE_OFF = 120.0           # monsters written off this long before the server went away are tried again after
-LONG_CUT = 120.0            # a cut this long or longer may be a restart that came a little early ...
-EARLY = 60.0                # ... a shorter one is one only this close to its time
-PAST = 60.0                 # a restart whose time had gone by this long when a run first heard of it: over
+LONG_CUT = 120.0            # a cut shorter than this is no restart (the server is away 5 to 30 minutes)
+PAST = 60.0                 # a restart whose time had gone by this long when a run first heard of it: over (the
+                            # game cut 14 s after the hour: a run that reads it a minute after is past the restart)
 LIST, TEXT = [2], [5, 2]    # the commands of "announcement" and, before its number, of one announcement
 RETURN = 256                # the flags of a text's last entry, "return"
 
@@ -154,6 +154,8 @@ class State:
     heard_at: set[float] = field(default_factory=lambda: set[float]())    # restarts the chat told the time of (this run's)
     now_at: set[float] = field(default_factory=lambda: set[float]())      # ... and those it said were now ("about to")
     dropped_at: set[float] = field(default_factory=lambda: set[float]())  # ... and those it moved or cancelled
+    dropped_after: int = 0            # the newest announcement known then: a newer one may tell of them again
+    seen: int = 0                     # the newest announcement the file says was read
     put_off: set[float] = field(default_factory=lambda: set[float]())     # restarts the farm's trips were held for
     back_at: float = 0.0              # when the server last came back: the chat's lines from before tell nothing new
     found: Times = field(default_factory=lambda: dict[int, float]())      # this run's own findings, file or no file
@@ -202,12 +204,16 @@ def expected(b: Bot) -> bool:
 
 
 def came_through(b: Bot, since: float | None = None) -> None:
-    """The server went away (at `since`) and is back: an announced restart whose time had come was that -
-    up to TELL[-1] early for a cut as long as a restart's, but only once its time has all but come for a
-    moment's (the player's internet, minutes before: the restart is still to come)."""
+    """The server went away (at `since`) and is back: an announced restart whose time had come was that.
+    A restart keeps the server away for minutes (5 to 30) from its time on, so a cut is one only when it
+    lasted LONG_CUT, began no more than TELL[-1] before the time and ended after it: a moment's (the
+    player's internet, a character taken back from elsewhere), one that began well before or one over
+    before the time leaves the restart still to come."""
     now, st = b.clock.time(), state(b)
-    early = TELL[-1] if since is None or now - since >= LONG_CUT else EARLY
-    st.over.update(at for at in _ats(st) if at - early <= now)
+    if since is None:
+        st.over.update(at for at in _ats(st) if at - TELL[-1] <= now)
+    elif now - since >= LONG_CUT:
+        st.over.update(at for at in _ats(st) if since >= at - TELL[-1] and at <= now)
     st.back_at = now
 
 
@@ -266,14 +272,21 @@ def hold(b: Bot, job: str) -> None:
 def _refresh(b: Bot) -> None:
     """Outside a farm (a tool, a trigger, a script) nothing looks at the announcements: the restarts known
     for this server (the file, as a farm or another character of ours read them) and the chat's lines."""
+    _load(b)
+    if int(getattr(b, "agent_version", 0) or 0) >= AGENT:
+        hear(b)
+
+
+def _load(b: Bot) -> int | None:
+    """The restarts the file knows for this server, into the run's: the newest announcement read, None
+    when the server (or an agent that can tell) isn't known. First, before the chat's lines are heard:
+    a line moving or cancelling one must find it there."""
     if int(getattr(b, "agent_version", 0) or 0) < AGENT:
-        return
+        return None
     st = state(b)
     if not st.server:
         st.server = settings.profile_server(getattr(b, "profile_key", None) or "") or server_name(b.a)
-    if st.server:
-        _know(st, b.clock.time())
-    hear(b)
+    return _know(st, b.clock.time()) if st.server else None
 
 
 def forget_write_offs(b: Bot, since: float) -> None:
@@ -300,20 +313,20 @@ def hour(at: float) -> str:
 def look(b: Bot) -> bool:
     """Between fights: the announcements looked at, a new one read. True when the menu was opened."""
     st, now = state(b), b.clock.time()
+    loaded, seen = False, None
     if now >= st.next_hear:
         st.next_hear = now + HEAR_EVERY
+        if st.chat is None:            # (the file first: a line from before the run may move or cancel its time)
+            loaded, seen = True, _load(b)
         hear(b)
         _tell(b, st)
     if now < st.next_look:
         return False
     st.next_look = now + LOOK_EVERY
-    if int(getattr(b, "agent_version", 0) or 0) < AGENT:
+    if not loaded:
+        seen = _load(b)
+    if seen is None:
         return False
-    if not st.server:
-        st.server = settings.profile_server(getattr(b, "profile_key", None) or "") or server_name(b.a)
-        if not st.server:
-            return False
-    seen = _know(st, now)
     newest, opened = _newest(b), False
     if newest > max(seen, st.done) and not getattr(b, "in_instance", False):
         if b.attackers():
@@ -334,6 +347,9 @@ def _know(st: State, now: float) -> int:
     # one first known when its time had gone by - a run started after the restart, the file read by a
     # tool: the run can read the game, so it came and went (a cut it was there for is came_through's)
     st.over.update(at for at in st.times.values() if at not in before and at + PAST <= now)
+    # one the chat moved or cancelled, told of again by an announcement read since (by another character)
+    st.dropped_at -= {at for n, at in st.times.items() if n > st.dropped_after}
+    st.seen = seen
     return seen
 
 
@@ -378,10 +394,10 @@ def _heard(b: Bot, st: State, line: str, when: float, first: bool = False) -> No
     agent keeps through a restart: a restart they tell of whose time has gone by is over by now (the
     run can read the game), and "about to shut down" among them is long past."""
     now = b.clock.time()
-    if when < st.back_at:
-        return                         # said before a cut the run has come through (read only after it)
     if notice.shutting_down(line):
-        if not first and when + LATE > now:     # (read only after the server came back: says nothing now)
+        # (read only after the server came back - after a cut the run came through, or in a new run's first
+        # reading of the lines from before it - it says nothing now)
+        if not first and when >= st.back_at and when + LATE > now:
             st.now_at.add(when)
         return
     at = notice.restart_in(line, when, CHAT_NEAR)
@@ -389,14 +405,20 @@ def _heard(b: Bot, st: State, line: str, when: float, first: bool = False) -> No
         if at + (PAST if first else LATE) <= now:
             return                     # a restart that has come and gone
         if notice.MOVED.search(line):  # "postponed to 8:00 am": the time it had before is no more
-            st.dropped_at |= {t for t in _ats(st) if t != at and abs(t - at) <= SAME and t not in st.over}
+            _drop(st, {t for t in _ats(st) if t != at and abs(t - at) <= SAME and t not in st.over})
         st.heard_at.add(at)
         st.dropped_at.discard(at)
     elif notice.cancels(line):
         pending = {t for t in _ats(st) if t + LATE > now and t not in st.over}
         if pending:
-            st.dropped_at |= pending
+            _drop(st, pending)
             b.log(_("the server's restart is cancelled, the game says"), speak=True)
+
+
+def _drop(st: State, times: set[float]) -> None:
+    """Restarts the chat has moved or cancelled, until an announcement newer than any known now tells of them."""
+    st.dropped_at |= times
+    st.dropped_after = max(st.dropped_after, st.seen, st.done, max(st.times, default=0))
 
 
 def _tell(b: Bot, st: State) -> None:
