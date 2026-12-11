@@ -745,7 +745,7 @@ def test_outside_a_refused_place_is_remembered_and_the_next_one_is_used(market: 
     g = Game(map_id=1041, vitality=4)
     buyer(g, [("Milkfish", 670)])
     monkeypatch.setattr(gathering.beasts, "off", stand_in(gathering.beasts.off, lambda b: None))
-    refusing = (1561, (15, 397))
+    refusing = (1561, (186, 205))                  # the nearer of the two alike: the one tried first
     real_travel = g.travel
 
     def travel(mid: int, cell: tuple[float, float] | None=None):
@@ -755,10 +755,10 @@ def test_outside_a_refused_place_is_remembered_and_the_next_one_is_used(market: 
     cfg = dict(gathering.DEFAULTS, gang=False, known_places=False,
                places=[own(x=15, y=397, name="south shore"), own(name="north bank")])
     notes = gathering.run(as_bot(g), cfg)
-    assert [t for t in g.travelled if t[0] == 1561] == [refusing, (1561, (186, 205))]
-    key = gathering.place_key(own(x=15, y=397))
+    assert [t for t in g.travelled if t[0] == 1561] == [refusing, (1561, (15, 397))]
+    key = gathering.place_key(own())
     assert cfg["refused"][key] == 3 and g.saved            # remembered for rank 3, in the profile
-    assert "gathered at north bank" in notes and g.bag["Milkfish"] == 0
+    assert "gathered at south shore" in notes and g.bag["Milkfish"] == 0
 
 
 def test_outside_a_full_bag_is_sold_and_it_comes_back(market: None, monkeypatch: pytest.MonkeyPatch) -> None:

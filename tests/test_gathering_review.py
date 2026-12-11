@@ -8,6 +8,7 @@ inside an area, and the area's own way out: its Teleportation circle."""
 
 from __future__ import annotations
 
+import math
 import threading
 from typing import Any
 
@@ -582,6 +583,31 @@ def test_herb_places_shown_by_a_player_go_by_their_level() -> None:
     assert (gathering.choose(found, 88, 3, _cfg()) or {}).get("map") == 1661
     fishing = {(p["map"], p["x"], p["y"]): p["level"] for p in gathering.places(_cfg(), "Fishing") if p["map"] == 1501}
     assert fishing == {(1501, 594, 30): 30, (1501, 9, 31): 30}  # the level-30 lake, by Giant rock and by Tulip
+
+
+def test_among_places_alike_the_nearest_from_where_we_stand_is_taken() -> None:
+    alike = [dict(own(map=1701, x=21, y=34), source="known", level=30, label="by No. 2"),
+             dict(own(map=1701, x=379, y=34), source="known", level=30, label="by No. 3"),
+             dict(own(map=1701, x=34, y=236), source="known", level=30, label="by No. 1"),
+             dict(own(map=1561), source="known", level=20, label="lower")]
+    costs = {"by No. 2": 900.0, "by No. 3": 120.0, "by No. 1": 400.0, "lower": 1.0}
+
+    def trip(p: dict[str, Any]) -> float:
+        return costs[p["label"]]
+    assert (gathering.choose(alike, 30, 3, _cfg(), trip) or {}).get("label") == "by No. 3"
+    assert (gathering.choose(alike, 30, 3, _cfg()) or {}).get("label") == "by No. 2"      # no trip: the list's order
+    costs["by No. 3"] = math.inf                                                          # no way there: the next
+    assert (gathering.choose(alike, 30, 3, _cfg(), trip) or {}).get("label") == "by No. 1"
+
+
+def test_the_trip_cost_is_the_travel_plans_from_where_we_stand() -> None:
+    g = Game(map_id=1041)
+    g.x, g.y = 252.0, 187.0                                   # Giant rock City's square
+    cost = gathering.trip_cost(as_bot(g))
+    by_grc = cost(dict(own(map=1501, x=594, y=30)))
+    by_tulip = cost(dict(own(map=1501, x=9, y=31)))
+    assert by_grc < by_tulip < math.inf
+    assert cost(dict(own(map=999999, x=1, y=1))) == math.inf  # a map with no way to it
 
 
 # ---------------------------------------------------------------------------------------- the way out

@@ -203,14 +203,16 @@
    "map": 1702,
    "x": 62,
    "y": 37,
-   "casts": 73
+   "casts": 73,
+   "level": null
   },
   {
    "skill": "Mining",
    "map": 1702,
    "x": 74,
    "y": 79,
-   "casts": 72
+   "casts": 72,
+   "level": null
   },
   {
    "skill": "Mining",
@@ -268,7 +270,7 @@
    "map": 1703,
    "x": 39,
    "y": 51,
-   "level": 30,
+   "level": null,
    "shown": true
   },
   {
@@ -276,28 +278,32 @@
    "map": 1701,
    "x": 21,
    "y": 34,
-   "shown": true
+   "shown": true,
+   "level": 30
   },
   {
    "skill": "Mining",
    "map": 1701,
    "x": 379,
    "y": 34,
-   "shown": true
+   "shown": true,
+   "level": 30
   },
   {
    "skill": "Mining",
    "map": 1701,
    "x": 34,
    "y": 236,
-   "shown": true
+   "shown": true,
+   "level": 30
   },
   {
    "skill": "Mining",
    "map": 1701,
    "x": 200,
    "y": 34,
-   "shown": true
+   "shown": true,
+   "level": 30
   }
  ]
 }

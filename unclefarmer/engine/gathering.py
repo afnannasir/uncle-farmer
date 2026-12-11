@@ -35,7 +35,7 @@ import datetime as dt
 import math
 import os
 import re
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -242,16 +242,46 @@ def usable(p: dict[str, Any], level: int | None, rank: int | None, cfg: dict[str
 
 
 def choose(found: list[dict[str, Any]], level: int | None, rank: int | None,
-           cfg: dict[str, Any]) -> dict[str, Any] | None:
+           cfg: dict[str, Any], trip: Callable[[dict[str, Any]], float] | None = None) -> dict[str, Any] | None:
     """The place to gather at: the one the player named, else the highest-level area the
-    character can take, the player's own before the known ones."""
+    character can take, the player's own before the known ones, and among those alike the
+    shortest trip (trip: its cost from where we stand) - a lake or a mine has a place by each way
+    in from a town, and the one by the town we are in is the one to take."""
     want = (cfg.get("place") or "").strip().lower()
     if want:
         named = [p for p in found if p["label"].lower() == want]
         if named:
             return named[0] if usable(named[0], level, rank, cfg) or named[0]["source"] == "mine" else None
     ok = [p for p in found if usable(p, level, rank, cfg)]
-    return max(ok, key=lambda p: (p.get("level") or 0, p["source"] == "mine"), default=None)
+    if not ok:
+        return None
+
+    def rank_of(p: dict[str, Any]) -> tuple[int, bool]:
+        return p.get("level") or 0, p["source"] == "mine"
+    best = max(rank_of(p) for p in ok)
+    alike = [p for p in ok if rank_of(p) == best]
+    if trip is None or len(alike) == 1:
+        return alike[0]
+    return min(alike, key=trip)            # (min keeps the list's order on a tie)
+
+
+def trip_cost(b: Bot) -> Callable[[dict[str, Any]], float]:
+    """A place's trip cost from where we stand (travel.plan's), math.inf when no way is found."""
+    mid = b.map_id()
+    me = b.me()
+    here = (float(me.get("x", 0)), float(me.get("y", 0)))
+    seen: dict[str, float] = {}
+
+    def cost(p: dict[str, Any]) -> float:
+        key = place_key(p)
+        if key not in seen:
+            try:
+                legs, c = travel.plan(mid, here, int(p["map"]), (int(p["x"]), int(p["y"])), with_cost=True)
+                seen[key] = float(c) if legs and c is not None else math.inf
+            except (KeyError, ValueError, IndexError, TypeError):
+                seen[key] = math.inf
+        return seen[key]
+    return cost
 
 
 def refuse(b: Bot, cfg: dict[str, Any], p: dict[str, Any], rank: int | None) -> None:
@@ -1009,7 +1039,7 @@ def check(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: int 
         b.close_dialogs()
     if cfg.get("outside", True):
         found = places(cfg, skill)
-        p = choose(found, level, rank, cfg)
+        p = choose(found, level, rank, cfg, trip_cost(b))
         notes.append(_("outside: {place} (area level {level})", place=p["label"], level=p.get("level") or "?")
                      if p else _("outside: no place for this character - add one where you stand"))
     if cfg.get("store"):
@@ -1303,7 +1333,7 @@ def _outside(b: Bot, cfg: dict[str, Any], skill: str, rank: int | None, level: i
         b.check()
         if end_at is not None and b.clock.time() >= end_at:
             return "time"
-        p = choose([q for q in places(cfg, skill) if place_key(q) not in unreachable], level, rank, cfg)
+        p = choose([q for q in places(cfg, skill) if place_key(q) not in unreachable], level, rank, cfg, trip_cost(b))
         if p is None:
             msg = _("no outside place to gather at for this character - stand on one and add it in "
                     "Tools, Gathering")
