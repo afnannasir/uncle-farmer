@@ -127,7 +127,8 @@ def base_gang(b: Bot) -> str | None:
 
 
 def same_name(one: str | None, other: str | None) -> bool:
-    return bool(one and other) and str(one).strip().lower() == str(other).strip().lower()
+    """The same gang: case and spaces aside (as the lists' names are matched, and the map's has them as is)."""
+    return bool(one and other) and " ".join(str(one).split()).lower() == " ".join(str(other).split()).lower()
 
 
 def _own_path() -> str:
@@ -261,7 +262,7 @@ def _wait_gang_list(b: Bot, previous: object) -> tuple[dict[str, Any] | None, bo
 
 def _pick_gang(b: Bot, gang: str) -> bool:
     """Look for the exact gang in each page, never its members or application entries."""
-    name = re.escape(gang.strip())
+    name = r"\s+".join(re.escape(word) for word in gang.split())     # (spaces as same_name: any run of them)
     numbered = rf"(?i)^\s*(?:\d+\s*;\s*)?{name}\s*;\s*level\s+\d+\s*$"    # all gangs "1;X; level 5", allied "X; level 5"
     plain = rf"(?i)^\s*{name}\s*$"
     previous = None
@@ -300,13 +301,20 @@ def pick_at_entrance(b: Bot, gang: str) -> bool:
     has it."""
     b.log(_("looking for the gang {gang} at the Gang Entrance", gang=gang))
     top: dict[str, Any] = b.dialog().get("top") or {}
-    listings = [pattern for pattern in GANG_LISTS if b.find_entry(top, pattern) is not None]
+    # a gang the allied list didn't have this run isn't looked for there again (a second walk to the
+    # Gang Entrance each time, for every gang that isn't an ally)
+    not_allied: set[str] = b.__dict__.setdefault("not_allied", set())
+    key = " ".join(gang.split()).lower()
+    listings = [pattern for pattern in GANG_LISTS if b.find_entry(top, pattern) is not None
+                and not (pattern == GANG_LISTS[0] and key in not_allied)]
     for index, listing in enumerate(listings):
         if index:
             b.close_dialogs()
             town.visit(b, "gang_entrance")
         if b.choose(listing) is not None and _pick_gang(b, gang):
             return True
+        if listing == GANG_LISTS[0]:
+            not_allied.add(key)
     b.close_dialogs()
     b.log(_("the Gang Entrance lists no gang called {gang}", gang=gang), speak=True)
     return False

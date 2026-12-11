@@ -514,7 +514,8 @@ def _into_gang(b: Bot, gang: str) -> None:
     if not crafting.pick_at_entrance(b, gang):
         raise Stopped(_("the Gang Entrance lists no gang called {gang}", gang=gang))
     d = None if b.map_id() != mid else b.wait_dialog(2.0)
-    for hall in (r"(?i)outer\s+hall", r"(?i)^\s*enter\b"):    # (never "inner hall": the Gang Entrance's is ours)
+    # (never "inner hall": the Gang Entrance's is ours)
+    for hall in (r"(?i)outer\s+hall", r"(?i)^\s*enter\b(?!.*\binner\b)"):
         if d and d.get("top") and b.find_entry(d["top"], hall) is not None:
             b.choose(hall)
             break

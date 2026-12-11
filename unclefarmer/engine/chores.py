@@ -510,8 +510,8 @@ def _into_start_base(b: Bot, gang: str | None) -> bool:
     there to craft, fish, mine or garden) by its name at the Gang Entrance, our own by our way in.
     Our own gang not known yet: ours first, and the named one when ours turns out to be another."""
     mine = crafting.own_gang(b)
-    if gang and mine and not crafting.same_name(gang, mine):
-        return crafting.enter_gang(b, gang)
+    if gang and ((mine and not crafting.same_name(gang, mine)) or crafting.is_gangless(b)):
+        return crafting.enter_gang(b, gang)    # (a character in no gang has no way in of its own)
     if not crafting.enter_gang(b):
         return False
     here = crafting.base_gang(b)
@@ -527,8 +527,13 @@ def back_to_gang_base(b: Bot, mid: int, cell: tuple[int, int], name: str | None)
     another gang's outer hall. True when this was that case, however it went (what went wrong is
     said, and the character stays where it is); False for any other place, which the ordinary trip
     handles. name: the base's name when the run started, so another gang's is not taken for it."""
-    if not crafting.gang_map(mid) or (b.map_id() == mid and crafting.reachable_cell(b, cell)):
+    if not crafting.gang_map(mid):
         return False
+    if b.map_id() == mid and crafting.reachable_cell(b, cell):
+        # the same map is the same style of base only: the start's gang, when its name tells, must be this one
+        start, here = crafting.camp_gang(name), crafting.base_gang(b)
+        if not (start and here) or crafting.same_name(start, here):
+            return False
     b.log(_("going back to where the run started in the gang's base"))
     try:
         if _in_the_hall(mid, cell):

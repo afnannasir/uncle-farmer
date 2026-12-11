@@ -482,6 +482,24 @@ def test_our_way_in_tells_our_gang_and_an_allys_base_isnt_taken_for_ours(profile
     assert b.chosen == ["Enter the Outer hall of the gang"] and g.camp == "Some"
 
 
+def test_names_match_whatever_the_case_and_spaces() -> None:
+    assert crafting.same_name("Storm  Riders ", "storm riders") and not crafting.same_name("Storm", "StormRiders")
+    assert not crafting.same_name(None, "X") and not crafting.same_name("", "")
+
+
+def test_a_gang_the_allied_list_hasnt_isnt_looked_for_there_again() -> None:
+    pages = [(gang_listing(1, target="Iron Wolves"), "p1"),
+             ([[entry("Enter the Outer hall of the gang")]], "gang")]
+    g = FakeGame(pages)
+    b = FB(g)
+    assert crafting.enter_gang(as_bot(b), "Iron Wolves") is True
+    assert b.chosen[:2] == ["Allied gangs", "all gangs"]
+    g.map, g.camp, g.screen_idx = 1041, g.own, -1
+    b.chosen.clear()
+    assert crafting.enter_gang(as_bot(b), "iron  wolves") is True
+    assert b.chosen[0] == "all gangs"                                     # straight to the long list this time
+
+
 def test_already_in_the_named_gangs_base_it_stays() -> None:
     g = FakeGame([])
     g.map, g.camp, g.pos = 4004, "Friendly", {"x": 41.0, "y": 85.0}

@@ -1099,7 +1099,7 @@ Some tools can use craftsmen from your own gang, another gang, or the nearest ci
 
 When using another gang's craftsmen, enter that gang's name. The bot looks for it in the Gang Entrance's **Allied gangs** list first, then in **All gangs**. "My own gang's" always means your gang: started in an ally's base, the bot goes to your own gang's craftsmen. The bot knows whose base it stands in by the base's name ("Disorder Guild encampment").
 
-A run started in a gang base's outer hall, yours, an ally's or another gang's, comes back to it at its end by that gang's name; one started in your gang's inner hall comes back by your own way in (other gangs' inner halls are for their members only).
+A run started in an ally's or another gang's outer hall comes back to it at its end by that gang's name (the first time, before the bot knows your own gang, it may go into your gang's base first and on from there); one started in your own gang's base, either hall, comes back by your own way in (other gangs' inner halls are for their members only).
 
 All tools respect your arnebia reserve. They will not spend money that you have set aside.
 

@@ -218,6 +218,9 @@ class Ally(Game):
         self.went: list[str | None] = []
         self.profile_key = "Hero--S1--1"
 
+    def me(self) -> dict[str, Any]:
+        return {"side": 1018}                          # in a gang
+
 
 @pytest.fixture
 def ally(monkeypatch: pytest.MonkeyPatch, outside: list[int], tmp_path: Any) -> None:
@@ -251,6 +254,26 @@ def test_back_to_our_own_outer_hall_by_our_way(ally: None) -> None:
     g = Ally()
     assert chores.back_to_gang_base(as_bot(g), BASE, START, "Our Guild encampment") is True
     assert g.went == [None] and g.trips == [(BASE, START)]
+
+
+def test_our_base_of_the_same_style_isnt_taken_for_the_allys(ally: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Disorder and StormRiders are both map 4001: back in our own base of that style, the start cell can be
+    walked to - but it is the ally's base the run started in."""
+    monkeypatch.setattr(crafting, "reachable_cell", returning(True))
+    g = Ally()
+    g.name = "Our Guild encampment"
+    assert chores.back_to_gang_base(as_bot(g), BASE, START, "Disorder Guild encampment") is True
+    assert "Disorder" in g.went and g.trips == [(BASE, START)]
+    g2 = Ally()
+    g2.name = "Disorder Guild encampment"                                    # the ally's own base: an ordinary walk
+    assert chores.back_to_gang_base(as_bot(g2), BASE, START, "Disorder Guild encampment") is False
+
+
+def test_a_character_in_no_gang_goes_back_by_the_bases_name(ally: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(crafting, "is_gangless", returning(True))
+    g = Ally()
+    assert chores.back_to_gang_base(as_bot(g), BASE, START, "Disorder Guild encampment") is True
+    assert g.went == ["Disorder"] and g.trips == [(BASE, START)]
 
 
 def test_a_gang_no_list_has_any_more_leaves_it_where_it_is(ally: None) -> None:

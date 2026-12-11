@@ -6,7 +6,9 @@
 
 - A run started in an ally's or another gang's outer hall (to craft, fish, mine or garden there) comes back to
   it by the gang's name at the Gang Entrance. It used to go through "Enter the Outer hall of the gang", which
-  is always our own gang's, and then stop there ("led to ..., not ... - staying here").
+  is always our own gang's, and then stop there ("led to ..., not ... - staying here"); back in our own base
+  of the same style (two gangs may share one), it took that for the start. A character in no gang goes back
+  by the name too.
 - The bot knows which gang's base it stands in from the base's name ("Disorder Guild encampment": the map
   number is only the base's style, which two gangs may share) and learns the character's own gang. "My own
   gang's" in the crafting tools now means ours, not the ally's base we happen to stand in (arnebia went at the ally's
