@@ -170,6 +170,8 @@ class Parts:
     said_no_hearth: bool
     fleeing: bool               # _flee is under way: no second flee from inside it (may_flee)
     skills_blocked: bool        # healing in town after a flee: the game takes no skill there (red potions heal)
+    heal_up_to: float | None    # healing up out of town after a flee: heal_now heals up to this
+    _zone_map: tuple[int, float]  # (map, when read) for skills_off
     away_reason: str | None     # why we left the farm's map ourselves (the bag trip), for the way back
     started: float
     resumed_at: float

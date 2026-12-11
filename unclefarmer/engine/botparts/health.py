@@ -283,10 +283,23 @@ class HealthMixin(Parts):
         x, y = me.get("x"), me.get("y")
         if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
             return False
+        now = self.clock.time()
+        seen: tuple[int, float] | None = getattr(self, "_zone_map", None)
+        if seen is None or now - seen[1] >= self.ZONE_MAP_EVERY:
+            seen = (self.map_id(), now)   # (look_after runs many times a second: one map read every few)
+            self._zone_map = seen
+        mid = seen[0]
         try:
-            return atlas.in_safe_zone(self.map_id(), x, y)
+            if atlas.kind(mid) in self.ZONE_KINDS_UNSURE:
+                return False              # a whole instance or arena marked safe: not checked in the game
+            return atlas.in_safe_zone(mid, x, y)
         except (KeyError, ValueError, TypeError):
             return False
+
+    ZONE_MAP_EVERY = 2.0      # seconds between two map reads for skills_off
+    # map kinds whose safe-zone rows aren't counted on: some mark a whole instance or arena safe, monsters and
+    # all (land of ice and snow, Competing Square), and the game hasn't been seen refusing skills there
+    ZONE_KINDS_UNSURE = ("instance", "dungeon", "dungeon?", "arena", "event", "secret_room", "wedding")
 
     def heal_with_skill(self, me: dict[str, Any], share: float, now: float) -> bool:
         """A class with its own quick heal (Sorceress, Priest) heals with it (the skill picker in
@@ -752,7 +765,9 @@ class HealthMixin(Parts):
 
         # Keep HP near full: drink as soon as one potion's worth is missing (potion_plan), as
         # often as the potion's cooldown allows.
-        healer = self.heal_with_skill(me, share, now) and not self.skills_off(me)   # (no skill heals in a safe zone)
+        # (heal_with_skill says no in a safe zone too; asked here as well, cheaply, so the rule stands
+        # whatever heal_with_skill is - skills_off reads the map once every few seconds)
+        healer = self.heal_with_skill(me, share, now) and not self.skills_off(me)
         self.support_between_fights(me, now)
         self._hp_potion(hp, top, share, now, healer)
         self._mp_potion(me, now)

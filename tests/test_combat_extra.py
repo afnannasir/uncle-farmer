@@ -610,6 +610,10 @@ def test_own_heal_mark_is_heal_now_s(clock: Clock) -> None:
     s.b.resting = True
     s.b.p["rest_until"] = 90
     assert s.own_heal_mark() == 91.0                                  # a rest waits for this much HP
+    s.b.heal_up_to = 95.0                                            # healing up out of town after a flee
+    assert s.own_heal_mark() == 95.0
+    assert s.heal_now({"hp": 92, "maxhp": 100}, clock.now) is not None
+    s.b.heal_up_to = None
     s.b.p["heal_with_skill"] = False
     assert s.own_heal_mark() is None                                  # the player heals us with potions
 

@@ -8,8 +8,9 @@
   waited for 50% (its heal skill does the rest), and the game takes no skill in a town. Three such flees in half
   an hour ended the run as "this map is too hard". A healer now walks out of the safe zone, as an Elf does to cast
   a teleport, and heals there with its skill up to 90%; with no MP, attacked, or no way out near enough, its red
-  potions heal as anyone's do. Anywhere in a safe zone (cities, villages, the strips by exits: the game's own map
-  table), the bot now knows no skill works: red potions aren't held back for a heal skill and no skill is pressed.
+  potions heal as anyone's do, back in town. It doesn't walk out with monsters near, and goes back into town if
+  attacked. In a city, a village or the strips by a map's exits (the game's own map table), the bot now knows no
+  skill works: red potions aren't held back for a heal skill and no heal, buff or dispel is pressed between fights.
 - Following a player, a healer whose own heal is due (under its "heal below" mark) heals a teammate first only
   when the teammate is worse off. A teammate whose HP never moves at all, in a fight too, is a reading the game
   doesn't refresh: after five such heals the teammate heals rest five minutes (a player's Priest healed a leader

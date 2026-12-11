@@ -664,24 +664,31 @@ class FarmingMixin(Parts):
         """A healer out of the safe zone, healing with its skill up to FLEE_HEALED (a rest's mark, so
         heal_now keeps going past heal_below). True when healed; False to fall back on red potions."""
         sb = getattr(self, "skillbook", None)
-        if sb is None or sb.own_heal_mark() is None:
-            return False                  # no skill heals us
+        if sb is None or sb.own_heal_mark() is None or getattr(self, "walk_only", False):
+            return False                  # no skill heals us (a Swift beast's ride turns them off)
         mid = self.map_id()
         me = self.look_after()
         if 100.0 * me.get("hp", 0) / (me.get("maxhp") or 1) >= self.FLEE_HEALED:
             return True
-        spot = travel.cast_spot(mid, (float(me.get("x", 0)), float(me.get("y", 0))))
+        x, y = me.get("x"), me.get("y")
+        if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+            return False                  # where we stand isn't known: nowhere to walk out from
+        home = (float(x), float(y))
+        spot = travel.cast_spot(mid, home)
         if spot is None or spot[0] > self.HEAL_WALK_MOST:
             return False
+        cell = (float(spot[1][0]), float(spot[1][1]))
         if spot[0]:
+            if self._danger_near(cell):
+                return False              # low on HP: not out among monsters - potions in town instead
             healer: dict[str, Any] = sb.healer() or {}
             self.log(_("walking out of the safe zone to heal with {skill}", skill=str(healer.get("name", ""))))
-            self.walk_to((float(spot[1][0]), float(spot[1][1])))
+            self.walk_to(cell)
             me = self.me()
             if self.map_id() != mid or atlas.in_safe_zone(mid, me.get("x", 0), me.get("y", 0)):
                 return False
-        was = getattr(self, "resting", False)
-        self.resting = True               # heal_now heals up to rest_until, not only under heal_below
+        self.heal_up_to = float(self.FLEE_HEALED)   # heal_now heals up to this, past heal_below and rest_until
+        healed = False
         try:
             end = self.clock.time() + self.FLEE_HEAL_MOST
             best, best_at = -1.0, self.clock.time()
@@ -689,16 +696,29 @@ class FarmingMixin(Parts):
                 me = self.look_after()
                 share = 100.0 * me.get("hp", 0) / (me.get("maxhp") or 1)
                 if share >= self.FLEE_HEALED:
+                    healed = True
                     return True
                 now = self.clock.time()
                 if share > best:
                     best, best_at = share, now
                 if self.attackers() or now - best_at >= self.HEAL_STALL:
-                    return False          # attacked, or no HP coming back (no MP): potions
+                    break                 # attacked, or no HP coming back (no MP): potions, in town
                 self.sleep(0.5)
             return False
         finally:
-            self.resting = was
+            self.heal_up_to = None
+            if not healed and spot[0] and not self.stop_event.is_set() and self.map_id() == mid:
+                self.walk_to(home)        # back into the safe zone: nothing attacks the potion wait there
+
+    HEAL_CLEAR = 20.0         # tiles round the walk-out spot that must be free of monsters
+
+    def _danger_near(self, cell: tuple[float, float]) -> bool:
+        """A living monster within HEAL_CLEAR tiles of cell (a town's NPCs and guards aren't monsters)."""
+        snap = self.snap()
+        return any(e.get("kind") == "monster" and (e.get("hp") or 0) > 0 and (e.get("maxhp") or 0) > 1
+                   and (e.get("maxhp") or 0) < 20_000_000
+                   and math.hypot(e.get("x", 0) - cell[0], e.get("y", 0) - cell[1]) <= self.HEAL_CLEAR
+                   for e in snap.get("entities", []))
 
     def _patrol_cell(self, snap: dict[str, Any], map_id: int, area: Sequence[float] | None,
                      avoid: list[tuple[float, float, float, float]], loop: list[tuple[int, int]] | None,

@@ -1868,7 +1868,8 @@ class SkillBook:
         mark = float(self.b.p.get("heal_below", 85))
         if getattr(self.b, "resting", False):
             mark = max(mark, float(self.b.p.get("rest_until", 90)) + 1)
-        return mark
+        up_to: float | None = getattr(self.b, "heal_up_to", None)
+        return max(mark, up_to) if up_to else mark
 
     def heal_now(self, me: dict[str, Any], now: float) -> Press | str | None:
         """(key, name) of our quick heal when HP is under the profile's heal_below, "wait" while
@@ -1879,6 +1880,9 @@ class SkillBook:
         mark = self.b.p.get("heal_below", 85)
         if getattr(self.b, "resting", False):
             mark = max(mark, self.b.p.get("rest_until", 90) + 1)   # a rest waits for this much HP
+        up_to: float | None = getattr(self.b, "heal_up_to", None)
+        if up_to:
+            mark = max(mark, up_to)                                # healing up out of town after a flee
         if hp_pct(me) >= mark or not self.allowed(h, self.low_hp(me)):
             return None
         if self.gcd_wait(now):
