@@ -379,9 +379,9 @@ def test_add_up_merges_combat_and_keeps_the_biggest_hit() -> None:
     assert got["last_kill"]["name"] == "Bear"
 
 
-def test_report_shows_combat_or_null() -> None:
+def test_report_shows_combat_or_none() -> None:
     r: dict[str, Any] = {"minutes": 10, "kills": 1, "deaths": 0, "combat": None}
-    assert "Damage data: null" in stats.report(r, "Idle")
+    assert "Damage data: none" in stats.report(r, "Idle")
     r["combat"] = {"given": {"hits": 2, "misses": 1, "crits": 1, "breaks": 0, "normals": 1,
                              "damage": 1500, "best": {"damage": 1000, "kind": "crit",
                                                       "skill": "Aimed Shot",
@@ -410,11 +410,15 @@ def test_report_shows_combat_or_null() -> None:
     assert "Best hit: 1,000 (critical) with Aimed Shot on Wolf" in text
     assert "Best normal hit: 500 (normal)" in text
     assert "Last critical hit: 1,000 (critical)" in text
-    assert "Last defence break: null" in text
+    assert "Last defence break: no hit" in text
     assert "Monster hits: 1 hits (1 critical, 0 defence breaks, 0 normal), 0 misses" in text
     assert "Worst hit received: 300 (critical) with Fire Needles from cactus" in text
     assert "cactus: 300 damage (1 hits, 1 critical, 0 defence breaks)" in text
     assert "Last monster killed: Wolf" in text
+    r["combat"]["last_kill"] = {}
+    text = stats.report(r, "Wolves")
+    assert "Last monster killed: none" in text
+    assert "null" not in text
 
 
 # ---------------------------------------------------------------- what the run was doing

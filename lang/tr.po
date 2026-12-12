@@ -2057,7 +2057,7 @@ msgstr "Çoğalt (&U)"
 msgid "Daily chores"
 msgstr "Günlük işler"
 
-msgid "Damage data: null (no hit data for this run)"
+msgid "Damage data: none (no hit data for this run)"
 msgstr "Hasar verisi: yok (bu çalışma için vuruş verisi yok)"
 
 msgid "Damage given: {dmg} ({hits} hits, {misses} misses)"
@@ -8665,6 +8665,9 @@ msgid ""
 "no hearthstone on a key or in the bag - a fight that goes badly is fought on"
 msgstr "tuşta ya da çantada Kalp taşı yok - kötü giden dövüşe devam edilecek"
 
+msgid "no hit"
+msgstr "vuruş yok"
+
 msgid "no kill for {n} minutes"
 msgstr "{n} dakikadır öldürme yok"
 
@@ -12653,6 +12656,9 @@ msgstr "{w} x {h} kare, {n} çıkış."
 
 #~ msgid "Couldn't set the quick phrase on {key}."
 #~ msgstr "{key} tuşuna hızlı ifade konamadı."
+
+#~ msgid "Damage data: null (no hit data for this run)"
+#~ msgstr "Hasar verisi: yok (bu çalışma için vuruş verisi yok)"
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Sırayla çeteler (b&ot her birine sırayla gider):"

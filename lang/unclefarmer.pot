@@ -2029,7 +2029,7 @@ msgstr ""
 msgid "Daily chores"
 msgstr ""
 
-msgid "Damage data: null (no hit data for this run)"
+msgid "Damage data: none (no hit data for this run)"
 msgstr ""
 
 msgid "Damage given: {dmg} ({hits} hits, {misses} misses)"
@@ -8419,6 +8419,9 @@ msgstr ""
 
 msgid ""
 "no hearthstone on a key or in the bag - a fight that goes badly is fought on"
+msgstr ""
+
+msgid "no hit"
 msgstr ""
 
 msgid "no kill for {n} minutes"

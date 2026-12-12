@@ -1445,7 +1445,7 @@ def _kind_word(kind: str) -> str:
 
 def _hit(h: Hit | None, by: bool = False) -> str:
     if not h:
-        return "null"
+        return _("no hit")
     t: dict[str, Any] = h.get("target") or {}
     name = t.get("name") if t.get("name") is not None else t.get("id")
     bits = [_n(h.get("damage", 0)), "(%s)" % _kind_word(str(h.get("kind")))]
@@ -1458,7 +1458,7 @@ def _hit(h: Hit | None, by: bool = False) -> str:
 
 def _combat_lines(c: dict[str, Any] | None) -> list[str]:
     if c is None:
-        return [_("Damage data: null (no hit data for this run)")]
+        return [_("Damage data: none (no hit data for this run)")]
     out: list[str] = []
     g: dict[str, Any] = c.get("given") or {}
     out.append(_("Damage given: {dmg} ({hits} hits, {misses} misses)", dmg=_n(g.get("damage", 0)),
@@ -1489,7 +1489,7 @@ def _combat_lines(c: dict[str, Any] | None) -> list[str]:
                                   name=name, dmg=_n(s.get("damage", 0)), hits=s.get("hits", 0),
                                   crits=s.get("crits", 0), breaks=s.get("breaks", 0)))
     kill: dict[str, Any] = c.get("last_kill") or {}
-    out.append(_("Last monster killed: {name}", name=kill.get("name") or "null"))
+    out.append(_("Last monster killed: {name}", name=kill.get("name") or _("none")))
     return out
 
 

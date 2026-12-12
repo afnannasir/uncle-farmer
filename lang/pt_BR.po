@@ -2087,8 +2087,8 @@ msgstr "D&uplicar"
 msgid "Daily chores"
 msgstr "Tarefas diárias"
 
-msgid "Damage data: null (no hit data for this run)"
-msgstr "Dados de dano: nulos (sem dados de acertos nesta execução)"
+msgid "Damage data: none (no hit data for this run)"
+msgstr "Dados de dano: nenhum (sem dados de acertos nesta execução)"
 
 msgid "Damage given: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Dano causado: {dmg} ({hits} acertos, {misses} erros)"
@@ -8828,6 +8828,9 @@ msgid ""
 msgstr ""
 "nenhuma hearthstone em uma tecla ou na bolsa — uma luta que vai mal continua"
 
+msgid "no hit"
+msgstr "nenhum golpe"
+
 msgid "no kill for {n} minutes"
 msgstr "nenhuma morte há {n} minutos"
 
@@ -12888,6 +12891,9 @@ msgstr "{w} por {h} casas, {n} saídas."
 
 #~ msgid "Couldn't set the quick phrase on {key}."
 #~ msgstr "Não foi possível definir a frase rápida em {key}."
+
+#~ msgid "Damage data: null (no hit data for this run)"
+#~ msgstr "Dados de dano: nulos (sem dados de acertos nesta execução)"
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Guildas, em &ordem (o bot visita cada uma em sequência):"

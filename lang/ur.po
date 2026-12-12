@@ -2083,8 +2083,8 @@ msgstr "N&aqal"
 msgid "Daily chores"
 msgstr "Roz ke kaam"
 
-msgid "Damage data: null (no hit data for this run)"
-msgstr "Damage data: null (is run ka hit data nahi)"
+msgid "Damage data: none (no hit data for this run)"
+msgstr "Damage data: koi nahi (is run ka hit data nahi)"
 
 msgid "Damage given: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Diya gaya damage: {dmg} ({hits} hits, {misses} misses)"
@@ -8848,6 +8848,9 @@ msgid ""
 msgstr ""
 "na key par na bag mein hearthstone hai - buri jati ladai bhi jari rahegi"
 
+msgid "no hit"
+msgstr "koi hit nahi"
+
 msgid "no kill for {n} minutes"
 msgstr "{n} minutes se koi kill nahin"
 
@@ -12940,6 +12943,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 
 #~ msgid "Couldn't set the quick phrase on {key}."
 #~ msgstr "{key} par quick phrase nahi laga sake."
+
+#~ msgid "Damage data: null (no hit data for this run)"
+#~ msgstr "Damage data: null (is run ka hit data nahi)"
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Gangs, &tarteeb se (bot baari baari har ek mein jata hai):"
