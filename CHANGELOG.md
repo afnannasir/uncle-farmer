@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Results: no more "null" read aloud**
+
+- A line of the results with nothing to show (no critical hit, no defence break, no monster killed, no hit
+  data) said "null". It now says "no hit" or "none", translated like the rest of the results.
+
 **Healers: healed up in town after a flee, and their own heal before a teammate's**
 
 - A Priest or a Sorceress that fled a lost fight drank one red potion in town and sat there: its red potions

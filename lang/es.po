@@ -2065,8 +2065,8 @@ msgstr "D&uplicar"
 msgid "Daily chores"
 msgstr "Tareas diarias"
 
-msgid "Damage data: null (no hit data for this run)"
-msgstr "Datos de daño: nulo (sin datos de golpes en esta ejecución)"
+msgid "Damage data: none (no hit data for this run)"
+msgstr "Datos de daño: ninguno (sin datos de golpes en esta ejecución)"
 
 msgid "Damage given: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Daño causado: {dmg} ({hits} golpes, {misses} fallos)"
@@ -8731,6 +8731,9 @@ msgid ""
 msgstr ""
 "no hay Piedra de Hogar en una tecla ni en la bolsa: un combate que va mal se sigue peleando"
 
+msgid "no hit"
+msgstr "ningún golpe"
+
 msgid "no kill for {n} minutes"
 msgstr "ninguna muerte en {n} minutos"
 
@@ -12749,6 +12752,9 @@ msgstr "{w} por {h} casillas, {n} salidas."
 
 #~ msgid "Couldn't set the quick phrase on {key}."
 #~ msgstr "No se pudo poner la frase rápida en {key}."
+
+#~ msgid "Damage data: null (no hit data for this run)"
+#~ msgstr "Datos de daño: nulo (sin datos de golpes en esta ejecución)"
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Pandillas, en &orden (el bot va a cada una por turno):"

@@ -2097,8 +2097,8 @@ msgstr "&Dupliquer"
 msgid "Daily chores"
 msgstr "Tâches quotidiennes"
 
-msgid "Damage data: null (no hit data for this run)"
-msgstr "Données de dégâts : null (aucune donnée de coups pour cette partie)"
+msgid "Damage data: none (no hit data for this run)"
+msgstr "Données de dégâts : aucune (aucune donnée de coups pour cette partie)"
 
 msgid "Damage given: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Dégâts infligés : {dmg} ({hits} coups, {misses} ratés)"
@@ -8916,6 +8916,9 @@ msgid ""
 msgstr ""
 "aucune hearthstone sur une touche ni dans le sac - un combat qui tourne mal continue"
 
+msgid "no hit"
+msgstr "aucun coup"
+
 msgid "no kill for {n} minutes"
 msgstr "aucun kill depuis {n} minutes"
 
@@ -13025,6 +13028,9 @@ msgstr "{w} sur {h} cases, {n} sorties."
 
 #~ msgid "Couldn't set the quick phrase on {key}."
 #~ msgstr "Impossible de placer la phrase rapide sur {key}."
+
+#~ msgid "Damage data: null (no hit data for this run)"
+#~ msgstr "Données de dégâts : null (aucune donnée de coups pour cette partie)"
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Gangs, dans l'&ordre (le bot va dans chacun tour à tour) :"
