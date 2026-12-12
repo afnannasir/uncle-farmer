@@ -32,6 +32,7 @@ class WalkingMixin(Parts):
     JUMP_WAIT = 3.0       # seconds on a teleport pad before it counts as shut (the server moved
     JUMP_NEAR = 4.0       # us 0.4 s after the step); within this of the landing = moved
     JUMP_LIMIT = 6        # pads one walk may take: a loop of pads must not walk forever
+    NPC_REPLANS = 10      # NPC cells newly seen that one walk plans round (a wandering one is always on a new one)
 
     DIST_LIMIT = 150      # steps the walking-distance search looks out to; further counts as out of reach
     # One round of a walk's readings taking this long means the game hung (a map loading, a pause
@@ -351,6 +352,7 @@ class WalkingMixin(Parts):
         # profile turns it off, or this walk already got stuck once: then one axis at a time.
         diagonal = self.p.get("walk_diagonal", True)
         replanned = False     # planned again once from a start cell the map calls a wall
+        seen: set[tuple[int, int]] = set()   # NPC cells that came into view on the way
         self._walk_jumps = 0  # teleport pads taken on this walk (JUMP_LIMIT)
         while attempt < 4:
             if self._left_map(mid):
@@ -365,6 +367,7 @@ class WalkingMixin(Parts):
             # NPCs and other players can't be walked through and the map doesn't know where they
             # stand: plan round them, read afresh each time the walk is planned again (the survey
             # once stood stuck behind a smithy's three NPCs).
+            self._npcs_seen = seen      # (again each round: a walk made on the way had its own)
             hops = self._walk_plan(m, mid, here, cell, diagonal, map_change, replan=not replanned)
             if hops is None:
                 # Re-read the position after a jump or when there is no way out of a wall cell.
@@ -391,8 +394,8 @@ class WalkingMixin(Parts):
                 self.log(_("hit {n} times on the way - giving up this walk", n=attacks))
                 return "stuck"
             stuck = self._pad_outcome(m, hops, here, cell, stuck)
-            if stuck in ("jumped", "short", "player"):
-                attempt += stuck != "jumped"
+            if stuck in ("jumped", "short", "player", "npc"):
+                attempt += stuck not in ("jumped", "npc")     # (NPCs are bounded by NPC_REPLANS)
                 continue          # a pad or a new blocker changed the route
             if stuck == "stuck":
                 diagonal = False
@@ -557,10 +560,12 @@ class WalkingMixin(Parts):
         self._fight_on_the_way(cell)
         return attacks + 1
 
-    def _obstacle_map(self, m: Any, cell: tuple[int, int], here: tuple[int, int], snap: dict[str, Any] | None = None
-                      ) -> tuple[Any, frozenset[tuple[int, int]]]:
+    def _obstacle_map(self, m: Any, cell: tuple[int, int], here: tuple[int, int], snap: dict[str, Any] | None = None,
+                      passed: frozenset[tuple[int, int]] = frozenset()) -> tuple[Any, frozenset[tuple[int, int]]]:
         """Prefer clearance around NPC stalls, keeping the solid cells for a fallback."""
         solid, clearance = self._walk_obstacle_cells(cell, snap)
+        solid -= passed
+        clearance -= passed
         solid.discard(here)
         clearance.discard(here)
         clearance.discard(cell)
@@ -571,15 +576,25 @@ class WalkingMixin(Parts):
                    map_change: bool, *, replan: bool
                    ) -> list[tuple[int, int]] | None:
         retries = 2
+        passed: frozenset[tuple[int, int]] = frozenset()    # NPCs seen on the way, not planned round
         while True:
             snap = self._walk_snapshot()
-            plan, solid = self._obstacle_map(m, cell, here, snap)
+            plan, solid = self._obstacle_map(m, cell, here, snap, passed)
+            # what this plan has taken into account: any other NPC is new (ours too - we can stand on
+            # the cell an NPC beside us rounds down to)
+            self._planned_round = solid | passed | {here}
             goal = cell
             if not map_change and cell in solid:
                 goal = plan.nearest_floor(*cell, 1) or cell
             try:
                 return self._walk_hops(m, plan, mid, here, goal, diagonal, replan=replan, solid=solid)
             except NoWay:
+                seen: set[tuple[int, int]] = getattr(self, "_npcs_seen", set())
+                if not seen <= passed:
+                    # an NPC met on the way shuts the only passage: walk on as if unseen - it may
+                    # have moved by the time we are there, else the stuck handling deals with it
+                    passed = frozenset(seen)
+                    continue
                 if not retries or not solid or not self._player_cells(snap):
                     raise
                 if retries == 2 and replan and self._jump_ahead([cell]):
@@ -681,7 +696,7 @@ class WalkingMixin(Parts):
         game moved us on: plan again from the landing), "stuck" (the pad is still shut, or this
         walk has taken JUMP_LIMIT pads), "short" (it ended before the pad). Any other round's
         result comes back as it was; a jump ahead of our own (_jump_ahead) is "jumped" too."""
-        if stuck == "player":
+        if stuck in ("player", "npc"):
             return stuck
         if stuck == "leapt":
             return "jumped"
@@ -724,10 +739,16 @@ class WalkingMixin(Parts):
                       near: Callable[[dict[str, Any]], bool] | None) -> str | bool:
         """Walk the hops: "map" or "near" (done early), "stuck", "attacked" or "moved" (broken
         off; "moved": the player moved us while paused), "leapt" (a jump ahead: plan again from
-        where it landed), or False (all walked). leave: the map id when the walk is meant to
-        leave it."""
+        where it landed), "player" or "npc" (one now stands on the leg: plan again), or False
+        (all walked). leave: the map id when the walk is meant to leave it."""
         # Reuse the walk loop's periodic check so it releases held keys before replanning.
-        blocked = False
+        blocked = ""
+        # The game shows an NPC only from some way off: one the way wasn't planned round is walked
+        # into (seen: Instructor Kay, three walks stuck on the same cell). Not without end: an NPC
+        # that wanders is new on every step.
+        seen: set[tuple[int, int]] = getattr(self, "_npcs_seen", set())
+        known: set[tuple[int, int]] = set(getattr(self, "_planned_round", ())) | seen
+        watch_npcs = len(seen) < self.NPC_REPLANS
 
         def stop_for_player(me: dict[str, Any]) -> bool:
             nonlocal blocked
@@ -735,7 +756,10 @@ class WalkingMixin(Parts):
                 return True
             snap = self._walk_snapshot()
             players = self._player_cells(snap)
-            if not players:
+            npcs: set[tuple[int, int]] = set()
+            if watch_npcs:
+                npcs = self._walk_obstacle_cells(hop, snap, include_players=False)[0] - known
+            if not players and not npcs:
                 return False
             here = (int(me["x"] + 0.5), int(me["y"] + 0.5))
             model = atlas.model(snap_map(snap))
@@ -744,8 +768,10 @@ class WalkingMixin(Parts):
             else:
                 corner = (hop[0], here[1])
                 steps = model.diag_steps(here, corner) + model.diag_steps(corner, hop)
-            blocked = any(cell in players for _, cell in steps)
-            return blocked
+            ahead = {cell for _, cell in steps} - {here}
+            seen.update(ahead & npcs)
+            blocked = "npc" if ahead & npcs else "player" if ahead & players else ""
+            return bool(blocked)
 
         for i, hop in enumerate(hops):
             self._note_walk_left()
@@ -762,7 +788,7 @@ class WalkingMixin(Parts):
                 results = (self.walk_axis(axis, hop[axis], leave, near=stop_for_player) for axis in (0, 1))
             for r in results:
                 if r == "near" and blocked:
-                    return "player"
+                    return blocked
                 if r in ("map", "near", "stuck", "attacked", "moved"):
                     return r
         return False
