@@ -267,3 +267,110 @@ def test_a_stuck_walk_plans_again_with_whoever_stands_there_now(ground: MapModel
     b.walk_axis = walk_axis
     assert b.walk_to(GOAL) == "arrived"
     assert b.fight_count == 1                    # the stuck was looked at once (fight first)
+
+
+@pytest.mark.parametrize("diagonal", [True, False])
+def test_an_npc_seen_only_on_the_way_is_walked_round(ground: MapModel, diagonal: bool) -> None:
+    # the case seen in the game: Instructor Kay, not shown when the way was planned
+    b = Crowd(ground, [])
+    b.p["walk_diagonal"] = diagonal
+    walked: list[tuple[int, int]] = []
+
+    def show() -> None:
+        if not b.people:
+            b.people.append(npc(*GAP_A))
+
+    def diag(target: tuple[float, float], map_before: Any = None, tol: float = 0.5,
+             timeout: Any = None, near: Any = None) -> str:
+        if not b.people:
+            show()
+            assert near and near(b.me())
+            return "near"
+        walked.append((int(target[0]), int(target[1])))
+        return "arrived"
+
+    def axis(axis: int, target: float, map_before: Any = None, tol: float = 0.5,
+             timeout: Any = None, near: Any = None) -> str:
+        if not b.people:
+            show()
+            assert near and near(b.me())
+            return "near"
+        return "arrived"
+
+    b.walk_diag = diag
+    b.walk_axis = axis
+    assert b.walk_to(GOAL) == "arrived"
+    assert b._npcs_seen == {GAP_A}
+    assert GAP_A in b._planned_round
+    if diagonal:
+        assert GAP_B in cells_walked(ground, START, walked)
+
+
+def test_an_npc_the_way_was_planned_round_does_not_stop_it(ground: MapModel) -> None:
+    b = Crowd(ground, [npc(*GAP_A)])
+    asked: list[bool] = []
+
+    def diag(target: tuple[float, float], map_before: Any = None, tol: float = 0.5,
+             timeout: Any = None, near: Any = None) -> str:
+        asked.append(bool(near(b.me())))
+        return "arrived"
+
+    b.walk_diag = diag
+    assert b.walk_to(GOAL) == "arrived"
+    assert asked and not any(asked)
+
+
+def test_an_npc_that_keeps_moving_does_not_replan_for_ever(ground: MapModel) -> None:
+    b = Crowd(ground, [])
+    calls: list[int] = []
+
+    def diag(target: tuple[float, float], map_before: Any = None, tol: float = 0.5,
+             timeout: Any = None, near: Any = None) -> str:
+        calls.append(1)
+        assert len(calls) < 40, "the walk never ends"
+        ahead = (START[0] + 2 + len(calls) % 2, START[1])
+        b.people[:] = [npc(*ahead)]
+        return "near" if near(b.me()) else "arrived"
+
+    b.walk_diag = diag
+    b.walk_to(GOAL)
+    assert len(b._npcs_seen) <= b.NPC_REPLANS
+
+
+def test_an_npc_met_in_the_only_passage_does_not_end_the_run(ground: MapModel, monkeypatch: pytest.MonkeyPatch) -> None:
+    shut = ground.without([GAP_B])
+    monkeypatch.setattr(atlas, "model", stand_in(atlas.model, lambda mid: shut))
+    b = Crowd(shut, [])
+    walked: list[tuple[int, int]] = []
+
+    def diag(target: tuple[float, float], map_before: Any = None, tol: float = 0.5,
+             timeout: Any = None, near: Any = None) -> str:
+        if not b.people:
+            b.people.append(npc(*GAP_A))
+            assert near(b.me())
+            return "near"
+        assert not near(b.me())
+        walked.append((int(target[0]), int(target[1])))
+        return "arrived"
+
+    b.walk_diag = diag
+    assert b.walk_to(GOAL) == "arrived"
+    assert walked[-1] == GOAL
+
+
+def test_an_npc_beside_us_is_not_new_because_of_rounding(ground: MapModel) -> None:
+    # at x = 71.6 the walk plans from cell 71, where the NPC stands, and the leg check from 72
+    b = Crowd(ground, [npc(START[0] + 1, START[1])])
+    b.__dict__["pos"] = [START[0] + 1.6, float(START[1])]     # (a fraction, as in the game)
+    asked: list[bool] = []
+
+    def diag(target: tuple[float, float], map_before: Any = None, tol: float = 0.5,
+             timeout: Any = None, near: Any = None) -> str:
+        asked.append(bool(near(b.me())))
+        return "arrived"
+
+    b.walk_diag = diag
+    goal = (START[0] - 2, START[1])
+    b.walk_to(goal)
+    assert asked and not any(asked)
+    assert not b._npcs_seen

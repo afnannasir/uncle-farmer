@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Walking: an NPC that shows up on the way is walked round**
+
+- The game shows an NPC only from some way off, and a walk was planned round those in sight at the start:
+  one met later was walked into (the same cell stuck three walks). The walk now checks the leg ahead for
+  NPCs as it does for players, and plans again round them. An NPC standing in the only way doesn't stop it.
+
 **An item on two rows: the storehouse, a sale and the bag**
 
 - The same item restricted from trading and not is two rows. The bot asked the first row for all it
