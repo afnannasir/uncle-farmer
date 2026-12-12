@@ -718,13 +718,9 @@ def _synthesize_batch(b: Bot, want_boost: bool, each: int, shard: str) -> bool:
 
 # ---------------------------------------------------------------------------------------- getting shards
 def storage_count(b: Bot, item: str) -> int:
-    """How many of item the storehouse holds ("1; 20 Memory Butterfly"), with its list open."""
-    for _r, _c, e in entries(b):
-        for t in b.entry_texts(e):
-            m = re.search(r"(\d+)\s+" + re.escape(item) + r"\s*($|[;|,])", t, re.I)
-            if m:
-                return int(m.group(1))
-    return 0
+    """How many of item the storehouse holds ("1; 20 Memory Butterfly"), with its list open: all
+    its rows together (restricted from trading and not are two)."""
+    return sum(town.entry_count(b, e, item) or 0 for _r, _c, e in entries(b))
 
 
 def take_from_storage(b: Bot, item: str, n: int, check_only: bool=False) -> int:
@@ -736,7 +732,8 @@ def take_from_storage(b: Bot, item: str, n: int, check_only: bool=False) -> int:
     try:
         if not town.open_section(b, r"^\s*item storage"):
             return 0
-        k = min(n, storage_count(b, item))
+        held = town.row_count(b, item) or 0
+        k = min(n, held)
         if check_only:
             b.log(_("the storehouse has {n} {item}", n=storage_count(b, item), item=item))
             return 0
@@ -748,6 +745,8 @@ def take_from_storage(b: Bot, item: str, n: int, check_only: bool=False) -> int:
     got = town.counts(b).get(item.lower(), 0) - before
     if got:
         b.log(_("took {n} {item} out of the storehouse", n=got, item=item))
+    if held < n and got > 0:       # the rest is on another row
+        got += take_from_storage(b, item, n - got)
     return got
 
 

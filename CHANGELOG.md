@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**An item on two rows: the storehouse, a sale and the bag**
+
+- The same item restricted from trading and not is two rows. The bot asked the first row for all it
+  needed, and the game gives nothing when that is more than the row holds: with 12 potions on the first
+  row and 2,300 on the next, it took none and bought them. It now asks each row for at most what it
+  holds, then goes on to the next one: taking out, storing, selling to a shop, throwing away and the workshops.
+
 **Results: no more "null" read aloud**
 
 - A line of the results with nothing to show (no critical hit, no defence break, no monster killed, no hit

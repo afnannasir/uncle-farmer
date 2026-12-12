@@ -618,6 +618,27 @@ def test_throw_item_says_when_the_game_did_not_throw(monkeypatch: pytest.MonkeyP
     assert any("didn't throw Junk away" in line for line in b.lines)
 
 
+def test_throw_item_goes_row_by_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = Bot(bag=[{"name": "Junk", "count": 3}, {"name": "Junk", "count": 5}])
+    typed: list[int] = []
+    monkeypatch.setattr(town, "wait_input", stand_in(town.wait_input, returning(True)))
+
+    def type_number(bot: Bot, n: int) -> bool:
+        typed.append(n)
+        held = b.link.bag[b.cursor]["count"]
+        if n <= held:               # as in the game: more than the row holds, nothing goes
+            b.link.bag = [r for r in b.link.bag]
+            b.link.bag[b.cursor] = {"name": "Junk", "count": held - n}
+            b.link.bag = [r for r in b.link.bag if r["count"]]
+        return True
+
+    monkeypatch.setattr(town, "type_number", type_number)
+    b.dialog = lambda: {"open": False}
+    assert b.throw_item("Junk", 7) == 7
+    assert typed == [3, 4]
+    assert b.link.bag == [{"name": "Junk", "count": 1}]
+
+
 class UseLink(Link):
     """The agent's `use` by uid, answering as scripted."""
 
