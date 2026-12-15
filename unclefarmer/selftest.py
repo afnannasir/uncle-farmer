@@ -23,15 +23,16 @@ def _imports() -> str:
     # the GUI library, without wx.App: no window, no message loop
     import certifi
     import numpy
-    import orjson
     import pydantic
     import wx
+    from . import jsonio
     ca = certifi.where()
     if not os.path.isfile(ca) or os.path.getsize(ca) <= 0:
         raise RuntimeError("certifi CA bundle missing at %s" % ca)
+    if jsonio.loads(jsonio.dumps({"ok": [1, "é"]})) != {"ok": [1, "é"]}:
+        raise RuntimeError("JSON round trip failed")
     gui: str = wx.VERSION_STRING
-    return "wx %s, numpy %s, orjson %s, pydantic %s, certifi" % (
-        gui, numpy.__version__, orjson.__version__, pydantic.VERSION)
+    return "wx %s, numpy %s, pydantic %s, certifi, json" % (gui, numpy.__version__, pydantic.VERSION)
 
 
 def _native() -> str:

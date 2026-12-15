@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 
 import pytest
@@ -35,6 +36,11 @@ class FakeGame:
         self.typed = ""
         self.screen: str | None = None
         self.screen_idx = -1                # which of after_all is showing (none until "all gangs")
+        self.own = "Some"                   # our gang: its base is "Some Guild encampment"
+        self.camp = self.own                # the gang whose base we would stand in
+        self.picked = ""                    # the gang last chosen from a list
+        # "Allied gangs": its own short list, rows "Name; level 5"; choosing one is straight into its outer hall
+        self.allied: list[list[dict[str, Any]]] = [[entry("Friendly; level 5")]]
 
     def open(self, rows: list[list[dict[str, Any]]] | None, name: str) -> None:
         self.rows, self.screen = rows, name
@@ -81,7 +87,7 @@ class FB:
         return dict(self.g.pos)
 
     def snap(self) -> dict[str, Any]:
-        return {"self": self.me(), "map": {"id": self.g.map, "name": "Some Guild encampment"}}
+        return {"self": self.me(), "map": {"id": self.g.map, "name": "%s Guild encampment" % self.g.camp}}
 
     def close_dialogs(self) -> None:
         self.g.rows = None
@@ -114,14 +120,23 @@ class FB:
         g = self.g
         if text.startswith("Enter the Outer hall"):
             g.map, g.rows = 4004, None
+            g.camp = g.own if g.screen == "entrance" else (g.picked or g.own)
             g.pos = {"x": float(g.land[0] if g.screen == "entrance" else g.other_land[0]),
                      "y": float(g.land[1] if g.screen == "entrance" else g.other_land[1])}
         elif text.startswith("Enter the inner"):
-            g.map, g.rows, g.pos = 4004, None, {"x": 41.0, "y": 45.0}
-        elif text in ("all gangs", "Allied gangs"):
+            g.map, g.rows, g.pos, g.camp = 4004, None, {"x": 41.0, "y": 45.0}, g.own
+        elif text == "Allied gangs":
+            g.open(g.allied, "allied")
+        elif text == "all gangs":
             g.screen_idx = 0
             g.open(*g.after_all[0])
+        elif g.screen == "allied":
+            g.picked = re.sub(r"(?i)\s*;\s*level\s+\d+\s*$", "", text).strip()
+            g.map, g.rows, g.camp = 4004, None, g.picked
+            g.pos = {"x": float(g.other_land[0]), "y": float(g.other_land[1])}
         else:
+            if not re.match(r"(?i)^\s*(next|>>|search)", text):
+                g.picked = re.sub(r"(?i)^\s*\d+\s*;\s*|\s*;\s*level\s+\d+\s*$", "", text).strip()
             g.screen_idx += 1
             if g.screen_idx < len(g.after_all):
                 g.open(*g.after_all[g.screen_idx])
@@ -190,7 +205,7 @@ def test_another_gang_from_a_paged_list() -> None:
              ([[entry("Enter the Outer hall of the gang")], [entry("Enter the inner  hall of the gang")]], "gang")]
     b = FB(FakeGame(pages))
     assert crafting.enter_gang(as_bot(b), "iron wolves") is True
-    assert b.chosen == ["all gangs", "next page", "Iron Wolves", "Enter the Outer hall of the gang"]
+    assert b.chosen == ["Allied gangs", "all gangs", "next page", "Iron Wolves", "Enter the Outer hall of the gang"]
 
 
 def gang_listing(page: int, *, target: str = "", next_page: int | None = None) -> list[list[dict[str, Any]]]:
@@ -212,7 +227,7 @@ def test_numbered_gang_pages_skip_application_entries_and_enter_the_target(targe
              for i in range(1, target_page + 1)]
     b = FB(FakeGame(pages + [([[entry("Enter the Outer hall of the gang")]], "gang")]))
     assert crafting.enter_gang(as_bot(b), "Iron Wolves") is True
-    assert b.chosen == (["all gangs"] + [f"Next page: {i}" for i in range(2, target_page + 1)]
+    assert b.chosen == (["Allied gangs", "all gangs"] + [f"Next page: {i}" for i in range(2, target_page + 1)]
                         + ["4;Iron Wolves; level 5", "Enter the Outer hall of the gang"])
     assert not b.g.typed
 
@@ -278,7 +293,7 @@ def test_gang_search_waits_for_a_slow_page_without_requesting_it_again(monkeypat
     monkeypatch.setattr(b, "sleep", sleep)
     monkeypatch.setattr(b, "choose", delayed_choose)
     assert crafting.enter_gang(as_bot(b), "target gang") is True
-    assert b.chosen == ["all gangs", "Next page: 2", "target gang", "Enter the Outer hall of the gang"]
+    assert b.chosen == ["Allied gangs", "all gangs", "Next page: 2", "target gang", "Enter the Outer hall of the gang"]
 
 
 def test_another_gang_through_the_name_box() -> None:
@@ -414,3 +429,79 @@ def test_a_gang_the_entrance_doesn_t_list_is_looked_for_once() -> None:
     b = FB(FakeGame([([[entry("Next page", 9)]], "page")]))
     assert crafting.enter_gang(as_bot(b), "Nobody") is False
     assert sum("looking for the gang Nobody" in line for line in b.logs) == 1
+
+
+# ---------------------------------------------------------------------------------------- which gang (2026-12-11)
+def test_a_bases_name_is_its_gangs() -> None:
+    assert crafting.camp_gang("Disorder Guild encampment") == "Disorder"
+    assert crafting.camp_gang("StormRiders  Guild Encampment ") == "StormRiders"
+    assert crafting.camp_gang("river gangster") is None and crafting.camp_gang("") is None
+    assert crafting.gang_map(4001) and crafting.gang_map(4005) and not crafting.gang_map(4521)
+
+
+def test_an_allied_gang_is_found_on_its_short_list_and_entered_at_once() -> None:
+    g = FakeGame([])
+    g.allied = [[entry("Friendly; level 5")], [entry("GoldStars; level 5")]]
+    b = FB(g)
+    assert crafting.enter_gang(as_bot(b), "goldstars") is True
+    assert b.chosen == ["Allied gangs", "GoldStars; level 5"] and g.camp == "GoldStars"
+
+
+def test_a_pick_that_lands_in_another_gangs_base_is_no_way_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    g = FakeGame([])
+    g.allied = [[entry("GoldStars; level 5")]]
+    b = FB(g)
+    choose = b.choose
+
+    def elsewhere(pattern: str) -> dict[str, Any] | None:
+        got = choose(pattern)
+        if g.camp == "GoldStars":
+            g.camp = "Elsewhere"
+        return got
+    monkeypatch.setattr(b, "choose", elsewhere)
+    assert crafting.enter_gang(as_bot(b), "GoldStars") is False
+    assert any("led to Elsewhere, not the gang GoldStars" in line for line in b.logs)
+
+
+@pytest.fixture
+def profiles(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> str:
+    from unclefarmer import paths
+    monkeypatch.setattr(paths, "PROFILES", str(tmp_path))
+    return str(tmp_path)
+
+
+def test_our_way_in_tells_our_gang_and_an_allys_base_isnt_taken_for_ours(profiles: str) -> None:
+    g = FakeGame([])
+    b = FB(g)
+    b.profile_key = "Hero--S1--1"                       # type: ignore[attr-defined]
+    assert crafting.enter_gang(as_bot(b)) is True and crafting.own_gang(as_bot(b)) == "Some"
+    g.map, g.camp, g.pos = 4004, "Friendly", {"x": 41.0, "y": 85.0}      # in an ally's outer hall
+    b.chosen.clear()
+    assert crafting.not_ours(as_bot(b))
+    assert crafting.enter_gang(as_bot(b)) is True                         # "My own gang's": ours, not the ally's
+    assert b.chosen == ["Enter the Outer hall of the gang"] and g.camp == "Some"
+
+
+def test_names_match_whatever_the_case_and_spaces() -> None:
+    assert crafting.same_name("Storm  Riders ", "storm riders") and not crafting.same_name("Storm", "StormRiders")
+    assert not crafting.same_name(None, "X") and not crafting.same_name("", "")
+
+
+def test_a_gang_the_allied_list_hasnt_isnt_looked_for_there_again() -> None:
+    pages = [(gang_listing(1, target="Iron Wolves"), "p1"),
+             ([[entry("Enter the Outer hall of the gang")]], "gang")]
+    g = FakeGame(pages)
+    b = FB(g)
+    assert crafting.enter_gang(as_bot(b), "Iron Wolves") is True
+    assert b.chosen[:2] == ["Allied gangs", "all gangs"]
+    g.map, g.camp, g.screen_idx = 1041, g.own, -1
+    b.chosen.clear()
+    assert crafting.enter_gang(as_bot(b), "iron  wolves") is True
+    assert b.chosen[0] == "all gangs"                                     # straight to the long list this time
+
+
+def test_already_in_the_named_gangs_base_it_stays() -> None:
+    g = FakeGame([])
+    g.map, g.camp, g.pos = 4004, "Friendly", {"x": 41.0, "y": 85.0}
+    b = FB(g)
+    assert crafting.enter_gang(as_bot(b), "Friendly") is True and b.chosen == []

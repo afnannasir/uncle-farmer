@@ -8,7 +8,7 @@ import os
 import shutil
 import threading
 from collections.abc import Callable, Collection, Mapping
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -52,7 +52,8 @@ APP_DEFAULTS: dict[str, Any] = {
 # character can make the bot act on facts that are not true there.
 PROFILE_EXPORT_FORMAT = "unclefarmer-character-settings"
 PROFILE_EXPORT_VERSION = 1
-CHARACTER_SPECIFIC_PROFILE_KEYS = frozenset(("scan", "hearth_home", "login_email"))
+CHARACTER_SPECIFIC_PROFILE_KEYS = frozenset(("scan", "hearth_home", "login_email",
+                                             "gathering_areas", "gathering_refused"))   # (engine/gathering.py)
 
 # One per character. Everything the bot needs to know about how YOU play.
 LEVEL_KEEP_MOST = 2_000_000_000   # experience: the most "Stop before the next level" and keep_level take
@@ -283,6 +284,7 @@ PROFILE_DEFAULTS: dict[str, Any] = {
     # below its min (and then everything short is topped up). Storehouse first (free), then the shop.
     "restock": [],
     "restock_check_every": 30,   # seconds between bag checks while farming
+    "health_only_in_combat": False,  # True: ask for our HP/MP and the pet's at the start and in fights only (potions don't wait)
     "login_email": "",          # the saved Mist World account this character was last seen on
 }
 
@@ -515,6 +517,7 @@ class Profile(BaseModel):
     action_menu_key: str = PROFILE_DEFAULTS["action_menu_key"]
     restock: list[Any] = PROFILE_DEFAULTS["restock"]
     restock_check_every: int = PROFILE_DEFAULTS["restock_check_every"]
+    health_only_in_combat: bool = PROFILE_DEFAULTS["health_only_in_combat"]
     login_email: str = PROFILE_DEFAULTS["login_email"]
 
 
@@ -1113,6 +1116,16 @@ def has_profile(character: str) -> bool:
     return os.path.exists(profile_path(character_profile(name, entity_id))) if server else os.path.exists(profile_path(name))
 
 
+def _drop_character_specific(profile: dict[str, Any]) -> None:
+    """Take out what only this character has learnt: CHARACTER_SPECIFIC_PROFILE_KEYS, and the places
+    that refused its gathering that older versions kept inside "gathering" (engine/gathering.py)."""
+    for key in CHARACTER_SPECIFIC_PROFILE_KEYS:
+        profile.pop(key, None)
+    gathering = profile.get("gathering")
+    if isinstance(gathering, dict) and "refused" in gathering:
+        profile["gathering"] = {k: v for k, v in cast(dict[str, Any], gathering).items() if k != "refused"}
+
+
 def export_profile(character: str, path: str) -> None:
     """Write the character's portable, player-chosen settings to *path* atomically.
 
@@ -1122,8 +1135,7 @@ def export_profile(character: str, path: str) -> None:
     CHARACTER_SPECIFIC_PROFILE_KEYS.
     """
     profile = copy.deepcopy(load_profile(character))
-    for key in CHARACTER_SPECIFIC_PROFILE_KEYS:
-        profile.pop(key, None)
+    _drop_character_specific(profile)
     json.save(path, {"format": PROFILE_EXPORT_FORMAT, "version": PROFILE_EXPORT_VERSION,
                      "character": character, "settings": profile}, indent=2)
 
@@ -1171,8 +1183,7 @@ def read_profile_export(path: str) -> tuple[str, dict[str, Any]]:
         fields = ", ".join(str(err["loc"][0]) for err in e.errors() if err["loc"])
         raise ValueError("the character-settings file has invalid setting%s: %s" %
                          ("s" if "," in fields else "", fields or "data")) from None
-    for key in CHARACTER_SPECIFIC_PROFILE_KEYS:
-        profile.pop(key, None)
+    _drop_character_specific(profile)
     return str(source).strip(), _upgrade(profile)
 
 

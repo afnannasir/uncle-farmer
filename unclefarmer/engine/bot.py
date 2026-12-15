@@ -55,6 +55,17 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.counted = {}             # monster id -> when it was counted as our kill
         self.last_hp_key = 0.0
         self.last_mp_key = 0.0
+        self.pet_vitals_at = 0.0
+        self._init_health_done = False
+        self._init_health_started_at = None
+        self.init_pet_done = False
+        self.init_pet_id = None
+        self.init_pet_started_at = None
+        self.pet_seen_hp = None
+        self.pet_attack_until = -1e9
+        self.pet_mp_low = False
+        self._combat_vitals_armed = False
+        self._attack_vitals_until = -1e9
         self.mp_added = 0.0
         self.mp_share = None      # MP percent: the last sheet reading plus potions drunk since
         self.last_sheet = 0.0
@@ -86,6 +97,9 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.hp_seen = None           # our HP at the last look_after, to notice it falling
         self.pets_refused = {}        # pet id -> don't try to summon before (time)
         self.following: str | None = None   # the player a follow run stays with
+        self.follow_buffs = False           # following, and the leader's `buff` message turned buffs on
+        self.farming_on: int | None = None  # the farm loop's map (may_flee, boss watch), None off the farm
+        self.dying_on_purpose = False       # the experience loser's walk: no potions, no fights
         self.coming = False               # walking up to a player who called (follow.come_to)
         self.held_inside = False          # the run stopped inside a dungeon or a wedding hall (dungeonhold)
         self.follow_opts: dict[str, Any] = {}   # a script line's options for that follow (engine/followopts.py)
@@ -96,6 +110,7 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         self.last_vitals_key = 0.0    # the own-HP key (R): HP and MP from the server, no window
         self.last_points_key = 0.0    # the accumulation-points key (T): rage, marks, combos
         self.mp_seen = 0.0            # when the MP reading in use arrived
+        self._mp_spent_at = 0.0       # when between-fight support last cast an MP-spending skill
         self.maxmp = 0                # max MP, from the last character sheet seen
         self.mp_peak = 0              # highest MP read this run: the maximum until a sheet is seen
         self.load_share = None        # bag load percent at the last sheet reading
@@ -127,6 +142,8 @@ class Bot(ReadingMixin, KeysMixin, HealthMixin, WalkingMixin, BagMixin, TravelMi
         # Phase 5). Readers that still pass getattr a default must pass these same values
         # (tests/test_run_state.py).
         self.traveling = False            # on a trip (travel()): mounts, poison crossings, no farm fights
+        self.chest_hunting = False        # a chest hunt's walk: a trip's mount, but the farm map's boss stop and flight
+        self.readying_dungeon = False     # at a dungeon's door: long buffs go up (combat.buffs_between_fights)
         self.on_farm_run = False          # this run is a farming one (travel checks restocking on the way)
         self.farmed = False               # it got to its farming map: the after-stop actions may run
         self.crossing_poison = False      # walking through Polson Wetland's poison right now

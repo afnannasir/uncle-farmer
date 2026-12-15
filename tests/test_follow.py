@@ -323,3 +323,32 @@ def test_leave_picks_the_teams_quit_not_the_guilds() -> None:
     ok, _msg = team.leave(as_bot(b))
     assert ok and b.chosen[0][0] == (2, 1)
     assert b.chosen[1][1] == ["yes"]
+
+
+def test_a_follow_s_buffs_on_do_not_carry_into_the_next_follow(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The leader's `buff` message turns buffs on for that follow only: a later follow in the same run
+    waits for its own."""
+    class B:
+        follow_buffs = True
+        following: str | None = None
+        follow_opts: dict[str, Any] = {}
+        p: dict[str, Any] = {}
+
+        def log(self, text: str, speak: bool = False) -> None:
+            pass
+
+    b = B()
+
+    def lost(bot: Any, name: str) -> None:
+        raise Stopped("lost them")
+    monkeypatch.setattr(follow, "_follow", lost)
+    def both(_bot: Bot) -> str:
+        return "both"
+
+    def fights(_bot: Bot) -> bool:
+        return False
+    monkeypatch.setattr(follow.followopts, "role", both)
+    monkeypatch.setattr(follow.followopts, "heal_only", fights)
+    with pytest.raises(Stopped):
+        follow.follow(as_kind(Bot, b), "Bob")
+    assert b.follow_buffs is False and b.following is None

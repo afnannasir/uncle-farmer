@@ -46,6 +46,9 @@ class Tally:
 class Bot(BagMixin):
     """Only the pieces the bag mixin touches, with a game whose keys move the cursors."""
 
+    def dialog(self) -> dict[str, Any]:
+        return {"open": False}
+
     def __init__(self, bag: list[dict[str, Any]] | None=None, panel: int=0, category: int=0, cursor: int=0) -> None:
         self.link = Link(bag)
         self.a = self.link
@@ -236,6 +239,13 @@ def test_use_item_presses_the_use_key_on_the_item() -> None:
     assert b.use_item("Large Red Potion") is True
     assert b.keys == ["rctrl"]
     assert any("using Large Red Potion from the bag" in line for line in b.lines)
+
+
+def test_use_item_browses_no_menu_of_ours_with_the_arrow_keys() -> None:
+    b = Bot(bag=[{"name": "Large Red Potion", "count": 3}])
+    b.dialog = lambda: {"open": True}  # type: ignore[method-assign]
+    assert b.use_item("Large Red Potion") is False
+    assert b.keys == []
 
 
 # ---------------------------------------------------------------- bag_rows
@@ -606,6 +616,27 @@ def test_throw_item_says_when_the_game_did_not_throw(monkeypatch: pytest.MonkeyP
     b.dialog = lambda: {"open": False}
     assert b.throw_item("Junk", 2) == 0
     assert any("didn't throw Junk away" in line for line in b.lines)
+
+
+def test_throw_item_goes_row_by_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    b = Bot(bag=[{"name": "Junk", "count": 3}, {"name": "Junk", "count": 5}])
+    typed: list[int] = []
+    monkeypatch.setattr(town, "wait_input", stand_in(town.wait_input, returning(True)))
+
+    def type_number(bot: Bot, n: int) -> bool:
+        typed.append(n)
+        held = b.link.bag[b.cursor]["count"]
+        if n <= held:               # as in the game: more than the row holds, nothing goes
+            b.link.bag = [r for r in b.link.bag]
+            b.link.bag[b.cursor] = {"name": "Junk", "count": held - n}
+            b.link.bag = [r for r in b.link.bag if r["count"]]
+        return True
+
+    monkeypatch.setattr(town, "type_number", type_number)
+    b.dialog = lambda: {"open": False}
+    assert b.throw_item("Junk", 7) == 7
+    assert typed == [3, 4]
+    assert b.link.bag == [{"name": "Junk", "count": 1}]
 
 
 class UseLink(Link):

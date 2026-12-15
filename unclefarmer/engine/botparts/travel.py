@@ -567,11 +567,7 @@ class TravelMixin(Parts):
 
     def _take_spell(self, leg: dict[str, Any], avoid: set[Any], failed: dict[Any, int]) -> None:
         """A teleport skill leg; what can't work is left out of the next plan: a place the skill
-        doesn't have at once, the whole skill when it is on no key (no place would do better) or
-        after SPELL_TRIES broken channels."""
-        if self.spell_slot(leg["skill"]) is None:
-            avoid.add(leg["skill"])
-            return
+        can't reach is left out at once, and the whole skill after SPELL_TRIES broken channels."""
         got = self.cast_teleport(leg)
         if got is False:
             avoid.add((leg["skill"], leg["place"]))
@@ -582,9 +578,9 @@ class TravelMixin(Parts):
                 avoid.add(leg["skill"])
                 self.log(_("leaving {skill} out of this trip and planning again", skill=leg["skill"]))
 
-    def spell_slot(self, skill: str) -> tuple[combat.SkillBook, dict[str, Any]] | None:
-        """The skill book and the key entry a skill is on, putting it on an empty skill key first
-        if it is on none (keyslots.put_skill). None: it can't be cast from a key."""
+    def spell_slot(self, skill: str, *, bind: bool = True) -> tuple[combat.SkillBook, dict[str, Any]] | None:
+        """The skill book and key entry, optionally putting the skill on an empty key first.
+        None: it can't be cast from a key."""
         sb = self.skillbook or combat.SkillBook(as_bot(self))
         self.skillbook = sb
         for _try in range(2):
@@ -592,51 +588,47 @@ class TravelMixin(Parts):
                 for x in sb.slots[page]:
                     if x["name"] == skill:
                         return sb, x
-            if not keyslots.put_skill(as_bot(self), skill):
+            if not bind or not keyslots.put_skill(as_bot(self), skill):
                 return None
             sb = self.skillbook or combat.SkillBook(as_bot(self))
         return None
 
     def cast_teleport(self, leg: dict[str, Any]) -> bool | None:
         """A teleport skill leg (travel "skill"): out of the safe zone, nothing attacking, off the
-        beast, press the skill's key, choose the place in its menu, and wait for the new map.
-        True: arrived. False: this place or skill can't be used (no key, no MP, not in the menu) -
+        beast, open the skill's menu, choose the place, and wait for the new map. An unbound
+        teleport opens with Space on its combat skills row.
+        True: arrived. False: this place or skill can't be used (no MP, not in the menu, etc.) -
         left out of the trip. None: broken off (a hit during the channel, no menu): another try
         after the fight. A teleport is done only when the map changes: nothing says a channel broke."""
         skill, place, mid = leg["skill"], leg["place"], self.map_id()
-        slot = self.spell_slot(skill)
+        slot = self.spell_slot(skill, bind=False)
+        selection = None
         if slot is None:
-            return False
-        sb, x = slot
-        me = self.me()
-        if atlas.in_safe_zone(mid, me["x"], me["y"]):
-            spot = travel.cast_spot(mid, (me["x"], me["y"]))
-            if spot is None:
-                self.log(_("no way out of the safe zone on {map} to cast {skill}", map=atlas.label(mid), skill=skill))
+            skills = self.a.json("mem skills")
+            rows: list[dict[str, Any]] = (skills.get("combat") or []) if jsonio.is_object(skills) else []
+            row = next((i for i, entry in enumerate(rows) if entry.get("name") == skill), None)
+            if row is None:
                 return False
-            self.log(_("walking out of the safe zone to cast {skill}", skill=skill))
-            self.walk_to((float(spot[1][0]), float(spot[1][1])))
-            me = self.me()
-            if self.map_id() != mid:
-                return None           # the walk took us elsewhere: plan again from there
-            if atlas.in_safe_zone(mid, me["x"], me["y"]):
-                return None
-        mp = self.mp_now(me, self.clock.time())
-        if mp is not None and mp[0] < teleskill.MANA * mp[1] and not self.mp_up_to(teleskill.MANA):
-            # short of the cast's MP, and the blue potions didn't bring it up
-            self.log(_("not enough MP for {skill} ({mp} of {top}) - going another way",
-                       skill=skill, mp=int(mp[0]), top=int(mp[1])))
-            return False
-        if self.attackers():
-            self.fight_back()         # a hit would only break the channel
-            if self.attackers():
-                return None
-        beasts.off(as_bot(self))      # a Swift beast's skills are off
-        if sb.page() != (x["slot"] - 1) // 10 and not sb.flip_to((x["slot"] - 1) // 10):
-            return False
-        self.log(_("casting {skill} to {place}", skill=skill, place=place))
+            selection = (row, len(rows))
+        ready = self._prepare_teleport(skill, mid)
+        if ready is not True:
+            return ready
+        previous_panel = None
         try:
-            self.key(x.get("still") or x["key"])
+            if selection is not None:
+                previous_panel = self.ui().get("panel")
+                if not as_bot(self).panel_cursor(4, *selection):
+                    return False
+                key = "space"
+            else:
+                assert slot is not None
+                sb, x = slot
+                page = (x["slot"] - 1) // 10
+                if sb.page() != page and not sb.flip_to(page):
+                    return False
+                key = x.get("still") or x["key"]
+            self.log(_("casting {skill} to {place}", skill=skill, place=place))
+            self.key(key)
             d = self.wait_dialog(4.0)
             if d is None or not d.get("top"):
                 self.log(_("{skill} opened no menu (cooling down, or not enough MP?)", skill=skill))
@@ -658,9 +650,37 @@ class TravelMixin(Parts):
             self.fight_back()
             return None
         finally:
-            sb.flip_to(0)
+            if slot is not None:
+                slot[0].flip_to(0)
             if self.map_id() == mid:
                 self.close_dialogs()
+            if isinstance(previous_panel, int) and previous_panel != 4:
+                as_bot(self).goto_panel(previous_panel)
+
+    def _prepare_teleport(self, skill: str, mid: int) -> bool | None:
+        """Reach a castable position, check MP and attackers, and dismount."""
+        me = self.me()
+        if atlas.in_safe_zone(mid, me["x"], me["y"]):
+            spot = travel.cast_spot(mid, (me["x"], me["y"]))
+            if spot is None:
+                self.log(_("no way out of the safe zone on {map} to cast {skill}", map=atlas.label(mid), skill=skill))
+                return False
+            self.log(_("walking out of the safe zone to cast {skill}", skill=skill))
+            self.walk_to((float(spot[1][0]), float(spot[1][1])))
+            me = self.me()
+            if self.map_id() != mid or atlas.in_safe_zone(mid, me["x"], me["y"]):
+                return None
+        mp = self.mp_now(me, self.clock.time())
+        if mp is not None and mp[0] < teleskill.MANA * mp[1] and not self.mp_up_to(teleskill.MANA):
+            self.log(_("not enough MP for {skill} ({mp} of {top}) - going another way",
+                       skill=skill, mp=int(mp[0]), top=int(mp[1])))
+            return False
+        if self.attackers():
+            self.fight_back()         # a hit would only break the channel
+            if self.attackers():
+                return None
+        beasts.off(as_bot(self))      # a Swift beast's skills are off
+        return True
 
     def leave_instance(self) -> bool:
         """Leave a dungeon, secret room or event map: the Action menu (W_LOCAL_OPTION) has a
@@ -668,6 +688,8 @@ class TravelMixin(Parts):
         mid = self.map_id()
         if travel.gang_exit(mid) is not None:
             return self.leave_here()
+        if mid in travel.GANG_AREAS:
+            return self._leave_gang_area(mid)
         if self._open_own_chest(mid):
             return True
         self.log(_("{map}: leaving through the Action menu", map=atlas.label(mid)))
@@ -677,17 +699,59 @@ class TravelMixin(Parts):
             return False
         if self.choose(r"^\s*leave\s|return to|open the treasure chest and return") is None:
             return False
-        for _i in range(2):      # "are you sure?"
-            d = self.dialog()
-            if d["open"] == 0 or self.map_id() != mid:
-                break
-            if self.find_entry(d["top"], CONFIRM) is None:
-                break
-            self.choose(CONFIRM)
+        self._answer_sure(mid)
         ok = self.wait_map_change(mid, 15)
         if not ok:
             self.close_dialogs()
         return ok
+
+    GANG_AREA_ASKS = 3          # the circle asked this many times (an NPC's menu sometimes doesn't come)
+
+    def _leave_gang_area(self, mid: int) -> bool:
+        """Out of a gang's production area through its Teleportation circle (travel.GANG_AREAS): its
+        menu's "Return to Main mansion", then Confirm. True once the map changed (the half hour ending
+        meanwhile counts too)."""
+        self.log(_("{map}: leaving through the {npc}", map=atlas.label(mid), npc=travel.GANG_AREA_EXIT))
+        try:
+            for attempt in range(self.GANG_AREA_ASKS):
+                self.close_dialogs()
+                if self.map_id() != mid:
+                    return True
+                if not self.talk(travel.GANG_AREA_EXIT, travel.GANG_AREA_CIRCLES.get(mid)):
+                    if getattr(self, "talk_problem", None) == "not found":
+                        break               # nowhere to be found: asking again finds nothing more
+                    continue
+                self.wait_dialog(3.0)
+                if self.choose(travel.GANG_AREA_RETURN) is not None:
+                    self._answer_sure(mid)  # "Are you sure you want to Return to Main mansion?"
+                    if self.wait_map_change(mid, 10):
+                        return True
+                if attempt + 1 < self.GANG_AREA_ASKS:
+                    self.log(_("the {npc} didn't take us out - asking once more", npc=travel.GANG_AREA_EXIT))
+            self.close_dialogs()
+            return self.map_id() != mid
+        finally:
+            self.set_modes()                # talk() left the target key on NPCs
+
+    SURE_WAIT = 2.0             # seconds an "are you sure?" is given to come after the way out was chosen
+
+    def _answer_sure(self, mid: int) -> None:
+        """Answer the game's "are you sure?" after a way out was chosen, twice at most. It can come a
+        moment after the choice, the menu that asked staying up until then: it is waited for (up to
+        SURE_WAIT seconds), not judged on the first menu seen; a second one only when it is there at
+        once. Nothing to answer once the map changed."""
+        for round_ in range(2):
+            end = self.clock.time() + (self.SURE_WAIT if round_ == 0 else 0.0)
+            while True:
+                if self.map_id() != mid:
+                    return
+                d = self.dialog()
+                if d.get("open") and self.find_entry(d.get("top"), CONFIRM) is not None:
+                    break
+                if self.clock.time() >= end:
+                    return
+                self.sleep(0.2)
+            self.choose(CONFIRM)
 
     CHEST_EXIT = r"open the treasure chest and return"
 

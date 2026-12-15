@@ -790,6 +790,10 @@ class MapModel(object):
         for x, y in cells:
             if 1 <= x <= self.w and 1 <= y <= self.h:
                 mm.walk[y, x] = False
+                if self.barrier[y, x]:
+                    if mm.barrier is self.barrier:
+                        mm.barrier = self.barrier.copy()
+                    mm.barrier[y, x] = False
         mm._walk_list = mm.walk.ravel().tobytes()
         return mm
 

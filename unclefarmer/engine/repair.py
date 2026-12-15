@@ -213,6 +213,9 @@ def check(bot: Bot) -> bool:
     p = bot.p
     if (p.get("repair_with") or "toolbox") == "off" or bot.held or getattr(bot, "repairing", False):
         return False
+    if getattr(bot, "dying_on_purpose", False):
+        return False      # the experience loser dies on purpose: a toolbox between deaths is spent for nothing
+                          # (gear that broke meanwhile is still found and mended by the next run)
     g = bot.gear
     now = clock_for(bot).time()
     if g.pending is not None and now >= g.pending.until:
@@ -290,8 +293,8 @@ def repair(bot: Bot, gone: list[str] | None = None) -> bool:
     toolbox that can't mend this gear - the game turns it down, its level limit is under the
     character's level, or gear is still broken after it - hands over to the next, stronger one."""
     g = bot.gear
-    if g.pending is None:
-        learn_level(bot)  # a sheet opened now would close a pending toolbox question
+    if g.pending is None and not bot.dialog().get("open"):
+        learn_level(bot)  # a sheet opened now would close a pending toolbox question (or a menu of ours)
     tools = toolboxes(bot)
     if g.pending is not None:
         pending = g.pending

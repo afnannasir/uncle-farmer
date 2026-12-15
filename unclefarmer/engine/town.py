@@ -25,6 +25,7 @@ from ..clock import clock_for
 from ..i18n import _
 from . import bagrules, menus, teleskill
 from .bot import CONFIRM, Bot, Stopped
+from .botparts.dialogs import DialogsMixin, in_npc_talking_range
 from .botparts.travel import rides_free, ways_out
 from .transactions import InventoryTransaction
 
@@ -94,6 +95,29 @@ def item_pattern(item: str) -> str:
     Potion"). Without the marks nothing restricted, locked or bound could be put into the
     storehouse: "the menu has no entry like ..."."""
     return r"(^|[;|]\s*|\d\s+)" + re.escape(item.strip()) + ITEM_MARKS + r"\s*($|[|;,])"
+
+
+def entry_count(b: Bot, e: dict[str, Any], item: str) -> int | None:
+    """How many of item a menu row holds ("3; 12 Large Blue Potion|||; restricted from trading",
+    "78 Large Blue Potion (restricted) "); None when the row doesn't say."""
+    want = r"(?:^|[;|])\s*(\d+)\s+" + re.escape(item.strip()) + ITEM_MARKS + r"\s*($|[|;,])"
+    for t in b.entry_texts(e):
+        m = re.search(want, t, re.I)
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def row_count(b: Bot, item: str, menu: dict[str, Any] | None = None) -> int | None:
+    """How many the open menu's row of item holds - the row choose() takes, the first. An item can
+    have two rows (restricted from trading, and not), and the game gives nothing when asked for more
+    than the row holds: ask for at most this, then come back for the next row. menu: the open menu
+    when the caller has just read it."""
+    top: dict[str, Any] | None = menu if menu is not None else b.dialog().get("top")
+    where = b.find_entry(top, item_pattern(item))
+    if top is None or where is None:
+        return None
+    return entry_count(b, top["rows"][where[0]][where[1]], item)
 
 
 # ---------------------------------------------------------------------------------------- getting there
@@ -228,7 +252,10 @@ def visit(b: Bot, role: str | None, name: str | None = None, candidates: Sequenc
         raise Stopped(_("I don't know where to find a {role} - visit one with the agent running first",
                         role=(role or name or "").replace("_", " ")))     # a named NPC has no role
     mid, npc, x, y = target
-    b.log(_("going to {npc} on {map}", npc=npc, map=atlas.label(mid)))
+    # Reopening a nearby NPC's menu is a visit, but doesn't need a travel announcement.
+    nearby = b.find_npc(npc, (x, y), DialogsMixin.NPC_SPOT) if b.map_id() == mid else None
+    if nearby is None or not in_npc_talking_range(b.me(), nearby, atlas.model(mid)):
+        b.log(_("going to {npc} on {map}", npc=npc, map=atlas.label(mid)))
     stats.reading(b)            # the results: loot before the trip, fares on it, the trade after it
     # The walk up to the NPC is travelling too: most visits stay on one map (the next buyer in the
     # same town), where travel() has nothing to plan, so this keeps the Swift fusion beast on for it.
@@ -371,7 +398,7 @@ def in_town(b: Bot, npcs: Sequence[Npc]) -> list[Npc]:
     return list(npcs) if town_map is None else [n for n in npcs if n[0] == town_map]
 
 
-def withdraw(b: Bot, item: str, n: int, *, stock: int | None = None):
+def withdraw(b: Bot, item: str, n: int, *, stock: int | None = None) -> int:
     """Take up to n of item out of the storehouse (the trip's town's, during a restock). Returns
     how many arrived in the bag, counted at the storehouse: a potion drunk on the way there is not a
     potion the storehouse failed to hand over (that used to send the trip on to a shop)."""
@@ -395,13 +422,15 @@ def withdraw(b: Bot, item: str, n: int, *, stock: int | None = None):
             b.log(_("no {item} in the storehouse", item=item))
             b.__dict__.setdefault("storehouse_lacks", set()).add(item.strip().lower())
             return 0
-        pick(b, item_pattern(item), n)
+        held = row_count(b, item)
+        ask = min(n, held) if held else n
+        pick(b, item_pattern(item), ask)
     finally:
         b.close_dialogs()
     # the bag is given its moment, as for a deposit: counted at once, a withdrawal read "took 0"
     # and the farm loop's restock bought again what the storehouse had just handed over
     transaction = InventoryTransaction({item.lower(): before})
-    transaction.expect(item, n)
+    transaction.expect(item, ask)
     after = transaction.settle(b)
     got = max(0, after.get(item.lower(), 0) - before)
     if stock is not None and got > 0:
@@ -410,6 +439,8 @@ def withdraw(b: Bot, item: str, n: int, *, stock: int | None = None):
         refused(b).clear()          # something came out: there may be room again
     b.log(_("took {n} {item} out of the storehouse", n=got, item=item))
     stats.moved(b, "withdrawn", item, got)
+    if held is not None and held < n and got > 0:       # the rest is on another row
+        got += withdraw(b, item, n - got, stock=stock)
     return got
 
 
@@ -439,7 +470,7 @@ def _heard_full(b: Bot, since: int) -> bool:
         b.sleep(0.25)
 
 
-def deposit(b: Bot, item: str, n: int | None=None):
+def deposit(b: Bot, item: str, n: int | None=None) -> int:
     """Put n (default: all) of item into the storehouse. One the storehouse turned away as full
     this run isn't taken there again (refused)."""
     have = counts(b).get(item.lower(), 0)
@@ -456,7 +487,9 @@ def deposit(b: Bot, item: str, n: int | None=None):
         if not open_section(b, r"^\s*deposit item"):
             b.log(_("the storehouse menu has no deposit"), speak=True)
             return 0
-        if not pick(b, item_pattern(item), n):
+        held = row_count(b, item)
+        ask = min(n, held) if held else n
+        if not pick(b, item_pattern(item), ask):
             return 0
     finally:
         b.close_dialogs()
@@ -464,7 +497,7 @@ def deposit(b: Bot, item: str, n: int | None=None):
     # deposit that worked read "put 0" and "the storehouse may be full" with room to spare, or a
     # stack of it already there. The bag is given that moment (as a withdrawal is).
     transaction = InventoryTransaction({item.lower(): have})
-    transaction.expect(item, -n)
+    transaction.expect(item, -ask)
     put = have - transaction.settle(b).get(item.lower(), 0)
     if put <= 0 and _heard_full(b, since):
         refused(b).add(item.strip().lower())
@@ -473,6 +506,8 @@ def deposit(b: Bot, item: str, n: int | None=None):
         b.__dict__.setdefault("storehouse_lacks", set()).discard(item.strip().lower())   # it has some now
     b.log(_("put {n} {item} into the storehouse", n=put, item=item))
     stats.moved(b, "stored", item, put)
+    if held is not None and held < n and put > 0:       # the rest is on another row
+        put += deposit(b, item, n - put)
     return put
 
 
@@ -761,7 +796,7 @@ def _affordable_quantity(b: Bot, item: str, n: int, have: dict[str, int]) -> int
     return n
 
 
-def sell(b: Bot, item: str, n: int | None=None):
+def sell(b: Bot, item: str, n: int | None=None) -> int:
     """Sell n (default: all) of item to an NPC the game has shown buying it (best price), or else
     the kind of NPC that should."""
     buyers = [t[:4] for t in sorted(knowledge.traders(item, "buy"),
@@ -784,19 +819,23 @@ def sell(b: Bot, item: str, n: int | None=None):
             b.note_dialog(d, "looking for %s to sell" % item)
             b.log(_("{item} isn't on the buyer's list", item=item), speak=True)
             return 0
-        pick(b, item_pattern(item), n)
+        held = row_count(b, item, d["top"])
+        ask = min(n, held) if held else n
+        pick(b, item_pattern(item), ask)
     finally:
         b.close_dialogs()
     # the items leave the bag a moment after the menu closes: counted at once, a sale read "sold 0",
     # its money went to the next job, and the bag trip stored what had been sold
     transaction = InventoryTransaction(before)
-    transaction.expect(item, -n)
+    transaction.expect(item, -ask)
     after = transaction.settle(b)
     sold = have - after.get(item.lower(), 0)
     if sold > 0:
         transaction.paid(b, after)     # the money comes in after the items go
     b.log(_("sold {n} {item}", n=sold, item=item))
     stats.moved(b, "sold", item, sold)
+    if held is not None and held < n and sold > 0:      # the rest is on another row
+        sold += sell(b, item, n - sold)
     return sold
 
 
@@ -853,14 +892,18 @@ def _collection_items(bag: dict[str, int]) -> dict[str, set[str]]:
 
 
 def _collection_kinds(b: Bot) -> tuple[str, ...]:
-    """Route an automatic sale by profession, or by known goods when no profession is learned."""
+    """The buyers a sale asked for with no kind (Tools, a trigger, a script's bare sell_collection) goes to:
+    the character's own gathering kind's first (its buyer takes what the data doesn't know yet), then
+    every other kind of goods the bag holds and the bag manager doesn't keep - bought at the market or
+    got any other way, a fisher's ore is sold too (it stayed in the bag). No profession: those goods'."""
     from . import gathering
 
     skill, _rank = gathering.read_skill(b)
-    if skill:
-        return (gathering.kind_of(skill),)
-    roles = _collection_items(counts(b))
-    return tuple(kind for kind, role in COLLECTION_BUYERS.items() if role in roles)
+    bag = counts(b)
+    roles = {role for role, items in _collection_items(bag).items()
+             if collection_left(b.p, [(bag.get(item, 0), item, 0) for item in sorted(items)])}
+    own = (gathering.kind_of(skill),) if skill else ()
+    return (*own, *(kind for kind, role in COLLECTION_BUYERS.items() if role in roles and kind not in own))
 
 
 def _sell_to_collection_buyer(b: Bot, role: str, candidates: Sequence[Npc],
@@ -934,7 +977,8 @@ def _collection_sale(b: Bot, kind: str, candidates: Sequence[Npc],
 
 
 def sell_collection(b: Bot, kinds: tuple[str, ...] | None = None, *, require_empty: bool = False) -> int:
-    """Sell the specified collection, or choose its buyer from the character's activity.
+    """Sell the specified collection, or with no kind every kind in the bag (_collection_kinds: the
+    character's own gathering kind's buyer first, then the other goods' buyers).
 
     The buyer lists the qualifying bag rows. Apply the bag manager's keep rules and count the
     arnebia received for verified sales. When a gathering trip requires a clear bag, skip confirmed

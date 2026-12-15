@@ -1,6 +1,6 @@
 {
  "format": 1,
- "source": "players seen gathering in the game's own traffic",
+ "source": "players seen gathering in the game's own traffic; rows with \"shown\": places a player showed (near a map's way in from a town), \"level\" where the map data has none or another",
  "places": [
   {
    "skill": "Fishing",
@@ -203,21 +203,132 @@
    "map": 1702,
    "x": 62,
    "y": 37,
-   "casts": 73
+   "casts": 73,
+   "level": null
   },
   {
    "skill": "Mining",
    "map": 1702,
    "x": 74,
    "y": 79,
-   "casts": 72
+   "casts": 72,
+   "level": null
   },
   {
    "skill": "Mining",
    "map": 1731,
    "x": 50,
    "y": 223,
-   "casts": 233
+   "casts": 233,
+   "level": 60
+  },
+  {
+   "skill": "Collect Herbs",
+   "map": 1601,
+   "x": 17,
+   "y": 191,
+   "shown": true
+  },
+  {
+   "skill": "Collect Herbs",
+   "map": 1631,
+   "x": 278,
+   "y": 303,
+   "level": 60,
+   "shown": true
+  },
+  {
+   "skill": "Collect Herbs",
+   "map": 1661,
+   "x": 190,
+   "y": 204,
+   "level": 90,
+   "shown": true
+  },
+  {
+   "skill": "Fishing",
+   "map": 1501,
+   "x": 594,
+   "y": 30,
+   "shown": true
+  },
+  {
+   "skill": "Fishing",
+   "map": 1501,
+   "x": 9,
+   "y": 31,
+   "shown": true
+  },
+  {
+   "skill": "Fishing",
+   "map": 1531,
+   "x": 47,
+   "y": 167,
+   "shown": true
+  },
+  {
+   "skill": "Mining",
+   "map": 1703,
+   "x": 39,
+   "y": 51,
+   "level": null,
+   "shown": true
+  },
+  {
+   "skill": "Mining",
+   "map": 1701,
+   "x": 21,
+   "y": 34,
+   "shown": true,
+   "level": 30
+  },
+  {
+   "skill": "Mining",
+   "map": 1701,
+   "x": 379,
+   "y": 34,
+   "shown": true,
+   "level": 30
+  },
+  {
+   "skill": "Mining",
+   "map": 1701,
+   "x": 34,
+   "y": 236,
+   "shown": true,
+   "level": 30
+  },
+  {
+   "skill": "Mining",
+   "map": 1701,
+   "x": 200,
+   "y": 34,
+   "shown": true,
+   "level": 30
+  },
+  {
+   "skill": "Mining",
+   "map": 1731,
+   "x": 122,
+   "y": 60,
+   "level": 60,
+   "shown": true
+  },
+  {
+   "skill": "Mining",
+   "map": 1762,
+   "x": 54,
+   "y": 127,
+   "level": 90,
+   "shown": true
+  },
+  {
+   "skill": "Mining",
+   "map": 1704,
+   "x": 40,
+   "y": 48,
+   "level": null,
+   "shown": true
   }
  ]
 }

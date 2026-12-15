@@ -132,3 +132,27 @@ def test_no_pet_no_change(clock: Clock) -> None:
     straight_walk(b)
     b.count_kills(b.snap())
     assert b._pet_needs_us(fight_on(b, calm)) is False
+
+
+def test_the_pets_attacker_is_judged_by_the_farms_own_rules(clock: Clock) -> None:
+    """_pet_needs_us looked for the pet's attacker with no farm rules, the farm loop with them: one
+    the farm left out took us out of the fight and straight back into it, 255 times in 4 s."""
+    calm, biter = monster(-3, x=110.0, hp=800, maxhp=900), monster(-7, x=103.0, name="Hyena")
+    b = caster_bot([bite(-7)], [calm, biter, pet_entity()])
+    b.agent_version = 44
+    straight_walk(b)
+    b.count_kills(b.snap())
+    b.farm_filter = (None, "", "Hyena", [])           # the farm skips Hyenas by name
+    assert b._pet_needs_us(fight_on(b, calm)) is False
+    assert -7 not in [e["id"] for e in b.targets(b.snap(), *b.farm_filter)]
+
+
+def test_a_pets_attacker_inside_an_avoided_zone_is_fought_by_both(clock: Clock) -> None:
+    calm, biter = monster(-3, x=110.0, hp=800, maxhp=900), monster(-7, x=103.0, name="Hyena")
+    b = caster_bot([bite(-7)], [calm, biter, pet_entity()])
+    b.agent_version = 44
+    straight_walk(b)
+    b.count_kills(b.snap())
+    b.farm_filter = (None, "", "", [(100.0, 0.0, 106.0, 200.0)])   # the Hyena stands in the map's boss zone
+    assert b._pet_needs_us(fight_on(b, calm)) is True
+    assert b.targets(b.snap(), *b.farm_filter)[0]["id"] == -7      # and the farm loop picks it next

@@ -8,18 +8,20 @@ log bore it out: 41-42% critical hits on every day before, 50% the day the bot o
 windows, and Relentless Slash crit 49% of the time inside them.
 
 So Relentless Slash is never free: at half the hits critical it costs about 4 combos for some
-35,000 (its +30% a cast builds up), the best use of a combo; Rapid Sting costs 8 for about 42,500,
-with its own 6 s cooldown, so it goes when it is up and combos are plenty (RAPID_KEEP); Blade
+35,000 (its +30% a cast builds up); Rapid Sting ("0-8 combos", 6 s cooldown) takes what there is up to 8
+and hit about as hard with 3 as with 8 (tried in game, 2026-12-10: 26,100 with 3, 27,500-29,800 with 4-6, a
+night's median 30,600 with 8 or more; Blade Strike 16,800 for none), the best use of a combo by far, so it
+goes whenever it is up with 3 or more: combos come back by themselves, about one a second (measured in
+game, out of a fight too), and a full bar wastes them; Blade
 Fury Dance hit 110,000-280,000 a cast on a pack; Fan of Knives costs no combos at all.
 
 The order (pick), after the player's own "whenever ready" skills:
-  1. Kidney Strike with at least 8 combos to spend while its critical hits last, unless the target
+  1. Kidney Strike with KIDNEY_COMBOS to spend while its critical hits last, unless the target
      dies before it pays and no other monster is there to take the rest;
   2. a long fight: Puncture and Slit Throat when they are not on the target;
   3. three or more monsters round us: Blade Fury Dance; two or more in its arc: Fan of Knives;
-  4. Rapid Sting when it is up and RAPID_KEEP combos are there (8 stay for a Relentless Slash), or
-     with no T-key reading;
-  5. Relentless Slash, else Rapid Sting.
+  4. Rapid Sting when it can go (up, and 3 combos there or no T-key reading), else
+     Relentless Slash: no combos are kept back for Relentless Slash.
 Then the usual picker (Blade Strike).
 
 Combos are saved for Shriek only for HOLD_MOST seconds in a row: if the bar never gets to 20 (a
@@ -32,8 +34,9 @@ there are combos for its critical hits; nearer, walking up and Kidney Strike do 
 cooldown). Shadow Steps (+50% speed) starts a walk to a monster more than 12 yards off (fighting.py).
 
 Every cast goes to the field log with its critical hits and the combos before it (combat.py), so a
-player's log can settle what is still guessed: how long the +30% of Relentless Slash lasts
-(RELENTLESS_KEEP), how much the critical hits really rise, and how combos come."""
+player's log can settle what is still guessed. A level 89 Assassin's night (2026-12-09) settled two: the +30%
+of Relentless Slash lasts under 5 s (RELENTLESS_KEEP), and combos come back by themselves, about one a
+second; game tests the next night, what Rapid Sting does with fewer than 8."""
 
 from __future__ import annotations
 
@@ -75,14 +78,16 @@ DETERMINATION = "Assassin's Determination"   # "Increase Maximum Combo by 2"
 SEAL_FATE = "Seal Fate"                      # "each critical hit gives you 1 additional combo"
 
 CRIT_WINDOW = 10.0       # seconds of doubled critical hit after Kidney Strike or Leap Gouge
-RELENTLESS_KEEP = 10.0   # seconds Relentless Slash's +30% is taken to wait for the next one (not in the text)
+RELENTLESS_KEEP = 4.0    # seconds Relentless Slash's +30% waits for the next one: measured, a normal hit 5 s or more after
+                         # the last one did ~20,000 as a first one, under 5 s ~26,400 (a level 89's night, 2026-12-09)
 RELENTLESS_MOST = 4      # "stacks 4 times at max"
 COMBO_MOST = 20          # the combo bar (22 with Assassin's Determination)
-KIDNEY_COMBOS = 8        # combos at hand for a critical window to be worth opening
+KIDNEY_COMBOS = 3        # combos at hand for a critical window to be worth opening: Rapid Sting's least. About 10
+                         # more come back by themselves during its 10 s (measured), and with Rapid Sting from 3 the
+                         # bar seldom gets to 8 (the 8 before would have left the window shut nearly always)
 KIDNEY_HP = 25           # % HP under which a lone monster dies before the window pays
 KNIVES_HITS = 2          # monsters in Fan of Knives' arc for it to beat a single hit
 FURY_HITS = 3            # monsters round us for Blade Fury Dance (110,000-280,000 a cast on a pack)
-RAPID_KEEP = 16          # combos for Rapid Sting when it is up: its 8, and 8 left for Relentless Slash
 HOLD_MOST = 20.0         # seconds in a row combos are saved for Piercing Shriek...
 HOLD_REST = 20.0         # ... then spent this long before saving again
 LEAP_FROM = 15.0         # yards: nearer, walking up and Kidney Strike open the same critical hits
@@ -199,12 +204,10 @@ class Play:
         knives = have.get(KNIVES)
         if knives is not None and v.area_hits(knives) >= KNIVES_HITS:
             return knives
-        rapid = have.get(RAPID)
-        if rapid is not None and RELENTLESS in have:
-            points = self.book.points(now)
-            if points is None or points >= RAPID_KEEP:
-                return rapid
-        return have.get(RELENTLESS) or rapid
+        # Rapid Sting whenever it can go (in `have`: up, 3 there - classplay's combo_least): combos come back by themselves
+        # (~1 a second, measured) and the bar was full in a quarter of a night's readings, so keeping 8 more
+        # for Relentless Slash (16, before) only lost them
+        return have.get(RAPID) or have.get(RELENTLESS)
 
     @staticmethod
     def _lasts(v: View) -> bool:

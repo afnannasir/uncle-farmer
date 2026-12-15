@@ -268,6 +268,8 @@ class World:
             chance = getattr(ev, name)
             if not chance or self.rnd.random() >= chance * dt / 60.0:
                 continue
+            if name == "chatbox" and self.chat_open:
+                continue        # already open: one close answers it, so it isn't counted again
             ev.happened[name] = ev.happened.get(name, 0) + 1
             if name == "critter":
                 self._spawn(near=True, critter=True)

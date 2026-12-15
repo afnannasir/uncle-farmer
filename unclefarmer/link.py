@@ -4,7 +4,6 @@ The agent picks a free port in 17311..17330 and writes agent.<pid>.port ("port p
 agent\\run. A connection must start with `auth <secret>`. One request line, one reply line.
 """
 
-from __future__ import annotations
 
 import ctypes
 import glob
@@ -13,7 +12,7 @@ import socket
 import threading
 from typing import Any, Protocol
 
-from . import gamelang, jsonio as json, learnids, paths, settings
+from . import applog, gamelang, jsonio as json, learnids, paths, settings
 
 HOST = "127.0.0.1"
 
@@ -114,7 +113,7 @@ class AgentLink:
         return self._ask(line).decode("utf-8")
 
     def _ask(self, line: str) -> bytes:
-        """The reply line to one request line, as bytes (json() hands them to orjson as they are)."""
+        """The reply line to one request line, as bytes (json() hands them to jsonio.loads as they are)."""
         with self.lock:
             if self.broken:
                 raise AgentError(self.broken)
@@ -159,7 +158,7 @@ class AgentLink:
         except OSError:
             pass
 
-    def __enter__(self) -> "AgentLink":
+    def __enter__(self) -> AgentLink:
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -218,7 +217,9 @@ def games() -> list[tuple[int, str | None, str | None]]:
                 s = a.json("mem")
                 if s.get("ok"):
                     me = s["self"]
-                    name = settings.live_profile(me["name"], me.get("id"), server_name(a))
+                    server = server_name(a)
+                    name = settings.live_profile(me["name"], me.get("id"), server)
+                    applog.ensure_character(applog.character_path(server, me.get("id"), me["name"], me.get("class")))
                     where = s["map"]["name"]
         except (AgentError, OSError, ValueError):
             # A crashed game's port file can outlive it; later Windows PID reuse made those stale

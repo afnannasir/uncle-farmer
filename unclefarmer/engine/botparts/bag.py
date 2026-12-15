@@ -72,6 +72,8 @@ class BagMixin(Parts):
                 return used
         if getattr(self, "in_fight", False):
             return False          # the arrow keys would walk us about in the fight: not now
+        if self.dialog().get("open"):
+            return False          # nor browse a menu of ours: later
         row = self.bag_cursor(name)
         if row is None:
             return False
@@ -112,6 +114,9 @@ class BagMixin(Parts):
         before = town.counts(as_bot(self)).get(name.lower(), 0)
         if before <= 0 or self.bag_cursor(name) is None:
             return 0
+        held = self._cursor_count(name)     # one row: the item may have another
+        short = held is not None and held < n
+        wanted, n = n, held if short and held else n
         self.log(_("throwing away {n} {item} (the bag manager says so)", n=n, item=name))
         self.key(self.p.get("discard_key", "shift+delete"))
         self.sleep(0.6)
@@ -131,7 +136,20 @@ class BagMixin(Parts):
             return 0
         from ... import stats
         stats.moved(self, "thrown", name, gone)      # picked up, then thrown: the results say so
+        if short:
+            gone += self.throw_item(name, wanted - gone)
         return gone
+
+    def _cursor_count(self, name: str) -> int | None:
+        """How many the bag row under the cursor holds, when it is name's; None if unreadable."""
+        u = self.ui()
+        rows = self.a.json("mem bag")
+        if not u or not jsonio.is_array(rows) or not 0 <= u["cursor"] < len(rows):
+            return None
+        row = rows[u["cursor"]]
+        if name.strip().lower() not in (row.get("name") or "").strip().lower():
+            return None
+        return int(row.get("count") or 0) or None
 
     def throw_items(self, todo: list[tuple[str, int]]) -> list[tuple[str, int]] | None:
         """Discard a complete bag-rule plan without opening the bag menu for every item.
@@ -301,7 +319,9 @@ class BagMixin(Parts):
                        pct=int(share)), speak=True)
             self.finish()
             raise Stopped(_("the bag is full"))
-        from .. import town
+        from .. import restarts, town
+        if restarts.put_off(as_bot(self)):
+            return False                   # the server restarts within minutes: the trip is made after it
         self.log(_("the bag is {pct}% full - going to sell and store by the bag manager's rules", pct=int(share)),
                  speak=True)
         self.away_reason = _("the bag trip")      # the farm loop's way back says so, not "died?"

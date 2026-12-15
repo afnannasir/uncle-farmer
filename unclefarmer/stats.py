@@ -30,7 +30,7 @@ import time
 from collections.abc import Collection, Generator, Iterable, Mapping
 from typing import TYPE_CHECKING, Any, TypeGuard
 
-from . import jsonio as json, knowledge, paths
+from . import filelock, jsonio as json, knowledge, paths
 from .clock import CLOCK, Clock
 from .engine.botparts.base import PausedUnread, STOPPING, note_failure
 from .errors import carry_on
@@ -247,6 +247,13 @@ class CombatStats:
             row["damage"] += amount
             if kind == "crit":
                 row["crits"] += 1
+
+    def note_heard(self, name: str) -> None:
+        """A cast of ours the game sent no report for, known by its sound (combat.read_sounds):
+        counted with the skill's casts, with no hit (it is a buff or a guard on us)."""
+        with self.lock:
+            if self.on:
+                self.skills.setdefault(skill_name(name), _blank_skill())["uses"] += 1
 
     def note_kill(self, name: str | None) -> None:
         with self.lock:
@@ -929,7 +936,9 @@ def adopt_old_file(who: str) -> bool:
                 continue
             try:
                 if not os.path.exists(own):
-                    os.replace(old, own)
+                    # the app holds its own data files open (filelock): its own move lets go first
+                    filelock.move(old, own)
+                    filelock.acquire(own)
                 else:
                     _merge(old, own)
                 moved = True
@@ -954,8 +963,13 @@ def _merge(old: str, own: str) -> bool:
             f.writelines(added + after)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(copy_path, own)
-    os.remove(old)
+        held = filelock.release(own)         # (the app holds its data files open: a replace needs it let go)
+        try:
+            os.replace(copy_path, own)
+        finally:
+            if held:
+                filelock.acquire(own)
+    filelock.delete(old)
     return True
 
 
@@ -1431,7 +1445,7 @@ def _kind_word(kind: str) -> str:
 
 def _hit(h: Hit | None, by: bool = False) -> str:
     if not h:
-        return "null"
+        return _("no hit")
     t: dict[str, Any] = h.get("target") or {}
     name = t.get("name") if t.get("name") is not None else t.get("id")
     bits = [_n(h.get("damage", 0)), "(%s)" % _kind_word(str(h.get("kind")))]
@@ -1444,7 +1458,7 @@ def _hit(h: Hit | None, by: bool = False) -> str:
 
 def _combat_lines(c: dict[str, Any] | None) -> list[str]:
     if c is None:
-        return [_("Damage data: null (no hit data for this run)")]
+        return [_("Damage data: none (no hit data for this run)")]
     out: list[str] = []
     g: dict[str, Any] = c.get("given") or {}
     out.append(_("Damage given: {dmg} ({hits} hits, {misses} misses)", dmg=_n(g.get("damage", 0)),
@@ -1475,7 +1489,7 @@ def _combat_lines(c: dict[str, Any] | None) -> list[str]:
                                   name=name, dmg=_n(s.get("damage", 0)), hits=s.get("hits", 0),
                                   crits=s.get("crits", 0), breaks=s.get("breaks", 0)))
     kill: dict[str, Any] = c.get("last_kill") or {}
-    out.append(_("Last monster killed: {name}", name=kill.get("name") or "null"))
+    out.append(_("Last monster killed: {name}", name=kill.get("name") or _("none")))
     return out
 
 

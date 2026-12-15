@@ -102,6 +102,8 @@ class Parts:
     share_tried: int            # the half hour of the last secret room share try (engine/chores.py)
     trip_checked: float
     traveling: bool
+    chest_hunting: bool
+    readying_dungeon: bool
     gang_base: tuple[int, str] | None   # (map id, gang name) of the named gang base entered this run
     vip_refused: bool           # a ride's free VIP entry took us nowhere this run: fares from now on
     # the pet (engine/pets.py) and the fusion beasts (engine/beasts.py)
@@ -167,6 +169,9 @@ class Parts:
     flee_wait_until: float      # a hearthstone that failed: not tried again before
     said_no_hearth: bool
     fleeing: bool               # _flee is under way: no second flee from inside it (may_flee)
+    skills_blocked: bool        # healing in town after a flee: the game takes no skill there (red potions heal)
+    heal_up_to: float | None    # healing up out of town after a flee: heal_now heals up to this
+    _zone_map: tuple[int, float]  # (map, when read) for skills_off
     away_reason: str | None     # why we left the farm's map ourselves (the bag trip), for the way back
     started: float
     resumed_at: float
@@ -221,6 +226,13 @@ class Parts:
     last_attacked: float
     last_death: float
     hp_seen: float | None
+    init_pet_done: bool
+    init_pet_id: int | None
+    init_pet_started_at: float | None
+    pet_seen_hp: tuple[int, float] | None
+    pet_attack_until: float
+    pet_mp_low: bool
+    pet_vitals_at: float
     _speech: str
     _speech_at: float
     last_points_key: float
@@ -269,8 +281,11 @@ class Parts:
         def move_key(self, direction: str) -> str: ...
         # health.py
         def hotkey_of(self, name: str) -> str | None: ...
+        def potion(self, kind: str) -> tuple[str | None, str | None]: ...
+        def potion_plan(self, kind: str, top: float) -> tuple[float, float, dict[str, Any] | None]: ...
         def ask_vitals(self, what: str) -> bool | None: ...
         def look_after(self, me: dict[str, Any] | None = None) -> dict[str, Any]: ...
+        def skills_off(self, me: dict[str, Any]) -> bool: ...
         def may_flee(self) -> bool: ...
         def rest_up(self, me: dict[str, Any]) -> bool: ...
         def mp_now(self, me: dict[str, Any], now: float) -> tuple[float, float] | None: ...

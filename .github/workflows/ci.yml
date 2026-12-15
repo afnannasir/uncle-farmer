@@ -291,8 +291,11 @@ jobs:
         run: |
           zip=$(ls dist/ci/UncleFarmer-*.zip)
           # On the system drive: the updater installs on NTFS only, and the runners' work drive is ReFS.
-          uv run --locked python update_compat.py --new "$zip" --from master --from dev --from v1.1.0 \
-            --work "$SYSTEMDRIVE/update-compat"
+          # --with orjson: the old releases' own updater source runs here, and their jsonio imports orjson
+          # (gone from the app and uv.lock since 2026-12; their frozen exes carry their own copy). Only this
+          # step's environment gets it: the audit reads uv.lock.
+          uv run --locked --with "orjson==3.13.0" python update_compat.py --new "$zip" --from master --from dev \
+            --from v1.1.0 --work "$SYSTEMDRIVE/update-compat"
 
       - name: Summary
         shell: bash

@@ -11,7 +11,7 @@ import random
 from collections.abc import Callable
 from typing import Any
 
-from ... import atlas
+from ... import atlas, jsonio
 from ...i18n import _
 from .. import beasts, combat, fieldnotes, followopts
 from ...nearby import OWNER
@@ -32,6 +32,7 @@ class WalkingMixin(Parts):
     JUMP_WAIT = 3.0       # seconds on a teleport pad before it counts as shut (the server moved
     JUMP_NEAR = 4.0       # us 0.4 s after the step); within this of the landing = moved
     JUMP_LIMIT = 6        # pads one walk may take: a loop of pads must not walk forever
+    NPC_REPLANS = 10      # NPC cells newly seen that one walk plans round (a wandering one is always on a new one)
 
     DIST_LIMIT = 150      # steps the walking-distance search looks out to; further counts as out of reach
     # One round of a walk's readings taking this long means the game hung (a map loading, a pause
@@ -56,38 +57,58 @@ class WalkingMixin(Parts):
         """The time limit for a walk of this many tiles (see WALK_RATE)."""
         return min(self.WALK_MAX, max(self.WALK_MIN, self.WALK_SLACK * tiles / self.WALK_RATE + 10.0))
 
-    def npc_cells(self, dest: tuple[float, float], keep: float = 2.5) -> set[tuple[int, int]]:
-        """The cells standing NPCs and other players take up: nobody can walk through them, and the
-        map doesn't know where they stand. An NPC takes the cells round it too (its counter, its
-        stall); a player takes its own cell. Pets and summons (" belongs to ") follow their owner
-        about and are left out, and so is our own cell, and everything near dest (the NPC we may be
-        walking up to, a monster with players round it)."""
+    @staticmethod
+    def _player_cells(snap: dict[str, Any]) -> set[tuple[int, int]]:
+        """Other players block their current tile only outside towns and safe zones."""
+        mid = snap_map(snap)
+        if not mid:
+            return set()
+        me: dict[str, Any] = snap.get("self") or {}
+        own_id = me.get("id")
         cells: set[tuple[int, int]] = set()
+        for entity in snap.get("entities") or ():
+            pid = entity.get("id")
+            if (entity.get("kind") != "player" or not isinstance(pid, int) or pid <= 1000
+                    or pid == own_id or OWNER in str(entity.get("name") or "")):
+                continue
+            x, y = entity.get("x"), entity.get("y")
+            if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+                continue
+            if not atlas.in_safe_zone(mid, x, y):
+                cells.add((int(x + 0.5), int(y + 0.5)))
+        return cells
+
+    def _walk_snapshot(self) -> dict[str, Any]:
         try:
-            snap = self.snap()
+            return self.snap()
         except STOPPING:
             raise                   # a stop, a death or a lost agent must not look like "no NPCs"
         except Exception as e:
             note_failure(self, "reading NPC positions", e)
-            return cells
-        me: dict[str, Any] = snap.get("self") or {}
+            return {}
+
+    def _walk_obstacle_cells(self, dest: tuple[float, float], snap: dict[str, Any] | None = None, *,
+                             include_players: bool = True) -> tuple[set[tuple[int, int]], set[tuple[int, int]]]:
+        """Return occupied tiles and NPC clearance from one snapshot."""
+        if snap is None:
+            snap = self._walk_snapshot()
+        solid: set[tuple[int, int]] = self._player_cells(snap) if include_players else set()
+        clearance: set[tuple[int, int]] = set()
         ents: list[dict[str, Any]] = snap.get("entities") or []
         for e in ents:
-            npc = e.get("kind") == "npc" or (e.get("id", 0) < 0 and (e.get("maxhp") or 0) >= NPC_HP)
-            player = (e.get("kind") == "player" and e.get("id") != me.get("id")
-                      and OWNER not in str(e.get("name") or ""))
-            if not (npc or player) or not isinstance(e.get("x"), (int, float)) or not isinstance(e.get("y"), (int, float)):
+            kind = e.get("kind")
+            # an NPC's 20,000,000 HP makes it one whatever its kind: town guards come as kind "other",
+            # a treasure chest as a "monster" (chests.py); walked round, as dev always did
+            npc = kind == "npc" or (e.get("id", 0) < 0 and (e.get("maxhp") or 0) >= NPC_HP)
+            if not npc or not isinstance(e.get("x"), (int, float)) or not isinstance(e.get("y"), (int, float)):
                 continue
-            x, y = int(round(e["x"])), int(round(e["y"]))
-            if math.hypot(x - dest[0], y - dest[1]) <= keep:
+            # The client rounds positive map coordinates up at a half tile.
+            x, y = int(e["x"] + 0.5), int(e["y"] + 0.5)
+            solid.add((x, y))
+            if math.hypot(x - dest[0], y - dest[1]) <= 2.5:
                 continue
-            if npc:
-                cells.update((x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
-            else:
-                cells.add((x, y))
-        if "x" in me and "y" in me:
-            cells.discard((int(me["x"]), int(me["y"])))     # where we stand is never a wall
-        return cells
+            clearance.update((x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+        return solid, clearance - solid
 
     def _walk_broken(self, me: dict[str, Any], moves: int) -> str | None:
         """Why a walk round breaks the walk off: "moved" (the player moved us while paused since
@@ -138,7 +159,7 @@ class WalkingMixin(Parts):
         for _sign, k in held.values():
             self.hold(k)
         try:
-            start = self.clock.time()
+            start = began = self.clock.time()
             left = sum(abs(target[a] - (me["x"], me["y"])[a]) for a in held)
             limit = self.walk_timeout(left) if timeout is None else timeout
             best, best_at = left, start
@@ -153,12 +174,16 @@ class WalkingMixin(Parts):
                 broken = self._walk_broken(me, moves)
                 if broken:
                     return broken
-                if near and self.clock.time() >= near_at:
-                    near_at = self.clock.time() + self.NEAR_EVERY
-                    if near(me):
-                        return "near"
                 if self.clear_popups():
                     best_at = self.clock.time()
+                held_up = self._stun_pause(me, tick, began)
+                if held_up:
+                    start += held_up          # (stunned: this time is neither the walk's nor a stuck's)
+                    best_at = self.clock.time()
+                    continue
+                stop, near_at = self._near_due(near, me, near_at)
+                if stop:
+                    return "near"
                 pos = (me["x"], me["y"])
                 self._let_go_reached(held, target, pos, tol)
                 if not held:
@@ -174,6 +199,72 @@ class WalkingMixin(Parts):
         finally:
             for _sign, k in held.values():
                 self.let_go(k)
+
+    def _near_due(self, near: Callable[[dict[str, Any]], bool] | None, me: dict[str, Any],
+                  near_at: float) -> tuple[bool, float]:
+        """near() (a monster in sight? it reads the whole world) a few times a second, not every step:
+        (stop the walk, when to ask next)."""
+        if near is None or self.clock.time() < near_at:
+            return False, near_at
+        return near(me), self.clock.time() + self.NEAR_EVERY
+
+    STUN_MOST = 7.0       # seconds in a row at speed 0 still taken for a stun (two in a row: 5.9 s at most, measured)
+    STUN_GAP = 1.0        # seconds between two readings at speed 0 past which the second is a new stun
+    STUN_LONG_GAP = 15.0  # ... unless the last one was past STUN_MOST this long ago: the same block still
+                          # (a step aside, a fight between two walks), counted as a stuck, not paused again
+
+    def _stun_pause(self, me: dict[str, Any], tick: float, began: float | None = None) -> float:
+        """Seconds of this walk round spent stunned, else 0. The game gives the character a walking speed
+        of 0 while a monster's stun holds it (agent 85 `speed`; measured 2026-12-09: 115 times out of 115
+        right after Scare, Sigh of Death or Pester landed, ~3 s each): no walking happens then, and the
+        walk took it for a stuck and stepped aside at random (45 times in 45 minutes). Past STUN_MOST in
+        a row it is no stun any more (a real block, a long root): the walk counts it as before, and the
+        next walk too while the speed stays 0. began: when this walk began (an earlier walk's reading counts
+        nothing of this one). An agent without `speed` never pauses."""
+        speed = me.get("speed")
+        last: float | None = self.__dict__.get("_stun_tick")
+        if speed != 0:            # (None: an agent before 85)
+            self.__dict__["_stun_since"] = self.__dict__["_stun_tick"] = self.__dict__["_stun_long"] = None
+            return 0.0
+        since: float | None = self.__dict__.get("_stun_since")
+        long_at: float | None = self.__dict__.get("_stun_long")
+        if since is not None and long_at is not None and tick - long_at <= self.STUN_LONG_GAP:
+            self.__dict__["_stun_tick"] = self.__dict__["_stun_long"] = tick
+            return 0.0            # at 0 since a "stun" past STUN_MOST, never moving in between: no stun
+        if since is None or last is None or tick - last > self.STUN_GAP:
+            # a new stun: none under way, or the last reading at 0 is old (a walk that ended during a stun
+            # left its start behind: the next one, minutes later, would have looked 7 s long at once)
+            self.__dict__["_stun_since"] = since = tick
+            self.__dict__["_stun_long"] = None
+            last = None
+            self._note_stun(me)
+        self.__dict__["_stun_tick"] = tick
+        if tick - since > self.STUN_MOST:
+            self.__dict__["_stun_long"] = tick
+            return 0.0
+        if last is None:
+            return 0.0
+        return max(0.0, tick - max(last, began if began is not None else last))
+
+    def _stunned_now(self) -> bool:
+        """A stun under way (its last reading at 0 under STUN_GAP ago, under STUN_MOST long): no stuck."""
+        since: float | None = self.__dict__.get("_stun_since")
+        last: float | None = self.__dict__.get("_stun_tick")
+        if since is None or last is None or self.__dict__.get("_stun_long") is not None:
+            return False
+        now = self.clock.time()
+        return now - last <= self.STUN_GAP and now - since <= self.STUN_MOST
+
+    def _note_stun(self, me: dict[str, Any]) -> None:
+        """One field line a stun (kind "stun"): where, and the last monster cast that struck us (whose stun)."""
+        notes: fieldnotes.Struck | None = getattr(self, "struck_notes", None)
+        last = notes.last if notes is not None else None
+        from ... import applog
+        applog.field({"kind": "stun", "who": getattr(self, "character", None), "map": getattr(self, "_snap_map_id", None),
+                      "ms": int(self.clock.time() * 1000), "at": [me.get("x"), me.get("y")],
+                      "fight": bool(getattr(self, "in_fight", False)),
+                      "struck_ago": None if last is None else round(self.clock.time() - last[0], 1),
+                      "struck_skill": None if last is None else last[1], "struck_by": None if last is None else last[2]})
 
     def _no_progress(self, tick: float, best_at: float) -> tuple[float, bool]:
         """A walk round that got no closer: (when the walk last counted as moving, stuck?). A round
@@ -210,7 +301,7 @@ class WalkingMixin(Parts):
         self.last_hp = me.get("hp")
         self.hold(k)
         try:
-            start = self.clock.time()
+            start = began = self.clock.time()
             best, best_at = pos, start
             near_at = 0.0
             moves = getattr(self, "pause_moves", 0)
@@ -223,14 +314,19 @@ class WalkingMixin(Parts):
                 broken = self._walk_broken(me, moves)
                 if broken:
                     return broken
+                if self.clear_popups():
+                    best_at = self.clock.time()      # the time the window held us doesn't count as stuck
+                held_up = self._stun_pause(me, tick, began)
+                if held_up:
+                    start += held_up          # (stunned: this time is neither the walk's nor a stuck's)
+                    best_at = self.clock.time()
+                    continue
                 # near() reads the whole world (is a monster in sight?): a few times a second is
                 # plenty, where the position is read every step to stop on the right tile
                 if near and self.clock.time() >= near_at:
                     near_at = self.clock.time() + self.NEAR_EVERY
                     if near(me):
                         return "near"
-                if self.clear_popups():
-                    best_at = self.clock.time()      # the time the window held us doesn't count as stuck
                 pos = me["x"] if axis == 0 else me["y"]
                 if (target - pos) * sign <= tol:
                     return "arrived"
@@ -256,6 +352,7 @@ class WalkingMixin(Parts):
         # profile turns it off, or this walk already got stuck once: then one axis at a time.
         diagonal = self.p.get("walk_diagonal", True)
         replanned = False     # planned again once from a start cell the map calls a wall
+        seen: set[tuple[int, int]] = set()   # NPC cells that came into view on the way
         self._walk_jumps = 0  # teleport pads taken on this walk (JUMP_LIMIT)
         while attempt < 4:
             if self._left_map(mid):
@@ -270,10 +367,11 @@ class WalkingMixin(Parts):
             # NPCs and other players can't be walked through and the map doesn't know where they
             # stand: plan round them, read afresh each time the walk is planned again (the survey
             # once stood stuck behind a smithy's three NPCs).
-            plan = self._obstacle_map(m, cell, here)
-            hops = self._walk_hops(m, plan, mid, here, cell, diagonal, replan=not replanned)
+            self._npcs_seen = seen      # (again each round: a walk made on the way had its own)
+            hops = self._walk_plan(m, mid, here, cell, diagonal, map_change, replan=not replanned)
             if hops is None:
-                # No way out of a wall cell: the position was most likely read on the map we just
+                # Re-read the position after a jump or when there is no way out of a wall cell.
+                # A wall cell can mean a map change: the position was most likely read on the map we just
                 # came to (a false "no way" after an exit crossing). Wait for the map change to
                 # finish, then plan once more from a fresh reading.
                 replanned = True
@@ -296,9 +394,9 @@ class WalkingMixin(Parts):
                 self.log(_("hit {n} times on the way - giving up this walk", n=attacks))
                 return "stuck"
             stuck = self._pad_outcome(m, hops, here, cell, stuck)
-            if stuck in ("jumped", "short"):
-                attempt += stuck == "short"
-                continue          # landed past a teleport pad, or stopped short of one: plan again
+            if stuck in ("jumped", "short", "player", "npc"):
+                attempt += stuck not in ("jumped", "npc")     # (NPCs are bounded by NPC_REPLANS)
+                continue          # a pad or a new blocker changed the route
             if stuck == "stuck":
                 diagonal = False
             if not stuck:
@@ -309,7 +407,7 @@ class WalkingMixin(Parts):
                 continue          # a window or a chat line held the keys, not a wall; walk again
             if self._walk_stuck(cell):
                 return "stuck"
-            attempt += 1
+            attempt += not self._stunned_now()     # (a stun costs no attempt: it ends within STUN_MOST, or is a stuck)
         return "stuck"
 
     @staticmethod
@@ -338,79 +436,78 @@ class WalkingMixin(Parts):
         if press and not self.dialog().get("open"):
             self.log(_("{skill} for a long walk", skill=press[1]))
             self.key(press[0])
+            sb.hear_press(press[1])     # (a silent one: Shadow Steps - its sound is read now, not at the next fight)
 
-    # A jump toward (dx, dy) goes away from where we face: the key that turns us, and the facing
-    # (agent 77 "compass", game.ak.C) it must give before the jump is pressed.
-    JUMP_TURN: dict[tuple[int, int], tuple[str, int]] = {
-        (1, 0): ("left", 1), (-1, 0): ("right", 4), (0, 1): ("up", 2), (0, -1): ("down", 8)}
     JUMP_GAIN = 10.0      # the landing must be this far along the planned way, ...
     JUMP_OFF_WAY = 1.5    # ... and within this of it
-    JUMP_TAP_MS = 100     # how long the turning key is held (the player's taps: a median 0.10 s)
+    JUMP_SEEN = 0.5       # seconds a jump has to move us half its length; else the game didn't take it...
+    JUMP_REFUSED = 5.0    # ... and no other jump is tried on a walk for this long
 
-    def _jump_ahead(self, hops: list[tuple[int, int]]) -> bool:
-        """On a long walk on foot, outside fights: face away from the way ahead and jump backward
-        (the Hunter's Escape: 12 tiles, free of the global cooldown, every 20 s) instead of walking
-        those tiles (Phase 1b item 6; measured on the player's own jumps: about 0.9 s for 12 tiles
-        against 2.9 s on foot). Only when the 12 tiles along x or y are all walkable and the
-        landing is on the planned way, at least JUMP_GAIN steps on; only when the agent shows the
-        turn took (an older agent can't: no jump). True when we jumped."""
+    def _jump_ahead(self, hops: list[tuple[int, int]], solid: frozenset[tuple[int, int]] = frozenset()) -> bool:
+        """On a long walk on foot, outside fights: jump backward (the Hunter's Escape: 12 tiles, free
+        of the global cooldown, every 20 s) instead of walking those tiles (Phase 1b item 6; about
+        0.9 s for 12 tiles against 2.9 s on foot). The game takes the jump only with a target
+        selected, and jumps us straight away from it whatever way we face (seen in game
+        2026-12-09): so only with a living monster selected that stands so that the landing,
+        12 tiles away from it, lies on the planned way at least JUMP_GAIN steps on, the line there
+        walkable. Turning to face away did nothing: 5,654 presses of a week's walks gave 424
+        jumps. True when we jumped."""
         sb = getattr(self, "skillbook", None)
         if sb is None or not sb.ok or self.in_fight or self.walk_only or not hops:
             return False
         now = self.clock.time()
+        if now < self.__dict__.get("jump_refused_until", 0.0):
+            return False
         jump = sb.jump_back_for(now)
         if jump is None:
             return False
-        me = self.me()
-        if "compass" not in me:
-            return False          # an agent before 77: the turn can't be checked
-        here = (float(me["x"]), float(me["y"]))
-        way = self._jump_way(here, hops)
-        if way is None:
+        at = self.me()           # (the cheap look first: most hops are too short for a jump)
+        if self.hops_length((int(at["x"]), int(at["y"])), hops) < combat.JUMP_BACK + 3:
             return False
-        step = way[0]
+        snap = self.snap()
+        me = snap["self"]
+        here = (float(me["x"]), float(me["y"]))
+        target = self._selected(snap)
+        if target is None:
+            return False          # nothing selected: the game wouldn't jump
+        npcs, _clearance = self._walk_obstacle_cells(hops[0], snap, include_players=False)
+        landing = combat.jump_landing(atlas.model(self.map_id()), me, target, solid=solid | npcs)
+        if landing is None or self._along_way(here, hops, landing) is None:
+            return False          # a wall on the line, or the jump would go off the way
         if any(r.get("active") for r in beasts.owned(as_bot(self))) or self.dialog().get("open"):
             return False
-        turn, facing = self.JUMP_TURN[step]
-        self.key(self.move_key(turn), self.JUMP_TAP_MS)
-        self.sleep(0.2)           # (past me()'s 0.15 s reuse: a fresh reading)
-        if self.me().get("compass") != facing:
-            return False          # the turn didn't take (a cast turned us, a window held the key)
+        landing_cell = (int(landing[0] + 0.5), int(landing[1] + 0.5))
+        if landing_cell in self._player_cells(self._walk_snapshot()):
+            return False
         press = sb.press_support(jump, now)
         if press is None:
             return False
         self.log(_("{skill} to jump ahead", skill=press[1]))
         self.key(press[0])
-        start = here
-        end = self.clock.time() + 1.0
+        end = self.clock.time() + self.JUMP_SEEN
         while self.clock.time() < end:
             self.sleep(0.1)
             at = self.me()
-            if math.hypot(float(at["x"]) - start[0], float(at["y"]) - start[1]) >= combat.JUMP_BACK / 2:
+            if math.hypot(float(at["x"]) - here[0], float(at["y"]) - here[1]) >= combat.JUMP_BACK / 2:
                 return True
+        self.__dict__["jump_refused_until"] = self.clock.time() + self.JUMP_REFUSED
         return True               # pressed: whatever happened, the walk plans again from here
 
-    def _jump_way(self, here: tuple[float, float], hops: list[tuple[int, int]]
-                  ) -> tuple[tuple[int, int], tuple[float, float]] | None:
-        """The straight jump that follows the planned way: (step, landing), else None. The jump
-        runs along x or y only (the game sends one of the four straight facings)."""
-        if self.hops_length((int(here[0]), int(here[1])), hops) < combat.JUMP_BACK + 3:
+    def _selected(self, snap: dict[str, Any]) -> dict[str, Any] | None:
+        """The living monster the game has selected (agent `mem ui` target), in this snapshot; None
+        with nothing selected, a dead or unseen one, a player or an NPC."""
+        try:
+            ui: object = self.a.json("mem ui")
+        except (OSError, ValueError):     # (a lost agent goes on up: the walk stops for it)
             return None
-        first = hops[0]
-        dx, dy = first[0] - here[0], first[1] - here[1]
-        if max(abs(dx), abs(dy)) < 1:
-            first = hops[1] if len(hops) > 1 else first
-            dx, dy = first[0] - here[0], first[1] - here[1]
-        step = (1 if dx > 0 else -1, 0) if abs(dx) >= abs(dy) else (0, 1 if dy > 0 else -1)
-        n = int(combat.JUMP_BACK)
-        landing = (here[0] + step[0] * n, here[1] + step[1] * n)
-        m = atlas.model(self.map_id())
-        cx, cy = int(here[0] + 0.5), int(here[1] + 0.5)
-        if not all(m.ok(cx + step[0] * k, cy + step[1] * k) for k in range(1, n + 1)):
-            return None           # a wall (or the map's edge) in the way: the jump would stop short
-        if self._along_way(here, hops, landing) is None:
+        tid: object = ui.get("target") if jsonio.is_object(ui) else None
+        if not isinstance(tid, int) or tid >= 0:
             return None
-        return step, landing
+        entities: list[dict[str, Any]] = snap.get("entities") or []
+        e = next((x for x in entities if x.get("id") == tid), None)
+        if e is None or e.get("kind") != "monster" or (e.get("hp") or 0) <= 0:
+            return None
+        return e
 
     def _along_way(self, here: tuple[float, float], hops: list[tuple[int, int]],
                    point: tuple[float, float]) -> float | None:
@@ -463,13 +560,47 @@ class WalkingMixin(Parts):
         self._fight_on_the_way(cell)
         return attacks + 1
 
-    def _obstacle_map(self, m: Any, cell: tuple[int, int], here: tuple[int, int]) -> Any:
-        """The map with the NPCs and players standing about made walls (npc_cells), our own cell
-        and the goal left open; the map itself when nobody stands in the way."""
-        blocked = self.npc_cells(cell)
-        blocked.discard(here)
-        blocked.discard((int(cell[0]), int(cell[1])))
-        return m.without(blocked) if blocked else m
+    def _obstacle_map(self, m: Any, cell: tuple[int, int], here: tuple[int, int], snap: dict[str, Any] | None = None,
+                      passed: frozenset[tuple[int, int]] = frozenset()) -> tuple[Any, frozenset[tuple[int, int]]]:
+        """Prefer clearance around NPC stalls, keeping the solid cells for a fallback."""
+        solid, clearance = self._walk_obstacle_cells(cell, snap)
+        solid -= passed
+        clearance -= passed
+        solid.discard(here)
+        clearance.discard(here)
+        clearance.discard(cell)
+        blocked = solid | clearance
+        return (m.without(blocked) if blocked else m), frozenset(solid)
+
+    def _walk_plan(self, m: Any, mid: int, here: tuple[int, int], cell: tuple[int, int], diagonal: bool,
+                   map_change: bool, *, replan: bool
+                   ) -> list[tuple[int, int]] | None:
+        retries = 2
+        passed: frozenset[tuple[int, int]] = frozenset()    # NPCs seen on the way, not planned round
+        while True:
+            snap = self._walk_snapshot()
+            plan, solid = self._obstacle_map(m, cell, here, snap, passed)
+            # what this plan has taken into account: any other NPC is new (ours too - we can stand on
+            # the cell an NPC beside us rounds down to)
+            self._planned_round = solid | passed | {here}
+            goal = cell
+            if not map_change and cell in solid:
+                goal = plan.nearest_floor(*cell, 1) or cell
+            try:
+                return self._walk_hops(m, plan, mid, here, goal, diagonal, replan=replan, solid=solid)
+            except NoWay:
+                seen: set[tuple[int, int]] = getattr(self, "_npcs_seen", set())
+                if not seen <= passed:
+                    # an NPC met on the way shuts the only passage: walk on as if unseen - it may
+                    # have moved by the time we are there, else the stuck handling deals with it
+                    passed = frozenset(seen)
+                    continue
+                if not retries or not solid or not self._player_cells(snap):
+                    raise
+                if retries == 2 and replan and self._jump_ahead([cell]):
+                    return None  # Escape was pressed. Start a new plan from the actual landing.
+                retries -= 1
+                self.sleep(self.NEAR_EVERY)
 
     def _fight_on_the_way(self, cell: tuple[int, int]) -> None:
         """A walk broken off by an attack: the walk is paused (no key held, nothing planned) while
@@ -505,7 +636,8 @@ class WalkingMixin(Parts):
 
     @staticmethod
     def _walk_hops(m: Any, plan: Any, mid: int, here: tuple[int, int], cell: tuple[int, int],
-                   diagonal: bool, replan: bool = False) -> list[tuple[int, int]] | None:
+                   diagonal: bool, replan: bool = False, *,
+                   solid: frozenset[tuple[int, int]] = frozenset()) -> list[tuple[int, int]] | None:
         """The cells to walk through: straight there when the way is open, else round the walls.
         None (only when replan) when there is no way from a start cell this map calls a wall: the
         map has likely changed under us, so the caller reads again and plans once more."""
@@ -520,8 +652,16 @@ class WalkingMixin(Parts):
         # through a one-way Stone Gate the game won't let us through, while the way round over a
         # slope is open - asking for "no ledges" alone took the gate and stood stuck before it
         path = (plan.route(here, cell, avoid_directional=True, gates_fallback=False)
-                or plan.route(here, cell)
-                or (m.route(here, cell) if plan is not m else None))
+                or plan.route(here, cell))
+        if not path and plan is not m:
+            plan = m.without(solid) if solid else m
+            # A gate-free BFS is a cheap rejection for disconnected NPC overlays. An exit can
+            # route to any cell in its area, so leave those targets to the usual search.
+            if not solid or plan.exit_at(cell) is not None or (
+                plan.ok(*cell) and plan.multi_steps([here])[cell[1] * plan.W + cell[0]] >= 0
+            ):
+                path = (plan.route(here, cell, avoid_directional=True, gates_fallback=False)
+                        or plan.route(here, cell))
         if not path:
             plan, path = WalkingMixin._walk_detour(plan, here, cell)
         if not path:
@@ -556,6 +696,8 @@ class WalkingMixin(Parts):
         game moved us on: plan again from the landing), "stuck" (the pad is still shut, or this
         walk has taken JUMP_LIMIT pads), "short" (it ended before the pad). Any other round's
         result comes back as it was; a jump ahead of our own (_jump_ahead) is "jumped" too."""
+        if stuck in ("player", "npc"):
+            return stuck
         if stuck == "leapt":
             return "jumped"
         jump_at = getattr(m, "jump_at", None)
@@ -597,8 +739,40 @@ class WalkingMixin(Parts):
                       near: Callable[[dict[str, Any]], bool] | None) -> str | bool:
         """Walk the hops: "map" or "near" (done early), "stuck", "attacked" or "moved" (broken
         off; "moved": the player moved us while paused), "leapt" (a jump ahead: plan again from
-        where it landed), or False (all walked). leave: the map id when the walk is meant to
-        leave it."""
+        where it landed), "player" or "npc" (one now stands on the leg: plan again), or False
+        (all walked). leave: the map id when the walk is meant to leave it."""
+        # Reuse the walk loop's periodic check so it releases held keys before replanning.
+        blocked = ""
+        # The game shows an NPC only from some way off: one the way wasn't planned round is walked
+        # into (seen: Instructor Kay, three walks stuck on the same cell). Not without end: an NPC
+        # that wanders is new on every step.
+        seen: set[tuple[int, int]] = getattr(self, "_npcs_seen", set())
+        known: set[tuple[int, int]] = set(getattr(self, "_planned_round", ())) | seen
+        watch_npcs = len(seen) < self.NPC_REPLANS
+
+        def stop_for_player(me: dict[str, Any]) -> bool:
+            nonlocal blocked
+            if near and near(me):
+                return True
+            snap = self._walk_snapshot()
+            players = self._player_cells(snap)
+            npcs: set[tuple[int, int]] = set()
+            if watch_npcs:
+                npcs = self._walk_obstacle_cells(hop, snap, include_players=False)[0] - known
+            if not players and not npcs:
+                return False
+            here = (int(me["x"] + 0.5), int(me["y"] + 0.5))
+            model = atlas.model(snap_map(snap))
+            if diagonal:
+                steps = model.diag_steps(here, hop)
+            else:
+                corner = (hop[0], here[1])
+                steps = model.diag_steps(here, corner) + model.diag_steps(corner, hop)
+            ahead = {cell for _, cell in steps} - {here}
+            seen.update(ahead & npcs)
+            blocked = "npc" if ahead & npcs else "player" if ahead & players else ""
+            return bool(blocked)
+
         for i, hop in enumerate(hops):
             self._note_walk_left()
             if self._jump_ahead(hops[i:]):
@@ -609,10 +783,12 @@ class WalkingMixin(Parts):
                 # the leg's start may have been too soon after a fight to mount: try again on the way
                 beasts.keep_riding(as_bot(self), read_power=False)
             if diagonal:
-                results: Any = [self.walk_diag(hop, leave, near=near)]
+                results: Any = [self.walk_diag(hop, leave, near=stop_for_player)]
             else:
-                results = (self.walk_axis(axis, hop[axis], leave, near=near) for axis in (0, 1))
+                results = (self.walk_axis(axis, hop[axis], leave, near=stop_for_player) for axis in (0, 1))
             for r in results:
+                if r == "near" and blocked:
+                    return blocked
                 if r in ("map", "near", "stuck", "attacked", "moved"):
                     return r
         return False
@@ -622,10 +798,14 @@ class WalkingMixin(Parts):
         hitting us: turkey cave, two Orc Commanders stood on the character while the bot gave
         up), then step aside - or, after stuck_limit stucks in a row, the escape ladder. True when
         the walk ends here (the caller plans again from wherever we are)."""
+        me = self.me()        # where the walk stopped, not where it began (the log misled us)
+        if me.get("speed") == 0:
+            self._stun_pause(me, self.clock.time())    # (its field line, once a stun)
+            if self._stunned_now():
+                return False      # stunned (speed 0): no stuck, no step aside - the walk goes on once it ends
         self.stuck_in_a_row += 1
         # a game that ran out of memory freezes the character where it stands: that is no stuck
         self.check_game(force=True)
-        me = self.me()        # where the walk stopped, not where it began (the log misled us)
         at = "%d,%d" % (me["x"], me["y"])
         notes: fieldnotes.Struck | None = getattr(self, "struck_notes", None)
         if notes is not None:   # with the last monster cast on us: a stun the game shows nowhere looks like this
@@ -655,7 +835,8 @@ class WalkingMixin(Parts):
     def get_unstuck(self, at: str) -> bool:
         """Stuck again and again in one place: fight what is near, then try every way out before
         giving up - push each way, walk to another spot on the map, leave the map by its nearest
-        exit, and last the hearthstone. True once we are away from here (or on another map)."""
+        exit, and last the hearthstone (neither where we must stay: _must_stay; no stone in a town).
+        True once we are away from here (or on another map)."""
         self._unsticking = True
         try:
             self.log(_("stuck {n} times near {cell} - fighting, then trying to get out", n=self.stuck_in_a_row,
@@ -665,9 +846,17 @@ class WalkingMixin(Parts):
             # Never the hearthstone for a follower that only heals: it fights nothing, so a monster in
             # the way stays there, and the stone would take it out of its player's dungeon.
             home = not followopts.heal_only(as_bot(self))
-            steps = (lambda: self._push_out(mid, start), lambda: self._walk_out(m, mid, start),
-                     lambda: self.leave_by_exit(m, start) and self._away(mid, start),
-                     lambda: home and self.has_hearthstone() and self.go_home(tries=1))
+            # Never off the map in a dungeon or a wedding hall (the day's visit is lost: the bot never
+            # leaves one by itself); never the hearthstone in a town, where it only lands us in a town
+            # again for its cooldown (the exit stays: a trip that crosses the town plans again from it).
+            stay = self._must_stay(mid)
+            in_town = atlas.in_town(mid, float(start.get("x", 0.0)), float(start.get("y", 0.0)))
+            ways: list[Callable[[], bool]] = [lambda: self._push_out(mid, start), lambda: self._walk_out(m, mid, start)]
+            if not stay:
+                ways.append(lambda: self.leave_by_exit(m, start) and self._away(mid, start))
+            if not stay and not in_town:
+                ways.append(lambda: home and self.has_hearthstone() and self.go_home(tries=1))
+            steps = tuple(ways)
             for step in steps:
                 self.fight_back()
                 try:
@@ -683,6 +872,12 @@ class WalkingMixin(Parts):
         finally:
             self._unsticking = False
             self.stuck_in_a_row = 0
+
+    def _must_stay(self, mid: int) -> bool:
+        """Stuck here, must the way out stay on this map (no exit, no hearthstone)? In a dungeon or a
+        wedding hall, or inside an instance (a follower in its player's dungeon too)."""
+        from .. import dungeonhold
+        return bool(dungeonhold.kept(mid) or getattr(self, "in_instance", False))
 
     def _away(self, mid: int, start: dict[str, Any]) -> bool:
         """On another map, or 6 tiles or more from where the stuck was."""

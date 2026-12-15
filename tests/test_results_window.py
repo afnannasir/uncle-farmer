@@ -10,11 +10,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from conftest import Clock
 
 wx = pytest.importorskip("wx")
 
 from unclefarmer import stats  # noqa: E402
 from unclefarmer.gui import results  # noqa: E402
+
+DAY_START = stats.day_bounds("2026-11-10")[0]
 
 
 @pytest.fixture(scope="module")
@@ -30,10 +33,9 @@ def frame() -> Iterator[Any]:
 
 
 def noon(days_back: int) -> str:
-    """Noon of a day this many days back, as a record's start (noon: a clock change can't move it
-    to another day)."""
-    t = time.localtime(time.time() - days_back * 86400)
-    return time.strftime("%Y-%m-%d 12:00:00", t)
+    """Local record timestamp for noon UTC on the chosen game day."""
+    t = DAY_START - days_back * 86400 + 12 * 3600
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t))
 
 
 @pytest.fixture
@@ -60,7 +62,8 @@ def kills_line(dlg: Any) -> str:
 
 
 @pytest.mark.usefixtures("history")
-def test_each_day_adds_up_only_its_own_runs_and_the_long_periods_stay(frame: Any) -> None:
+def test_each_day_adds_up_only_its_own_runs_and_the_long_periods_stay(frame: Any, clock: Clock) -> None:
+    clock.now = DAY_START + 18 * 3600
     dlg = dialog(frame)
     try:
         pick(dlg, "today")
@@ -70,7 +73,7 @@ def test_each_day_adds_up_only_its_own_runs_and_the_long_periods_stay(frame: Any
         assert not dlg.day.IsEnabled()                      # the Day list is for "A day of my choice"
         pick(dlg, "day")
         assert dlg.day.IsEnabled()
-        assert [d[:10] for d in dlg.days] == [noon(d)[:10] for d in (0, 1, 2, 40)]   # newest first
+        assert dlg.days == [results.day_of(DAY_START - d * 86400) for d in (0, 1, 2, 40)]
         assert dlg.day.GetString(2).endswith("(2 days ago)")
         dlg.day.SetSelection(2)
         assert "11 kills" in kills_line(dlg)

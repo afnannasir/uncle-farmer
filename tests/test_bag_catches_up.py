@@ -44,6 +44,9 @@ class LaggyBot:
     def find_entry(self, top: Any, pattern: str) -> tuple[int, int] | None:
         return (0, 0)
 
+    def entry_texts(self, e: dict[str, Any]) -> list[str]:
+        return e["options"]
+
     def close_dialogs(self) -> None: ...
 
     def note_dialog(self, *_args: Any) -> None: ...

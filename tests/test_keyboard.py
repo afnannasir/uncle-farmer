@@ -75,6 +75,10 @@ class Game:
             return {"swap_attack": True}
         if line.startswith("casts "):
             return {"casts": [row for row in self.events if row["t"] > int(line.split()[1])]}
+        if line.startswith("soundlisten"):          # a Hunter's book listens for its silent skills (Bull's Eye)
+            return {"hooked": True, "reason": "sound requests connected"}
+        if line.startswith("sounds "):
+            return {"now": 0, "lost": False, "events": []}
         raise AssertionError(line)
 
     def send(self, line: str) -> str:

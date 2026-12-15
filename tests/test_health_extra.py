@@ -62,7 +62,7 @@ class FakeBook:
     def support(self, me: dict[str, Any], now: float, fight: object = None) -> tuple[str, str] | None:
         return self.support_result
 
-    def emergency(self, me: dict[str, Any], now: float) -> tuple[str, str] | None:
+    def emergency(self, me: dict[str, Any], now: float, fighting: bool = False) -> tuple[str, str] | None:
         return self.emergency_result
 
 
@@ -73,6 +73,7 @@ class H(HealthMixin):
         self.link = Link()
         self.a = self.link
         self.p = dict(settings.PROFILE_DEFAULTS, **(profile or {}))
+        self.farm_filter: Any = ([], None, None, [])   # a farm run (watch_potions), unless a test says otherwise
         self.lines: list[str] = []
         self.keys_pressed: list[str] = []
         self.sleeps: list[float] = []
@@ -258,6 +259,31 @@ def test_heal_with_skill_logs_only_once(clock: Clock) -> None:
     assert len(h.lines) == n
 
 
+# ---------------------------------------------------------------- run_requests
+def test_private_message_requests_wait_for_the_fight_to_end() -> None:
+    """A `wait` logged out and a `come` walked off between two attacks: requests wait for the fight."""
+    import queue
+    from unclefarmer.engine.botparts.reading import ReadingMixin
+    done: list[str] = []
+
+    class R:
+        doing_request = False
+        held: set[str] = set()
+        in_fight = True
+
+        def __init__(self) -> None:
+            self.requests: queue.Queue[Any] = queue.Queue()
+    r = R()
+    def job(bot: Any) -> None:
+        done.append("wait")
+    r.requests.put(job)
+    ReadingMixin.run_requests(r)            # type: ignore[arg-type]
+    assert done == [] and not r.requests.empty()
+    r.in_fight = False
+    ReadingMixin.run_requests(r)            # type: ignore[arg-type]
+    assert done == ["wait"]
+
+
 # ---------------------------------------------------------------- support_between_fights
 def test_support_between_fights_off(clock: Clock) -> None:
     h = H()
@@ -308,10 +334,33 @@ def test_support_between_fights_presses_what_support_returns(clock: Clock) -> No
 
 def test_support_between_fights_does_not_press_into_a_dialog(clock: Clock) -> None:
     h = H()
-    h.skillbook = as_kind(SkillBook, FakeBook(ok=True, support=("7", "Heal")))
+    book = FakeBook(ok=True, support=("7", "Heal"))
+    asked: list[object] = []
+    book.support = lambda me, now, fight=None: asked.append(now) or ("7", "Heal")      # type: ignore[method-assign]
+    h.skillbook = as_kind(SkillBook, book)
     h._dlg = {"open": 1, "top": None}
     h.support_between_fights({}, clock.now)
     assert h.keys_pressed == []
+    assert asked == []          # not even chosen: the choice turns the page and books a press that never comes
+
+
+def test_support_between_fights_skips_a_look_when_the_menu_read_fails(clock: Clock) -> None:
+    from unclefarmer.engine.botparts.base import GameLost
+    h = H()
+    h.skillbook = as_kind(SkillBook, FakeBook(ok=True, support=("7", "Heal")))
+
+    def unreadable() -> dict[str, Any]:
+        raise Stopped("the game's dialogs can't be read")
+    h.dialog = unreadable  # type: ignore[method-assign]
+    h.support_between_fights({}, clock.now)
+    assert h.keys_pressed == []
+
+    def lost() -> dict[str, Any]:
+        raise GameLost("the game closed")
+    h.dialog = lost  # type: ignore[method-assign]
+    h._support_at = 0.0
+    with pytest.raises(GameLost):
+        h.support_between_fights({}, clock.now)
 
 
 def test_support_between_fights_uses_emergency_while_approaching(clock: Clock) -> None:

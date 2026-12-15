@@ -1354,6 +1354,9 @@ msgstr "O máximo possível"
 msgid "As much as is worth it:"
 msgstr "O quanto valer a pena:"
 
+msgid "Ask for HP, MP and the pet's vitals only at the start and in &combat"
+msgstr ""
+
 msgid "At a &clock time"
 msgstr "Em um &horário específico"
 
@@ -1685,6 +1688,9 @@ msgstr ""
 
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Verificar a mochila para reabastecer a cada (segundos):"
+
+msgid "Checking vitals"
+msgstr ""
 
 msgid "Chests opened: {n}"
 msgstr "Baús abertos: {n}"
@@ -2075,8 +2081,8 @@ msgstr "D&uplicar"
 msgid "Daily chores"
 msgstr "Tarefas diárias"
 
-msgid "Damage data: null (no hit data for this run)"
-msgstr "Dados de dano: nulos (sem dados de acertos nesta execução)"
+msgid "Damage data: none (no hit data for this run)"
+msgstr "Dados de dano: nenhum (sem dados de acertos nesta execução)"
 
 msgid "Damage given: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Dano causado: {dmg} ({hits} acertos, {misses} erros)"
@@ -2620,8 +2626,8 @@ msgid "Gangs' production areas (a Lake, Mining Area or Herbal Garden)"
 msgstr ""
 "Áreas de produção das guildas (Lago, Área de Mineração ou Jardim de Ervas)"
 
-msgid "Gangs, in &order (the bot goes to each in turn):"
-msgstr "Guildas, em &ordem (o bot visita cada uma em sequência):"
+msgid "Gangs, in or&der (the bot goes to each in turn):"
+msgstr "Guildas, em or&dem (o bot visita cada uma em sequência):"
 
 msgid "Gathe&ring"
 msgstr "Co&leta"
@@ -2715,6 +2721,9 @@ msgstr "Passar por todos uma vez e encerrar"
 
 msgid "Go to a &cell on the map"
 msgstr "Ir para uma &célula do mapa"
+
+msgid "Go to the &highest-level area first (the list's order otherwise)"
+msgstr ""
 
 msgid "Go to town with the hearthstone, heal and come back (while farming)"
 msgstr "Ir à cidade com a hearthstone, curar e voltar (durante a coleta)"
@@ -3711,7 +3720,7 @@ msgid "Never shoot"
 msgstr ""
 
 msgid "Never spend arnebia belo&w:"
-msgstr "&Nunca gastar arnebia abaixo de:"
+msgstr "Nunca gastar arnebia a&baixo de:"
 
 msgid "New &script"
 msgstr "Novo &script"
@@ -5045,7 +5054,7 @@ msgid "Skinning"
 msgstr "Esfolar"
 
 msgid "Skip an area whose &saturation is under this percent:"
-msgstr "Ignorar área com &saturação abaixo desta porcentagem:"
+msgstr "Ignorar área com sa&turação abaixo desta porcentagem:"
 
 msgid ""
 "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
@@ -6548,6 +6557,16 @@ msgstr ""
 msgid "Vitality is used up for today"
 msgstr "A vitalidade de hoje foi esgotada"
 
+msgid "Vitality is used up for today - no gang's area"
+msgstr ""
+
+msgid "Vitality is used up for today - not setting out"
+msgstr ""
+
+msgid ""
+"Vitality {n}: not enough for the whole half hour in the gang's area (about {need})"
+msgstr ""
+
 msgid "Voice message sent to {where} in {n} parts."
 msgstr "Mensagem de voz enviada para {where} em {n} partes."
 
@@ -7221,6 +7240,12 @@ msgstr "construiu {n} vezes; {made} já feitas hoje"
 msgid "built {n} times; {why}"
 msgstr "construiu {n} vezes; {why}"
 
+msgid "buying"
+msgstr ""
+
+msgid "buying at the market"
+msgstr ""
+
 msgid "buying collection items"
 msgstr "comprando itens de coleção"
 
@@ -7595,6 +7620,9 @@ msgstr "não foi possível chegar a {place}: {why}"
 msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr "não foi possível sair da área da guilda — aguardando o fim da meia hora"
 
+msgid "couldn't look for the {npc} all over the hall"
+msgstr ""
+
 msgid "couldn't message {name}: {why}"
 msgstr "não foi possível enviar mensagem para {name}: {why}"
 
@@ -7686,6 +7714,9 @@ msgstr "não foi possível definir uma frase: {why}"
 
 msgid "couldn't set the mode to {mode} with the {key} key"
 msgstr "não foi possível mudar para o modo {mode} usando a tecla {key}"
+
+msgid "couldn't start {skill} from the bag's Profession skills panel"
+msgstr ""
 
 msgid "couldn't stay on guard either: {err}"
 msgstr "também não foi possível manter a guarda: {err}"
@@ -8059,6 +8090,9 @@ msgstr "doação para a guilda"
 
 msgid "gang map"
 msgstr "mapa da guilda"
+
+msgid "gangs' areas, highest level first: {gangs}"
+msgstr ""
 
 msgid "gathered at {place}"
 msgstr "coletado em {place}"
@@ -8758,6 +8792,9 @@ msgid ""
 msgstr ""
 "nenhuma hearthstone em uma tecla ou na bolsa — uma luta que vai mal continua"
 
+msgid "no hit"
+msgstr "nenhum golpe"
+
 msgid "no kill for {n} minutes"
 msgstr "nenhuma morte há {n} minutos"
 
@@ -9252,6 +9289,10 @@ msgstr "só no Uncle Farmer"
 msgid "only {names}"
 msgstr "somente {names}"
 
+msgid ""
+"only {n} Vitality left: not paying {fee} arnebia for a few minutes in the gang's area"
+msgstr ""
+
 msgid "only {n} left (you asked for {want})"
 msgstr ""
 
@@ -9585,6 +9626,9 @@ msgstr "selecionando"
 msgid "sellers"
 msgstr ""
 
+msgid "selling"
+msgstr ""
+
 msgid "selling shards"
 msgstr "vendendo fragmentos"
 
@@ -9752,6 +9796,13 @@ msgstr "ainda quebrado após o reparo: {items}"
 msgid "still dead - the after-farming list is left out"
 msgstr "ainda morto - a lista de depois da coleta foi pulada"
 
+msgid "still in the gang's area after {n} minutes - leaving it"
+msgstr ""
+
+msgid ""
+"still in the gang's area after {n} minutes and its way out didn't take us"
+msgstr ""
+
 msgid ""
 "still in {map} after {h} hours - the game hasn't moved us out; leave it yourself"
 msgstr ""
@@ -9875,6 +9926,9 @@ msgstr "take out"
 msgid "takes out, breaks down and sells"
 msgstr "retira, desmonta e vende"
 
+msgid "taking from the storehouse"
+msgstr ""
+
 msgid "taking {pet} into the dungeons (Tools, Dungeons)"
 msgstr "levando {pet} às masmorras (Ferramentas, Masmorras)"
 
@@ -9950,6 +10004,9 @@ msgstr "isso deixaria {n} {item}"
 msgid "the Animal Shed has nothing to feed now"
 msgstr "o Abrigo de Animais não tem nada para alimentar agora"
 
+msgid "the Arnebia transfer"
+msgstr ""
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr "o Blacksmith não pediu para confirmar"
 
@@ -10009,6 +10066,9 @@ msgid ""
 msgstr ""
 "a Entrada da Guilda não oferece acesso ao salão interno de uma guilda — este personagem pertence a uma guilda?"
 
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
+msgstr ""
+
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
 msgstr "a Gang Entrance levou a {now}, não a {was} — ficando aqui"
 
@@ -10035,6 +10095,12 @@ msgstr "o Artesão de Gemas não listou {gem}"
 
 msgid "the Gem Craftsman didn't list {item}"
 msgstr "o Artesão de Gemas não listou {item}"
+
+msgid "the Gem Craftsman didn't show how to make {crystal}"
+msgstr ""
+
+msgid "the Gem Craftsman didn't show what {crystal} needs"
+msgstr ""
 
 msgid "the Gem Craftsman is open; nothing was broken (check only)"
 msgstr "o Gem Craftsman está aberto; nada foi quebrado (só verificação)"
@@ -10446,9 +10512,6 @@ msgid ""
 msgstr ""
 "o jogo não mostrou o preço de 5000 de contribuição, então nada foi confirmado"
 
-msgid "the game didn't start {skill} in the gang's area"
-msgstr "o jogo não iniciou {skill} na área da guilda"
-
 msgid "the game didn't take the construction report"
 msgstr "o jogo não aceitou o relatório de construções"
 
@@ -10547,6 +10610,10 @@ msgstr "o jogo diz: {line}"
 msgid "the game seems frozen: nothing in it has moved - it is opened again"
 msgstr "o jogo parece travado: nada nele se moveu - ele será aberto de novo"
 
+msgid ""
+"the game sends no cast report for {skills}, and its sounds can't be heard here (an older agent?): the bot can't tell when they are cast"
+msgstr ""
+
 msgid "the game shows: {shown}"
 msgstr "o jogo mostra: {shown}"
 
@@ -10610,6 +10677,9 @@ msgstr ""
 msgid "the gang has no {npc}"
 msgstr "a guilda não tem {npc}"
 
+msgid "the gang has no {npc} (seen {day})"
+msgstr ""
+
 msgid "the gang's area costs {fee} arnebia, more than your limit of {max}"
 msgstr "a área da guilda custa {fee} Arnebia, acima do seu limite de {max}"
 
@@ -10618,6 +10688,9 @@ msgstr "não foi possível entrar na área da guilda: {why}"
 
 msgid "the gang's area is under your {least}% saturation ({about})"
 msgstr "a área da gangue está abaixo da sua saturação de {least}% ({about})"
+
+msgid "the gang's area is under your {least}% saturation ({sat}%)"
+msgstr ""
 
 msgid "the gang's area we were in"
 msgstr "a área da guilda em que estávamos"
@@ -10883,6 +10956,9 @@ msgstr "o servidor não voltou em {n} horas"
 msgid "the server didn't come back, and the day's farming is over"
 msgstr "o servidor não voltou, e o farm do dia terminou"
 
+msgid "the server didn't restart: {job} goes on"
+msgstr ""
+
 msgid "the server doesn't answer"
 msgstr "o servidor não responde"
 
@@ -10905,6 +10981,9 @@ msgstr "o servidor voltou após {n} minutos: continuando"
 msgid "the server is back, but logging in to it fails"
 msgstr "o servidor voltou, mas a conexão falha"
 
+msgid "the server is back: {job} goes on"
+msgstr ""
+
 msgid "the server is restarting, as announced: waiting for it to come back"
 msgstr "o servidor está reiniciando, como anunciado: esperando ele voltar"
 
@@ -10917,6 +10996,12 @@ msgstr "o servidor reinicia às {time} (em {left}): o farm continua até lá"
 msgid "the server restarts at {time} - not going into {cave} now"
 msgstr "o servidor reinicia às {time}: sem entrar em {cave} agora"
 
+msgid "the server restarts at {time}: no trip to town until it is back"
+msgstr ""
+
+msgid "the server restarts at {time}: {job} waits until it is back"
+msgstr ""
+
 msgid "the server sent nothing"
 msgstr "o servidor não enviou nada"
 
@@ -10927,6 +11012,9 @@ msgstr ""
 
 msgid "the server's restart is cancelled, its announcement says"
 msgstr "o reinício do servidor foi cancelado, segundo o anúncio"
+
+msgid "the server's restart is cancelled, the game says"
+msgstr ""
 
 msgid "the setting menu didn't open"
 msgstr "o menu de configurações não abriu"
@@ -11101,6 +11189,9 @@ msgid ""
 "the {npc} didn't take me for free - check that your VIP is still active. Paying the fares for the rest of this run"
 msgstr ""
 "{npc} não me levou de graça — verifique se seu VIP ainda está ativo. Pagando as tarifas pelo restante desta execução"
+
+msgid "the {npc} didn't take us out - asking once more"
+msgstr ""
 
 msgid "the {npc} has no Fire entry"
 msgstr ""
@@ -11278,6 +11369,9 @@ msgstr "transfer o quê? give ou take"
 msgid "travel to {map} didn't arrive"
 msgstr "a viagem até {map} não chegou ao destino"
 
+msgid "tried again: {names} (written off as the server went away)"
+msgstr ""
+
 msgid "trying the {npc} once more"
 msgstr "tentando novamente com {npc}"
 
@@ -11418,6 +11512,9 @@ msgstr "caminhando até {cell}"
 
 msgid "walking out of the safe zone to cast {skill}"
 msgstr "saindo da área segura para lançar {skill}"
+
+msgid "walking out of the safe zone to heal with {skill}"
+msgstr ""
 
 msgid "walking to monsters"
 msgstr "caminhando até os monstros"
@@ -11607,8 +11704,14 @@ msgstr "{bonus}% mais experiência, restam {m} min {s} s"
 msgid "{boss} (a boss) is {n} steps away - keeping {keep} steps from it"
 msgstr "{boss} (chefe) está a {n} passos — mantendo distância de {keep} passos"
 
+msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
+msgstr ""
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr "{boss} (chefe) continua voltando — indo para {map} por {n} s"
+
+msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
+msgstr ""
 
 msgid "{buffer} ({n} new)"
 msgstr "{buffer} ({n} novos)"
@@ -11730,6 +11833,9 @@ msgstr ""
 
 msgid "{gang}: already today ({note})"
 msgstr "{gang}: já foi hoje ({note})"
+
+msgid "{gang}: the area we were in"
+msgstr ""
 
 msgid "{gang}: {about}"
 msgstr "{gang}: {about}"
@@ -11885,6 +11991,9 @@ msgstr ""
 
 msgid "{map}: leaving through the Action menu"
 msgstr "{map}: saindo pelo menu Ação"
+
+msgid "{map}: leaving through the {npc}"
+msgstr ""
 
 msgid "{map}: taking the {npc} to {dest}"
 msgstr "{map}: usando {npc} para ir a {dest}"
@@ -12501,6 +12610,10 @@ msgstr ""
 msgid "{skill} doesn't list {place} for this character"
 msgstr "{skill} não lista {place} para este personagem"
 
+msgid ""
+"{skill} doesn't start in the gang's area - trying again every {n} seconds until its half hour ends"
+msgstr ""
+
 msgid "{skill} for a long walk"
 msgstr "{skill} para uma caminhada longa"
 
@@ -12749,6 +12862,12 @@ msgstr "{w} por {h} casas, {n} saídas."
 #~ msgid "Couldn't set the quick phrase on {key}."
 #~ msgstr "Não foi possível definir a frase rápida em {key}."
 
+#~ msgid "Damage data: null (no hit data for this run)"
+#~ msgstr "Dados de dano: nulos (sem dados de acertos nesta execução)"
+
+#~ msgid "Gangs, in &order (the bot goes to each in turn):"
+#~ msgstr "Guildas, em &ordem (o bot visita cada uma em sequência):"
+
 #~ msgid "Gem Maker, Equipment Enhancer and chores"
 #~ msgstr "Criador de Gemas, Aprimorador de Equipamentos e tarefas"
 
@@ -12856,6 +12975,9 @@ msgstr "{w} por {h} casas, {n} saídas."
 #~ "survey cities, survey all, survey everything, survey here, or survey <map>"
 #~ msgstr ""
 #~ "survey cities, survey all, survey everything, survey here ou survey <map>"
+
+#~ msgid "the game didn't start {skill} in the gang's area"
+#~ msgstr "o jogo não iniciou {skill} na área da guilda"
 
 #~ msgid "the game said nothing about {item} - look in the bag"
 #~ msgstr "o jogo não disse nada sobre {item} - veja na bolsa"

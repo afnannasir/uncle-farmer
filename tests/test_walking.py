@@ -169,23 +169,41 @@ def test_npc_cells_are_the_cells_around_town_npcs() -> None:
     b = CellBot([
         {"kind": "npc", "id": 7, "x": 10.0, "y": 10.0, "maxhp": 100},
         {"kind": "monster", "id": -1, "x": 20.0, "y": 20.0, "maxhp": 100},
-        {"kind": "monster", "id": -2, "x": 30.0, "y": 30.0, "maxhp": NPC_HP},
+        {"id": -2, "x": 30.0, "y": 30.0, "maxhp": NPC_HP},
+        {"kind": "monster", "id": -3, "x": 40.0, "y": 40.0, "maxhp": NPC_HP, "name": "Chest"},
     ])
-    cells = b.npc_cells((50, 50))
+    solid, cells = b._walk_obstacle_cells((50, 50))
+    assert solid == {(10, 10), (30, 30), (40, 40)}         # a treasure chest is a "monster" with an NPC's HP
     assert (9, 9) in cells and (11, 11) in cells          # round the NPC at 10,10
     assert (19, 19) not in cells                          # a low-HP negative-id monster isn't one
     assert (29, 29) in cells and (31, 31) in cells        # high tooltip HP and a negative id: an NPC
 
 
-def test_npc_cells_leave_out_the_npc_we_are_walking_up_to() -> None:
+def test_a_town_guard_is_as_solid_as_an_npc() -> None:
+    """Guards come as kind "other" with an NPC's 20,000,000 HP (119 in the December town surveys):
+    walked round, never through - and so is anything else with that much HP."""
+    b = CellBot([{"kind": "other", "id": -9, "x": 30.0, "y": 30.0, "maxhp": NPC_HP, "name": "Guard"},
+                 {"kind": "other", "id": -10, "x": 40.0, "y": 40.0, "maxhp": 100, "name": "Trap"}])
+    solid, cells = b._walk_obstacle_cells((50, 50))
+    assert solid == {(30, 30)}
+    assert (29, 29) in cells and (39, 39) not in cells
+
+
+def test_npc_clearance_leaves_space_to_approach_the_npc() -> None:
     b = CellBot([{"kind": "npc", "id": 7, "x": 10.0, "y": 10.0, "maxhp": 100}])
-    assert b.npc_cells((10, 10)) == set()       # dest on the NPC: it is the one we want
-    assert b.npc_cells((12, 10)) == set()       # still within keep (2.5) of it
-    assert b.npc_cells((13, 10)) != set()       # now the NPC counts again
+    assert b._walk_obstacle_cells((10, 10)) == ({(10, 10)}, set())
+    assert b._walk_obstacle_cells((12, 10)) == ({(10, 10)}, set())
+    assert b._walk_obstacle_cells((13, 10))[1]
+
+
+def test_npc_at_a_half_tile_matches_the_client_cell_rounding() -> None:
+    b = CellBot([{"kind": "npc", "id": -7, "x": 10.5, "y": 12.5}])
+    solid, _clearance = b._walk_obstacle_cells((20, 20))
+    assert solid == {(11, 13)}
 
 
 def test_npc_cells_empty_when_the_game_cannot_be_read(allow_ignored_failures: None) -> None:
-    assert CellBot(raises=True).npc_cells((0, 0)) == set()
+    assert CellBot(raises=True)._walk_obstacle_cells((0, 0)) == (set(), set())
 
 
 # ---------------------------------------------------------------- blocking
@@ -439,7 +457,8 @@ def test_walk_to_crosses_open_ground_on_the_diagonal(model: Map) -> None:
     calls: list[tuple[tuple[float, float], int | None, object]] = []
     b.walk_diag = lambda target, map_before=None, tol=0.5, timeout=60.0, near=None: calls.append((target, map_before, near)) or "arrived"
     assert b.walk_to((10, 10)) == "arrived"
-    assert calls == [((10, 10), None, None)]
+    assert len(calls) == 1 and calls[0][:2] == ((10, 10), None)
+    assert callable(calls[0][2]) and not calls[0][2](b.me())
 
 
 def test_walk_to_snaps_an_unwalkable_target_to_the_nearest_cell(model: Map) -> None:
@@ -862,6 +881,57 @@ def test_get_unstuck_falls_through_to_the_hearthstone(model: Map) -> None:
     b = UnstuckBot(model)
     b.home = True
     assert b.get_unstuck("1,1") is True
+
+
+@pytest.mark.parametrize("where", ["dungeon", "wedding", "instance"])
+def test_get_unstuck_never_leaves_the_map_where_it_must_stay(model: Map, monkeypatch: pytest.MonkeyPatch,
+                                                            where: str) -> None:
+    """A dungeon or wedding hall (the day's visit), an instance: neither the map's exit nor the
+    hearthstone, only the pushes and a walk elsewhere on the map."""
+    from unclefarmer.engine import dungeonhold
+    b = UnstuckBot(model)
+    b.leave_result = True
+    b.home = True
+    if where in ("dungeon", "wedding"):
+        monkeypatch.setattr(dungeonhold, "kept", stand_in(dungeonhold.kept, lambda mid: where))
+    else:
+        b.in_instance = True
+    assert b.get_unstuck("1,1") is False
+    assert not b.moved                       # no exit walked, no stone used
+    assert b.stuck_in_a_row == 0
+
+
+def test_get_unstuck_in_a_town_takes_its_exit_but_never_the_stone(model: Map, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A trip crossing a town plans again from its exit; the stone would only land us in a town again."""
+    from unclefarmer.engine import dungeonhold
+    monkeypatch.setattr(dungeonhold, "kept", stand_in(dungeonhold.kept, lambda mid: None))
+    monkeypatch.setattr(atlas, "in_town", stand_in(atlas.in_town, lambda mid, x, y: True))
+    b = UnstuckBot(model)
+    b.home = True
+    assert b.get_unstuck("1,1") is False and not b.moved     # no exit worked: no stone either
+    b.leave_result = True
+    assert b.get_unstuck("1,1") is True                       # the exit still does
+
+
+def test_get_unstuck_following_outside_a_dungeon_may_still_leave(model: Map, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Following on an ordinary map, the follow loop finds the player again after (it teleports to the
+    leader): leaving still beats being stuck there."""
+    from unclefarmer.engine import dungeonhold
+    monkeypatch.setattr(dungeonhold, "kept", stand_in(dungeonhold.kept, lambda mid: None))
+    monkeypatch.setattr(atlas, "in_town", stand_in(atlas.in_town, lambda mid, x, y: False))
+    b = UnstuckBot(model)
+    b.following = "Bob"
+    b.leave_result = True
+    assert b.get_unstuck("1,1") is True
+
+
+def test_get_unstuck_still_leaves_an_ordinary_field(model: Map, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.engine import dungeonhold
+    monkeypatch.setattr(dungeonhold, "kept", stand_in(dungeonhold.kept, lambda mid: None))
+    monkeypatch.setattr(atlas, "in_town", stand_in(atlas.in_town, lambda mid, x, y: False))
+    b = UnstuckBot(model)
+    b.home = True
+    assert b.get_unstuck("1,1") is True       # the hearthstone, as before
 
 
 def test_get_unstuck_returns_false_when_every_way_out_fails(model: Map) -> None:

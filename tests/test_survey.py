@@ -672,6 +672,14 @@ def test_survey_map_sweeps_and_saves(monkeypatch: pytest.MonkeyPatch) -> None:
     assert not bot.traveled
 
 
+def test_survey_map_inside_a_trip_stays_a_trip(monkeypatch: pytest.MonkeyPatch) -> None:
+    bot = Bot(mid=5)
+    bot.traveling = True
+    monkeypatch.setattr(survey, "sweep_points", stand_in(survey.sweep_points, returning([(1, 1)])))
+    survey.survey_map(as_bot(bot), 5, talk=False, go=False)
+    assert bot.traveling is True             # put back as it was, not cleared
+
+
 def test_survey_map_go_travels_there(monkeypatch: pytest.MonkeyPatch) -> None:
     bot = Bot(mid=5)
     monkeypatch.setattr(survey, "sweep_points", stand_in(survey.sweep_points, returning([])))

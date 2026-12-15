@@ -337,6 +337,31 @@ def test_check_skips_while_holding_keys_or_repairing() -> None:
     assert repair.check(as_bot(b)) is False
 
 
+def test_check_leaves_gear_alone_while_the_experience_loser_dies_on_purpose() -> None:
+    b = Bot(Link())
+    b.dying_on_purpose = True  # type: ignore[attr-defined]
+    b.gear.warned = {1: "low"}
+    assert repair.check(as_bot(b)) is False
+    assert b.used is None and b.keys == []
+
+
+def test_repair_reads_no_sheet_while_a_menu_of_ours_is_open() -> None:
+    """The level comes from the sheet; reading it with an old agent presses the sheet key and closes
+    windows, a menu of ours with them."""
+    b = Bot(Link())
+    read: list[bool] = []
+
+    def refresh(force: bool = False) -> None:
+        read.append(force)
+    b.refresh_sheet = refresh  # type: ignore[attr-defined]
+    b.dialog_out = {"open": True}
+    repair.repair(as_bot(b))
+    assert read == []
+    b.dialog_out = {"open": False}
+    repair.repair(as_bot(b))
+    assert read == [True]
+
+
 def test_check_throttled_within_check_every(monkeypatch: pytest.MonkeyPatch) -> None:
     clock = Clock()
     monkeypatch.setattr(CLOCK, "time", clock)

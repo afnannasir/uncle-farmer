@@ -2,6 +2,7 @@
 """picking.choose: the target choice as one pure function, and the replay that feeds it a night."""
 from __future__ import annotations
 
+import io
 import json
 import math
 from pathlib import Path
@@ -14,6 +15,16 @@ from unclefarmer import pickreplay
 from unclefarmer.engine import picking
 
 ME = 4242
+
+
+def test_malformed_replay_data_closes_the_field_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    with io.StringIO("{bad JSON}\n") as field:
+        def opened(path: str, encoding: str) -> io.StringIO:
+            return field
+        monkeypatch.setattr(pickreplay, "open", opened, raising=False)
+        with pytest.raises(json.JSONDecodeError):
+            pickreplay.picks("field.jsonl", "Tester")
+        assert field.closed
 
 
 def mob(mid: int, x: float, y: float = 50.0, name: str = "Wolf", hp: int = 1000, maxhp: int = 1000) -> dict[str, Any]:
@@ -93,6 +104,14 @@ def test_an_attacker_s_old_skips_are_forgiven_by_the_caller_not_by_choose() -> N
     assert ids(c) == [] and c.left == {"skip": 1} and c.forgiven == []
     refused = picking.Notes(now=100.0, hitting=frozenset({-1}), refused_again=frozenset({-1}))
     assert choose(s, notes=refused).left == {"skip": 1}
+
+
+def test_an_attacker_the_bot_judges_doomed_is_left_as_doomed() -> None:
+    # (doomed() itself keeps an attacker nobody else claims: choose asks it about attackers too)
+    s = snap(mob(-1, 60), mob(-2, 70))
+    n = picking.Notes(now=100.0, hitting=frozenset({-1, -2}))
+    c = choose(s, notes=n, doomed=lambda e, steps: e["id"] == -1)
+    assert ids(c) == [-2] and c.left == {"doomed": 1}
 
 
 def test_an_attacker_outside_the_area_or_past_the_chase_is_still_fought() -> None:
@@ -193,3 +212,15 @@ def test_cast_rows_read_every_hp_line_and_the_hit_section() -> None:
     caster, hp, hits = pickreplay.cast_rows(b"\x29" + b"-5,2,Bite\n-5,900\n-6,0\r\nx\r\n\r\n\r\n42,3,40\n43,2,0")
     assert caster == -5 and (-6, 0) in hp and (-5, 900) in hp
     assert hits == [(42, 3), (43, 2)]
+
+
+def test_one_striking_from_an_avoided_zone_is_fought_the_others_left() -> None:
+    """The map's elite and boss zones: one that strikes at us (or our pet) from inside is fought, as
+    from an elite's or the player's no-go circle; a Hunter took 226,000 in a minute from such monsters
+    and never shot back."""
+    s = snap(mob(-1, 58), mob(-2, 58.5, y=52))
+    rules = picking.Rules(avoid_rects=((57.5, 40, 59, 60),))
+    c = choose(s, rules)
+    assert ids(c) == [] and c.left == {"avoid": 2}
+    c = choose(s, rules, picking.Notes(now=100.0, hitting=frozenset({-1})))
+    assert ids(c) == [-1] and c.left == {"avoid": 1}

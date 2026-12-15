@@ -309,12 +309,23 @@ def _prune(st: Harvest, now: float) -> None:
         st.alive = {k: t for k, t in st.alive.items() if now - t < 10 * FRESH}
 
 
+def timed_dungeon(b: Bot) -> bool:
+    """Farming an experience dungeon (dungeon.CAVES: 15 minutes from the door, kills give its experience):
+    each corpse walk and cast there is time its timer takes from the kills."""
+    if not getattr(b, "in_instance", False):
+        return False
+    from . import dungeon
+    return dungeon.cave_of(b.map_id()) is not None
+
+
 def harvest(b: Bot, snap: dict[str, Any]) -> bool:
     """Between fights: the corpse skill on the nearest fresh corpse of ours, when the profile
     says (corpse_skill). True when a corpse was tried (the farm loop looks again)."""
     p = b.p
     if not p.get("corpse_skill", False):
         return False
+    if timed_dungeon(b):
+        return False              # its minutes are its experience: kills, not corpses
     st = state(b)
     now = b.clock.time()
     if st.off or now < st.rest_until:

@@ -176,6 +176,16 @@ def allow_ignored_failures(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def silent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test speaks through the screen reader: a real window's line (test_shortcuts_real_window's bad
+    shortcut) was read aloud by NVDA during the suite. The speech module finds no NVDA DLL; a test of
+    speech itself puts its own fake one in place (its monkeypatch runs after this one)."""
+    from unclefarmer import speech
+    monkeypatch.setattr(speech, "_tried", True)
+    monkeypatch.setattr(speech, "_dll", None)
+
+
+@pytest.fixture(autouse=True)
 def user_dirs(_user_base: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every folder the app writes to, inside this test's own temp folder.
 
@@ -226,8 +236,11 @@ def sim_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Callab
         return None if int(mid) in sim_maps else real_kept(mid)
     monkeypatch.setattr(dungeonhold, "kept", kept)
 
-    def new_game(seed: int = 7, map_id: int = 1503, monsters: int = 12) -> simgame.SimGame:
-        g = simgame.SimGame(paths.AGENT_RUN, map_id=map_id, seed=seed, monsters=monsters)
+    def new_game(seed: int = 7, map_id: int = 1503, monsters: int = 12, start: float | None = None) -> simgame.SimGame:
+        """start: the game clock's start (epoch seconds); none given, now. A test whose numbers must
+        come out the same every time gives one (with random.seed: the bot's own random patrol)."""
+        clock = simgame.SimClock(start) if start is not None else None
+        g = simgame.SimGame(paths.AGENT_RUN, map_id=map_id, clock=clock, seed=seed, monsters=monsters)
         sim_maps.add(int(map_id))
         games.append(g)
         return g

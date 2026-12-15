@@ -1334,6 +1334,9 @@ msgstr "Yapabildiğim kadar"
 msgid "As much as is worth it:"
 msgstr ""
 
+msgid "Ask for HP, MP and the pet's vitals only at the start and in &combat"
+msgstr ""
+
 msgid "At a &clock time"
 msgstr "Belirli bir saatte (&C)"
 
@@ -1661,6 +1664,9 @@ msgstr ""
 
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Yeniden stoklama için çantayı şu aralıkla kontrol et (saniye):"
+
+msgid "Checking vitals"
+msgstr ""
 
 msgid "Chests opened: {n}"
 msgstr "Açılan sandık: {n}"
@@ -2045,7 +2051,7 @@ msgstr "Çoğalt (&U)"
 msgid "Daily chores"
 msgstr "Günlük işler"
 
-msgid "Damage data: null (no hit data for this run)"
+msgid "Damage data: none (no hit data for this run)"
 msgstr "Hasar verisi: yok (bu çalışma için vuruş verisi yok)"
 
 msgid "Damage given: {dmg} ({hits} hits, {misses} misses)"
@@ -2585,8 +2591,8 @@ msgstr "Çeteler"
 msgid "Gangs' production areas (a Lake, Mining Area or Herbal Garden)"
 msgstr "Çetelerin üretim alanları (Göl, Maden Alanı veya Bitki Bahçesi)"
 
-msgid "Gangs, in &order (the bot goes to each in turn):"
-msgstr "Sırayla çeteler (b&ot her birine sırayla gider):"
+msgid "Gangs, in or&der (the bot goes to each in turn):"
+msgstr "Sırayla çeteler (bot her birine sırayla gider) (&D):"
 
 msgid "Gathe&ring"
 msgstr "Toplama (&R)"
@@ -2680,6 +2686,9 @@ msgstr "Bir kez dolaş, sonra bitir"
 
 msgid "Go to a &cell on the map"
 msgstr "Haritada bir hü&creye git"
+
+msgid "Go to the &highest-level area first (the list's order otherwise)"
+msgstr ""
 
 msgid "Go to town with the hearthstone, heal and come back (while farming)"
 msgstr "Kalp taşıyla şehre git, iyileş ve geri gel (farm sırasında)"
@@ -6432,6 +6441,16 @@ msgstr ""
 msgid "Vitality is used up for today"
 msgstr "Bugünkü Canlılık tükendi"
 
+msgid "Vitality is used up for today - no gang's area"
+msgstr ""
+
+msgid "Vitality is used up for today - not setting out"
+msgstr ""
+
+msgid ""
+"Vitality {n}: not enough for the whole half hour in the gang's area (about {need})"
+msgstr ""
+
 msgid "Voice message sent to {where} in {n} parts."
 msgstr "Sesli mesaj {where} kanalına {n} parça halinde gönderildi."
 
@@ -7097,6 +7116,12 @@ msgstr "{n} kez inşa edildi; {made} tanesi bugün zaten yapılmış"
 msgid "built {n} times; {why}"
 msgstr "{n} kez inşa edildi; {why}"
 
+msgid "buying"
+msgstr ""
+
+msgid "buying at the market"
+msgstr ""
+
 msgid "buying collection items"
 msgstr "koleksiyon eşyası alınıyor"
 
@@ -7458,6 +7483,9 @@ msgstr "{place} yerine ulaşılamadı: {why}"
 msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr "çetenin alanından çıkılamadı - yarım saatinin bitmesi bekleniyor"
 
+msgid "couldn't look for the {npc} all over the hall"
+msgstr ""
+
 msgid "couldn't message {name}: {why}"
 msgstr "{name} adlı oyuncuya mesaj gönderilemedi: {why}"
 
@@ -7546,6 +7574,9 @@ msgstr "bir ifade ayarlanamadı: {why}"
 
 msgid "couldn't set the mode to {mode} with the {key} key"
 msgstr "{key} tuşuyla mod {mode} yapılamadı"
+
+msgid "couldn't start {skill} from the bag's Profession skills panel"
+msgstr ""
 
 msgid "couldn't stay on guard either: {err}"
 msgstr "nöbette de kalınamadı: {err}"
@@ -7911,6 +7942,9 @@ msgstr "çete bağışı"
 
 msgid "gang map"
 msgstr "çete haritası"
+
+msgid "gangs' areas, highest level first: {gangs}"
+msgstr ""
 
 msgid "gathered at {place}"
 msgstr "{place} yerinde toplandı"
@@ -8595,6 +8629,9 @@ msgid ""
 "no hearthstone on a key or in the bag - a fight that goes badly is fought on"
 msgstr "tuşta ya da çantada Kalp taşı yok - kötü giden dövüşe devam edilecek"
 
+msgid "no hit"
+msgstr "vuruş yok"
+
 msgid "no kill for {n} minutes"
 msgstr "{n} dakikadır öldürme yok"
 
@@ -9073,6 +9110,10 @@ msgstr "yalnızca Uncle Farmer'da"
 msgid "only {names}"
 msgstr "yalnızca {names}"
 
+msgid ""
+"only {n} Vitality left: not paying {fee} arnebia for a few minutes in the gang's area"
+msgstr ""
+
 msgid "only {n} left (you asked for {want})"
 msgstr ""
 
@@ -9405,6 +9446,9 @@ msgstr "seçiliyor"
 msgid "sellers"
 msgstr ""
 
+msgid "selling"
+msgstr ""
+
 msgid "selling shards"
 msgstr "parçalar satılıyor"
 
@@ -9571,6 +9615,13 @@ msgstr "onarımdan sonra hâlâ bozuk: {items}"
 msgid "still dead - the after-farming list is left out"
 msgstr ""
 
+msgid "still in the gang's area after {n} minutes - leaving it"
+msgstr ""
+
+msgid ""
+"still in the gang's area after {n} minutes and its way out didn't take us"
+msgstr ""
+
 msgid ""
 "still in {map} after {h} hours - the game hasn't moved us out; leave it yourself"
 msgstr ""
@@ -9693,6 +9744,9 @@ msgstr ""
 msgid "takes out, breaks down and sells"
 msgstr ""
 
+msgid "taking from the storehouse"
+msgstr ""
+
 msgid "taking {pet} into the dungeons (Tools, Dungeons)"
 msgstr "{pet} zindanlara götürülüyor (Araçlar, Zindanlar)"
 
@@ -9767,6 +9821,9 @@ msgstr ""
 msgid "the Animal Shed has nothing to feed now"
 msgstr "Hayvan Kulübesi'nde şu an beslenecek bir şey yok"
 
+msgid "the Arnebia transfer"
+msgstr ""
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr ""
 
@@ -9825,6 +9882,9 @@ msgid ""
 msgstr ""
 "Çete Girişi'nde bir çetenin iç salonuna giriş yok - bu karakter bir çetede mi?"
 
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
+msgstr ""
+
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
 msgstr ""
 
@@ -9851,6 +9911,12 @@ msgstr "Mücevher Ustası {gem} listelemedi"
 
 msgid "the Gem Craftsman didn't list {item}"
 msgstr "Mücevher Ustası {item} listelemedi"
+
+msgid "the Gem Craftsman didn't show how to make {crystal}"
+msgstr ""
+
+msgid "the Gem Craftsman didn't show what {crystal} needs"
+msgstr ""
 
 msgid "the Gem Craftsman is open; nothing was broken (check only)"
 msgstr ""
@@ -10248,9 +10314,6 @@ msgid ""
 "the game didn't show the 5000 contribution price, so nothing was confirmed"
 msgstr ""
 
-msgid "the game didn't start {skill} in the gang's area"
-msgstr "oyun çetenin alanında {skill} başlatmadı"
-
 msgid "the game didn't take the construction report"
 msgstr ""
 
@@ -10345,6 +10408,10 @@ msgstr "oyun diyor ki: {line}"
 msgid "the game seems frozen: nothing in it has moved - it is opened again"
 msgstr ""
 
+msgid ""
+"the game sends no cast report for {skills}, and its sounds can't be heard here (an older agent?): the bot can't tell when they are cast"
+msgstr ""
+
 msgid "the game shows: {shown}"
 msgstr ""
 
@@ -10407,6 +10474,9 @@ msgstr ""
 msgid "the gang has no {npc}"
 msgstr "çetede {npc} yok"
 
+msgid "the gang has no {npc} (seen {day})"
+msgstr ""
+
 msgid "the gang's area costs {fee} arnebia, more than your limit of {max}"
 msgstr "çetenin alanı {fee} arnebia tutuyor, {max} sınırından fazla"
 
@@ -10414,6 +10484,9 @@ msgid "the gang's area didn't let us in: {why}"
 msgstr "çetenin alanı içeri almadı: {why}"
 
 msgid "the gang's area is under your {least}% saturation ({about})"
+msgstr ""
+
+msgid "the gang's area is under your {least}% saturation ({sat}%)"
 msgstr ""
 
 msgid "the gang's area we were in"
@@ -10676,6 +10749,9 @@ msgstr "sunucu {n} saatte geri gelmedi"
 msgid "the server didn't come back, and the day's farming is over"
 msgstr "sunucu geri gelmedi ve günün farmı bitti"
 
+msgid "the server didn't restart: {job} goes on"
+msgstr ""
+
 msgid "the server doesn't answer"
 msgstr "sunucu yanıt vermiyor"
 
@@ -10699,6 +10775,9 @@ msgstr "sunucu {n} dakika sonra geri geldi: devam ediliyor"
 msgid "the server is back, but logging in to it fails"
 msgstr "sunucu geri geldi, ama giriş yapılamıyor"
 
+msgid "the server is back: {job} goes on"
+msgstr ""
+
 msgid "the server is restarting, as announced: waiting for it to come back"
 msgstr "sunucu duyurulduğu gibi yeniden başlıyor: geri gelmesi bekleniyor"
 
@@ -10712,6 +10791,12 @@ msgstr ""
 msgid "the server restarts at {time} - not going into {cave} now"
 msgstr "sunucu {time} saatinde yeniden başlıyor - şimdi {cave} içine girilmiyor"
 
+msgid "the server restarts at {time}: no trip to town until it is back"
+msgstr ""
+
+msgid "the server restarts at {time}: {job} waits until it is back"
+msgstr ""
+
 msgid "the server sent nothing"
 msgstr "sunucu hiçbir şey göndermedi"
 
@@ -10722,6 +10807,9 @@ msgstr ""
 
 msgid "the server's restart is cancelled, its announcement says"
 msgstr "duyuruya göre sunucunun yeniden başlatılması iptal edildi"
+
+msgid "the server's restart is cancelled, the game says"
+msgstr ""
 
 msgid "the setting menu didn't open"
 msgstr ""
@@ -10893,6 +10981,9 @@ msgid ""
 msgstr ""
 "{npc} beni ücretsiz götürmedi - VIP'inin hâlâ etkin olduğunu kontrol et. Bu çalışmanın geri kalanında ücretler ödenecek"
 
+msgid "the {npc} didn't take us out - asking once more"
+msgstr ""
+
 msgid "the {npc} has no Fire entry"
 msgstr ""
 
@@ -11063,6 +11154,9 @@ msgstr ""
 msgid "travel to {map} didn't arrive"
 msgstr "{map} yolculuğu varmadı"
 
+msgid "tried again: {names} (written off as the server went away)"
+msgstr ""
+
 msgid "trying the {npc} once more"
 msgstr "{npc} bir kez daha deneniyor"
 
@@ -11204,6 +11298,9 @@ msgstr "{cell} hücresine yürünüyor"
 
 msgid "walking out of the safe zone to cast {skill}"
 msgstr "{skill} kullanmak için güvenli bölgeden çıkılıyor"
+
+msgid "walking out of the safe zone to heal with {skill}"
+msgstr ""
 
 msgid "walking to monsters"
 msgstr "canavarlara yürünüyor"
@@ -11389,9 +11486,15 @@ msgstr "%{bonus} fazla deneyim, {m} dk {s} sn kaldı"
 msgid "{boss} (a boss) is {n} steps away - keeping {keep} steps from it"
 msgstr "{boss} (patron) {n} adım uzakta - ondan {keep} adım uzak duruluyor"
 
+msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
+msgstr ""
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr ""
 "{boss} (patron) geri gelip duruyor - {n} sn için {map} haritasına gidiliyor"
+
+msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
+msgstr ""
 
 msgid "{buffer} ({n} new)"
 msgstr "{buffer} ({n} yeni)"
@@ -11512,6 +11615,9 @@ msgstr ""
 
 msgid "{gang}: already today ({note})"
 msgstr "{gang}: bugün zaten yapıldı ({note})"
+
+msgid "{gang}: the area we were in"
+msgstr ""
 
 msgid "{gang}: {about}"
 msgstr "{gang}: {about}"
@@ -11667,6 +11773,9 @@ msgstr ""
 
 msgid "{map}: leaving through the Action menu"
 msgstr "{map}: Eylem menüsünden çıkılıyor"
+
+msgid "{map}: leaving through the {npc}"
+msgstr ""
 
 msgid "{map}: taking the {npc} to {dest}"
 msgstr "{map}: {dest} için {npc} kullanılıyor"
@@ -12273,6 +12382,10 @@ msgstr ""
 msgid "{skill} doesn't list {place} for this character"
 msgstr "{skill} bu karakter için {place} yerini listelemiyor"
 
+msgid ""
+"{skill} doesn't start in the gang's area - trying again every {n} seconds until its half hour ends"
+msgstr ""
+
 msgid "{skill} for a long walk"
 msgstr ""
 
@@ -12514,6 +12627,12 @@ msgstr "{w} x {h} kare, {n} çıkış."
 #~ msgid "Couldn't set the quick phrase on {key}."
 #~ msgstr "{key} tuşuna hızlı ifade konamadı."
 
+#~ msgid "Damage data: null (no hit data for this run)"
+#~ msgstr "Hasar verisi: yok (bu çalışma için vuruş verisi yok)"
+
+#~ msgid "Gangs, in &order (the bot goes to each in turn):"
+#~ msgstr "Sırayla çeteler (b&ot her birine sırayla gider):"
+
 #~ msgid "Gem Maker, Equipment Enhancer and chores"
 #~ msgstr "Mücevher Yapıcı, Ekipman Geliştirici ve günlük işler"
 
@@ -12610,6 +12729,9 @@ msgstr "{w} x {h} kare, {n} çıkış."
 #~ "survey cities, survey all, survey everything, survey here, or survey <map>"
 #~ msgstr ""
 #~ "survey cities, survey all, survey everything, survey here ya da survey <harita>"
+
+#~ msgid "the game didn't start {skill} in the gang's area"
+#~ msgstr "oyun çetenin alanında {skill} başlatmadı"
 
 #~ msgid "the game said nothing about {item} - look in the bag"
 #~ msgstr "oyun {item} için hiçbir şey demedi - çantaya bak"

@@ -193,6 +193,19 @@ def test_a_fresh_kill_gets_the_learned_skill_by_its_id() -> None:
     assert g.sent == ["cast 21 -7"]
 
 
+def test_no_corpse_in_a_timed_experience_dungeon_but_in_others() -> None:
+    """An experience dungeon's 15 minutes are its kills: no corpse walk or cast there. Another dungeon
+    (one held, a chest dungeon) or a field keeps the player's choice."""
+    from unclefarmer.engine import dungeon
+    g = Game()
+    g.kill(-7)
+    g.in_instance = True  # type: ignore[attr-defined]
+    g.map_id = lambda: dungeon.CAVES["Spider cave"]["map"]  # type: ignore[attr-defined]
+    assert harvest(g) is False and g.sent == []
+    g.map_id = lambda: 4531  # type: ignore[attr-defined]   # another dungeon
+    assert harvest(g) is True and g.sent == ["cast 21 -7"]
+
+
 def test_off_by_default_and_nothing_sent() -> None:
     g = Game()
     g.p = {}

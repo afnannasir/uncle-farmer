@@ -120,3 +120,26 @@ def test_a_file_saved_without_the_server_is_taken_in_too() -> None:
     assert stats.adopt_old_file(HERO) is True
     assert [r["kills"] for r in stats.runs(HERO)] == [1, 8]                # both, the oldest first
     assert not os.path.exists(stats.file_of(no_server))
+
+
+def test_the_app_s_own_hold_on_its_files_never_keeps_the_old_file_from_moving() -> None:
+    """The app holds every data file open from its start (filelock: nothing else may delete or rename
+    them). The move went past that hold with a plain os.replace, which Windows refused every time
+    inside the app itself: a character kept writing to its name-only file for good."""
+    from unclefarmer import filelock
+    path = old_file(RUN)
+    assert filelock.acquire(path)                       # held, as at the app's start
+    try:
+        assert stats.adopt_old_file(HERO) is True
+        own = stats.file_of(HERO)
+        assert not os.path.exists(path) and os.path.exists(own)
+        assert [r["kills"] for r in stats.runs(HERO)] == [100]
+        # both there and both held: merged, and the old one gone all the same
+        old_file(dict(RUN, start="2026-11-19 01:00:00", kills=50))
+        assert filelock.acquire(path)
+        assert stats.adopt_old_file(HERO) is True
+        assert not os.path.exists(path)
+        assert [r["kills"] for r in stats.runs(HERO)] == [50, 100]
+    finally:
+        for p in (path, stats.file_of(HERO)):
+            filelock.release(p)

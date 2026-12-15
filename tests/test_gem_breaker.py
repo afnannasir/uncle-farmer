@@ -28,6 +28,7 @@ class Craftsman:
         self.refuse_above = 10 ** 9
         self.wrong_page = False
         self.heavy_above: int | None = None
+        self.fills = False                 # each break fills the bag: fewer fit after it
         b.on_choose = self.choose
 
     def show(self, rows: list[str]) -> None:
@@ -71,6 +72,8 @@ class Craftsman:
             return True
         if n > self.refuse_above:
             return True
+        if self.fills and self.heavy_above is not None:
+            self.heavy_above -= n
         k, product, fee = self.gives(self.item)
         add(self.b, self.item, -n)
         add(self.b, product, n * k)
@@ -217,6 +220,38 @@ def test_overweight_at_some_amount_still_breaks_what_fits(game: Any) -> None:
     gembreak.run(as_bot(b), job(colours=[], equipment=True))
     assert count(b, "Level 2 Equipment Enhance Crystal") == 0
     assert c.asked[:2] == [("Level 2 Equipment Enhance Crystal", 8), ("Level 2 Equipment Enhance Crystal", 4)]
+
+
+def test_the_amount_that_went_is_asked_again_not_all_that_is_left(game: Any) -> None:
+    """A player's log: 42 refusals for 14 breaks, each break starting again from all that was left."""
+    b, c = game({"Level 1 Ruby": 40})
+    c.refuse_above = 10
+    gembreak.run(as_bot(b), job())
+    assert [n for _i, n in c.asked] == [40, 20, 10, 10, 10, 10] and count(b, "Level 1 Ruby") == 0
+
+
+def test_a_bag_that_fills_asks_for_less_from_what_went_then_sells_and_takes_the_rest(
+        game: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    b, c = game({"Level 1 Ruby": 20})
+    c.heavy_above, c.fills = 6, True
+
+    def sell(bot: Any) -> int:
+        c.heavy_above = None
+        return 1
+    monkeypatch.setattr(town, "sell_shards_now", sell)
+    gembreak.run(as_bot(b), job(sell=True))
+    assert [n for _i, n in c.asked] == [20, 10, 5, 5, 2, 1, 1, 14]      # room again after the sale: all at once
+    assert count(b, "Level 1 Ruby") == 0
+
+
+def test_each_item_keeps_its_own_amount(game: Any) -> None:
+    b, c = game({"Level 2 Ruby": 8})
+    c.refuse_above = 4
+    gembreak.run(as_bot(b), job())
+    rubies2 = [n for i, n in c.asked if i == "Level 2 Ruby"]
+    rubies1 = [n for i, n in c.asked if i == "Level 1 Ruby"]
+    assert rubies2 == [8, 4, 4] and rubies1 == [24, 12, 6]              # the Level 1s start from all of them
+    assert count(b, "Level 2 Ruby") == 0 and count(b, "Level 1 Ruby") == 24     # (refused: left after 3 tries)
 
 
 def test_it_gives_up_on_what_the_game_wont_break(game: Any) -> None:

@@ -94,7 +94,7 @@ def test_npc_cells_re_raises_a_stopped() -> None:
 
     b.snap = boom
     with pytest.raises(Stopped):
-        b.npc_cells((1, 1))
+        b._walk_obstacle_cells((1, 1))
 
 
 def test_walk_dist_re_raises_a_stopped(monkeypatch: pytest.MonkeyPatch) -> None:

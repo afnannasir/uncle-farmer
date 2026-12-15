@@ -314,12 +314,12 @@ def _drink(b: Bot, kind: str, share: float, top: float, label: str) -> bool:
     return True
 
 
-def _read(b: Bot, me: dict[str, Any], now: float) -> None:
+def _read(b: Bot, me: dict[str, Any], now: float, *, read_vitals: bool = True) -> None:
     """Ask for the pet's HP and MP now and then (no window): without a key from agent 39, else
     with the pet HP key. And the points key for the amiability when no fight is pressing it."""
     k = pet_key(b)
     asking = getattr(b, "agent_ask", False)
-    if (asking or k) and now - getattr(b, "pet_vitals_at", 0) >= VITALS_EVERY:
+    if read_vitals and (asking or k) and now - getattr(b, "pet_vitals_at", 0) >= VITALS_EVERY:
         asked = b.ask_vitals("petvitals") if asking else False
         if asked is not None:              # None: our own request's answer is due, ask next tick
             b.pet_vitals_at = now
@@ -489,12 +489,16 @@ def heal_in_fight(b: Bot, snap: dict[str, Any]) -> bool:
     timed to fit before the next press - so a heal tried there never went off in a fight, and a
     Priest's or Sorceress' pet lived on potions. Not while our own HP needs the heal (the skill
     picker heals us first). True when the heal was pressed."""
-    if not chosen(b) or combat.hp_pct(snap["self"]) < max(b.p.get("emergency_below", 50), 50):
+    mine = combat.hp_pct(snap["self"])
+    if not chosen(b) or mine < max(b.p.get("emergency_below", 50), 50):
         return False
     pet = entity(b, snap)
     if not pet or not pet.get("maxhp"):
         return False
-    return heal(b, pet, 100.0 * pet["hp"] / pet["maxhp"], clock_for(b).time())
+    share = 100.0 * pet["hp"] / pet["maxhp"]
+    if teamheal.own_heal_due(b, mine) and share >= mine:
+        return False                # our own heal is due and the pet is better off: ours first
+    return heal(b, pet, share, clock_for(b).time())
 
 
 def watch(b: Bot, snap: dict[str, Any], pet: dict[str, Any] | None, now: float) -> None:
@@ -541,22 +545,65 @@ def suspects(b: Bot) -> set[int]:
     return set(getattr(b, "pet_suspects", set()))
 
 
+def _pet_vitals_gate(b: Bot, pet: dict[str, Any], now: float) -> tuple[bool, bool]:
+    """(may the pet's HP and MP be asked for now, is the start's reading still under way). Always, unless
+    health_only_in_combat: then once for each pet that comes out, in fights, when it was just hit,
+    and while its MP is below its potion's mark. Its HP is in the game's memory: nothing to ask."""
+    pet_id: int | None = pet.get("id")
+    cur_hp = pet.get("hp")
+    if cur_hp is not None:
+        prev = getattr(b, "pet_seen_hp", None)
+        if prev is not None and prev[0] == pet_id and float(cur_hp) < prev[1]:
+            b.pet_attack_until = now + 4.0
+        b.pet_seen_hp = (int(pet_id or 0), float(cur_hp))
+    only_combat = bool(b.p.get("health_only_in_combat", False))
+    if pet_id != getattr(b, "init_pet_id", None):
+        b.init_pet_id = pet_id
+        b.init_pet_done = False
+        b.init_pet_started_at = None
+        b.pet_mp_low = False
+    combat_active = combat.vitals_active(b, now) or now < float(getattr(b, "pet_attack_until", -1e9))
+    mp_low = bool(getattr(b, "pet_mp_low", False))
+    init_done = bool(getattr(b, "init_pet_done", False))
+    return (not only_combat or not init_done or combat_active or mp_low), (only_combat and not init_done)
+
+
+def _finish_pet_startup(b: Bot, n: dict[str, Any], now: float) -> None:
+    waiting_async = bool(getattr(b, "agent_ask", False)) and n["mp"] is None
+    started = getattr(b, "init_pet_started_at", None)
+    if not waiting_async:
+        b.init_pet_done = True
+        b.init_pet_started_at = None
+        return
+    if started is None:
+        b.init_pet_started_at = now
+    elif now - started >= 3.0:
+        b.init_pet_done = True
+
+
 def look_after(b: Bot, snap: dict[str, Any]) -> None:
     """Keep the pet out alive and willing: its red potion by its HP, its blue potion by its MP,
     and a Rice Roll when its amiability is low. Its HP is watched for an attack too (watch)."""
     if not chosen(b):
         return
     pet = entity(b, snap)
-    watch(b, snap, pet, clock_for(b).time())
+    now = clock_for(b).time()
+    watch(b, snap, pet, now)
     if not pet or not pet.get("maxhp"):
         out: dict[str, Any] | None = getattr(b, "pet_out", None)
         if out and not getattr(b, "told_pet_unseen", False):
             b.told_pet_unseen = True
             b.log(_("{pet} is out, but not in sight - its potions wait until it is", pet=out["name"]))
         return
-    now = clock_for(b).time()
-    _read(b, snap["self"], now)
+    read_vitals, in_startup = _pet_vitals_gate(b, pet, now)
+    _read(b, snap["self"], now, read_vitals=read_vitals)
     n = numbers(b, snap, pet)
+    if n["mp"] is not None and n["maxmp"]:
+        mp_key, mp_name = b.potion("pet_mp")
+        mp_share = 100.0 * n["mp"] / n["maxmp"]
+        b.pet_mp_low = bool(mp_key or mp_name) and mp_share < _below(b, "pet_mp", potions.info(mp_name), n["maxmp"])
+    if in_startup:
+        _finish_pet_startup(b, n, now)
     if not getattr(b, "told_pet_seen", None) == pet["id"]:
         b.told_pet_seen = pet["id"]
         b.log(_("looking after {pet}: HP {hp}/{max}", pet=pet.get("name", "").split(" belongs to ")[0],

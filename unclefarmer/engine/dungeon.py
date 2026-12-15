@@ -314,12 +314,18 @@ def make_ready(b: Bot, cave: str, cfg: dict[str, Any]) -> None:
     one thing left for the first moment inside (a few hundredths of a second a press)."""
     b.log(_("getting ready at the door of {cave}: its timer starts the moment we are in", cave=_(cave)))
     beasts.ensure(b, beasts.FIGHT)
-    pet_ready(b)
-    if b.skillbook is None and b.p.get("smart_skills", True):
-        b.skillbook = combat.SkillBook(b)
-    for _look in range(DOOR_LOOKS):
-        b.look_after()
-        b.sleep(DOOR_LOOK)
+    # the long buffs go up here on purpose (combat.buffs_between_fights): a dungeon's fights follow
+    was = getattr(b, "readying_dungeon", False)
+    b.readying_dungeon = True
+    try:
+        pet_ready(b)
+        if b.skillbook is None and b.p.get("smart_skills", True):
+            b.skillbook = combat.SkillBook(b)
+        for _look in range(DOOR_LOOKS):
+            b.look_after()
+            b.sleep(DOOR_LOOK)
+    finally:
+        b.readying_dungeon = was
     keyslots.refill(b)
     xpcard.before_the_door(b)
     mid = CAVES[cave]["map"]

@@ -10,7 +10,7 @@ import pytest
 
 from conftest import as_parts, Bot, Clock, fight, followed_by, Game, ME
 
-from unclefarmer.engine import combat, combos
+from unclefarmer.engine import classplay, combat, combos, elf_combos
 
 WARRIOR = ["Bash", "Cleave", "Sweep Attack", "Leap Slash", "Execute"]
 HUNTER = ["Arcane Shot", "Aimed Shot", "Multi Shot", "Rapid Arrows", "Marked Shot"]
@@ -21,7 +21,7 @@ WITCHER = ["Shadow Arrow", "Corrosion Spell", "Skeleton Explosion", "Dead Toxin"
 
 
 def test_every_rule_has_one_kind_and_a_description() -> None:
-    for r in combos.RULES:
+    for r in [*combos.RULES, *classplay.all_combos()]:
         assert sum(k in r for k in combos.KINDS) == 1, r
         kind = next(k for k in combos.KINDS if k in r)
         assert combos.describe(dict(r, kind=kind))
@@ -62,13 +62,23 @@ def test_warrior_next_skill_sooner_after_leap_slash(clock: Clock) -> None:
 
 
 def test_hunter_rapid_arrows_after_an_arcane_shot_crit(clock: Clock) -> None:
+    # (two monsters: the Hunter's profile keeps Rapid Arrows for packs - test below)
     crit: Callable[[str, int], bool] = lambda name, n: name == "Arcane Shot" and n % 4 == 0
     g, _b, _sb = fight(clock, HUNTER, ["Aspect of the Wild", "Call of the Wilderness"], 60, dist=12, crit=crit,
-                     resets={"Arcane Shot": ("Call of the Wilderness", "Rapid Arrows")})
+                       pack=2, resets={"Arcane Shot": ("Call of the Wilderness", "Rapid Arrows")})
     crits = [i for i, n in enumerate(g.log[:-1]) if n == "Arcane Shot*"]
     after = [g.log[i + 1] for i in crits]
     assert len(crits) >= 3 and after.count("Rapid Arrows") >= len(crits) - 1, g.log
     assert g.log.count("Rapid Arrows") >= 4          # more than its 30 s cooldown allows
+
+
+def test_the_reset_doesnt_send_rapid_arrows_at_a_single_monster(clock: Clock) -> None:
+    """Call of the Wilderness readies Rapid Arrows; on one monster the pick still leaves it (5,000 mana
+    for less than Aimed Shot does): a simulated hour gave 12 on a single monster before."""
+    crit: Callable[[str, int], bool] = lambda name, n: name == "Arcane Shot" and n % 4 == 0
+    g, _b, _sb = fight(clock, HUNTER, ["Aspect of the Wild", "Call of the Wilderness"], 60, dist=12, crit=crit,
+                       resets={"Arcane Shot": ("Call of the Wilderness", "Rapid Arrows")})
+    assert "Arcane Shot*" in g.log and "Rapid Arrows" not in g.log, g.log
 
 
 def test_crit_combos_wait_for_agent_28(clock: Clock) -> None:
@@ -361,8 +371,8 @@ def test_scenario_15_interrupted_sequence_clears_stale_state(clock: Clock) -> No
     picked = sb.pick(snap, mob_new)
     assert isinstance(picked, tuple) and picked[1] == "Pyroblast"
     assert sb.available_to_channel_without_penalty is False
-    if sb.combos:
-        sb.combos.reset_chain()
+    if sb.combos and sb.combos.chain:
+        sb.combos.chain.reset_chain()
     assert sb.pending_channelling is False
     assert sb.available_to_channel_without_penalty is False
 
@@ -402,14 +412,15 @@ def test_scenario_19_unlocked_channel_precedes_pending_fire_impact(clock: Clock)
     assert isinstance(pick, tuple) and pick[1] == "Blazing Storm"
 
 
-def test_scenario_20_ignition_unavailable_below_3_fire_elements(clock: Clock) -> None:
-    """20. Ignition remains unavailable with 0, 1, or 2 Fire Elements."""
+def test_scenario_20_ignition_unavailable_below_its_fire_elements(clock: Clock) -> None:
+    """20. Ignition waits for all five fire elements: none of 0 to 4 is enough."""
     _g, _b, sb = fight(clock, ELF, ["Blazing Combo"], 0)
     assert sb.combos is not None
     sb.available_to_channel_without_penalty = True
-    for n in (0, 1, 2):
+    for n in range(elf_combos.RELEASE_AT):
         sb.combos.built = n
-        assert not sb.combos.ignition_before({"name": "Pyroblast"}, elements=None)
+        assert sb.combos.chain is not None
+        assert not sb.combos.chain.ignition_before({"name": "Pyroblast"}, elements=None)
 
 
 @pytest.mark.parametrize(("permission", "planned", "eligible"), [
@@ -425,11 +436,12 @@ def test_scenario_21_ignition_requires_permission_and_a_planned_channel(
 ) -> None:
     _g, _b, sb = fight(clock, [*ELF, "Blazing Storm"], ["Blazing Combo"], 0)
     assert sb.combos is not None
-    assert combos.RELEASE_AT == 3
+    assert elf_combos.RELEASE_AT == 5
     sb.available_to_channel_without_penalty = permission
-    for n in (3, 4, 5):
+    for n in (5,):
         sb.combos.built = n
-        assert sb.combos.ignition_before({"name": planned}, elements=None) is eligible
+        assert sb.combos.chain is not None
+        assert sb.combos.chain.ignition_before({"name": planned}, elements=None) is eligible
 
 
 def test_scenario_22_fireball_and_flame_combo_resets_fire_impact(clock: Clock) -> None:
@@ -530,7 +542,7 @@ def test_solution3_01_and_02_fire_impact_first_skill_and_no_self_trigger(clock: 
     # Does not trigger itself: pending_channelling remains False
     assert sb.pending_channelling is False
     assert sb.available_to_channel_without_penalty is False
-    assert sb.combos is not None and sb.combos.fire_impact_crit is True
+    assert sb.combos is not None and sb.combos.chain is not None and sb.combos.chain.fire_impact_crit is True
 
 
 def test_solution3_03_subsequent_crit_after_fire_impact_grants_channeling(clock: Clock) -> None:
@@ -573,7 +585,7 @@ def test_solution3_05_fire_impact_cannot_create_priority_loop(clock: Clock) -> N
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-5, 5, 9400]]}, ME)
     assert sb.pending_channelling is False
     assert sb.available_to_channel_without_penalty is True
-    assert sb.combos is not None and sb.combos.fire_impact_crit is False
+    assert sb.combos is not None and sb.combos.chain is not None and sb.combos.chain.fire_impact_crit is False
     mob = {"id": -5, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
     snap = {"self": {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, "entities": [
         {"id": ME, "x": 50, "y": 50, "hp": 100000, "maxhp": 100000}, mob,
@@ -692,9 +704,10 @@ def test_solution3_10_pyroblast_respects_normal_restrictions(clock: Clock) -> No
     assert "Pyroblast" in {s["name"] for s in skills}
 
 
-def test_solution3_11_ignition_threshold_remains_3_fire_elements(clock: Clock) -> None:
-    """11. Ignition threshold remains unchanged at 3 Fire Elements."""
-    assert combos.RELEASE_AT == 3
+def test_solution3_11_ignition_waits_for_all_five_fire_elements(clock: Clock) -> None:
+    """11. Ignition waits for 5 fire elements (the player's choice, 2026-12-10: 5 burn far more than 3
+    and Ignition brings no kill more, so fewer presses spend less mana)."""
+    assert elf_combos.RELEASE_AT == elf_combos.FIRE_ELEMENT_CAP == 5
 
 
 def test_solution3_pack_vs_single_target_channeling(clock: Clock) -> None:
@@ -1249,7 +1262,7 @@ def test_fire_impact_first_crit_prevents_loop_and_unlocks_on_next_other_crit(clo
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fire Impact", "hits": [[-1, 5, 35000]]}, ME)
     assert sb.pending_channelling is False
     assert sb.available_to_channel_without_penalty is False
-    assert sb.combos is not None and sb.combos.fire_impact_crit is True
+    assert sb.combos is not None and sb.combos.chain is not None and sb.combos.chain.fire_impact_crit is True
 
     # Check that Fire Impact is NOT picked again (no self-loop)
     mob = {"id": -1, "x": 54, "y": 50, "hp": 50000, "maxhp": 50000, "name": "Wolf", "kind": "monster", "side": 1}
@@ -1262,7 +1275,7 @@ def test_fire_impact_first_crit_prevents_loop_and_unlocks_on_next_other_crit(clo
     # 2. Another skill (Fireball) crits -> sequence complete!
     sb._fold_cast({"t": int(clock.now * 1000), "caster": ME, "skill": "Fireball", "hits": [[-1, 5, 25000]]}, ME)
     assert sb.available_to_channel_without_penalty is True
-    assert sb.combos.fire_impact_crit is False
+    assert sb.combos.chain.fire_impact_crit is False
 
 
 def test_pyroblast_selected_on_moderate_hp_target(clock: Clock) -> None:

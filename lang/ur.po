@@ -1352,6 +1352,9 @@ msgstr "Jitne ban sakein"
 msgid "As much as is worth it:"
 msgstr "Jitna faida ho:"
 
+msgid "Ask for HP, MP and the pet's vitals only at the start and in &combat"
+msgstr "HP, MP aur pet ke vitals sirf shuru mein aur &combat mein maangein"
+
 msgid "At a &clock time"
 msgstr "&Ghadi ke waqt par"
 
@@ -1682,6 +1685,9 @@ msgstr "Sirf che&ck"
 
 msgid "Check the bag for restocking every (seconds):"
 msgstr "Basta restock ke liye har (second) check karein:"
+
+msgid "Checking vitals"
+msgstr "Vitals check karna"
 
 msgid "Chests opened: {n}"
 msgstr "Khole gaye chests: {n}"
@@ -2071,8 +2077,8 @@ msgstr "N&aqal"
 msgid "Daily chores"
 msgstr "Roz ke kaam"
 
-msgid "Damage data: null (no hit data for this run)"
-msgstr "Damage data: null (is run ka hit data nahi)"
+msgid "Damage data: none (no hit data for this run)"
+msgstr "Damage data: koi nahi (is run ka hit data nahi)"
 
 msgid "Damage given: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Diya gaya damage: {dmg} ({hits} hits, {misses} misses)"
@@ -2613,7 +2619,7 @@ msgstr "Gangs"
 msgid "Gangs' production areas (a Lake, Mining Area or Herbal Garden)"
 msgstr "Gangs ke production ilaqe (Lake, Mining Area ya Herbal Garden)"
 
-msgid "Gangs, in &order (the bot goes to each in turn):"
+msgid "Gangs, in or&der (the bot goes to each in turn):"
 msgstr "Gangs, &tarteeb se (bot baari baari har ek mein jata hai):"
 
 msgid "Gathe&ring"
@@ -2708,6 +2714,9 @@ msgstr "Un se ek baar guzrein, phir khatam karein"
 
 msgid "Go to a &cell on the map"
 msgstr "Map par &cell par jayein"
+
+msgid "Go to the &highest-level area first (the list's order otherwise)"
+msgstr "Pehle sab se &high level wale area mein jayen (warna list ki tarteeb)"
 
 msgid "Go to town with the hearthstone, heal and come back (while farming)"
 msgstr ""
@@ -5049,7 +5058,7 @@ msgid "Skinning"
 msgstr "Skinning (khaal)"
 
 msgid "Skip an area whose &saturation is under this percent:"
-msgstr "Jis area ki &saturation is percent se kam ho usay chhor do:"
+msgstr "Jis area ki sat&uration is percent se kam ho usay chhor do:"
 
 msgid ""
 "Skip this list when the run starts on its first farming &map (a Stop, then a start again where it was farming)"
@@ -6556,6 +6565,17 @@ msgstr ""
 msgid "Vitality is used up for today"
 msgstr "aaj ki Vitality khatam ho gayi"
 
+msgid "Vitality is used up for today - no gang's area"
+msgstr "aaj ki Vitality khatam ho gayi - gang ka area nahin"
+
+msgid "Vitality is used up for today - not setting out"
+msgstr "aaj ki Vitality khatam ho gayi - bahar nahin ja rahe"
+
+msgid ""
+"Vitality {n}: not enough for the whole half hour in the gang's area (about {need})"
+msgstr ""
+"Vitality {n}: gang ke area mein poore aadhe ghante ke liye kaafi nahin (taqreeban {need})"
+
 msgid "Voice message sent to {where} in {n} parts."
 msgstr "voice message {where} ko {n} hisson mein bhej diya."
 
@@ -7228,6 +7248,12 @@ msgstr "{n} baar build kiya; {made} aaj pehle hi ho chuke"
 msgid "built {n} times; {why}"
 msgstr "{n} baar build kiya; {why}"
 
+msgid "buying"
+msgstr "khareedna"
+
+msgid "buying at the market"
+msgstr "market se khareedna"
+
 msgid "buying collection items"
 msgstr "collection items ki khareedari"
 
@@ -7271,21 +7297,21 @@ msgstr "{npc} ke paas nahi pohanch sakte"
 msgid ""
 "can't heal {name} with {skill}: the bot can't select teammates in this game (restart the game so Uncle Farmer's agent loads)"
 msgstr ""
-"{name} ko {skill} se heal nahi kar sakte: bot is game mein team ke saathiyon ko select nahi kar sakta (game dobara chalayein taake Uncle Farmer ka agent load ho){name} ko {skill} se heal nahi kar sakte: bot is game mein team ke saathiyon ko select nahi kar sakta (game dobara chalayein taake Uncle Farmer ka agent load ho)"
+"{name} ko {skill} se heal nahi kar sakte: bot is game mein team ke saathiyon ko select nahi kar sakta (game dobara chalayein taake Uncle Farmer ka agent load ho)"
 
 msgid "can't heal {name} with {skill}: {why} - the heal is tried again"
 msgstr ""
-"{name} ko {skill} se heal nahi kar sakte: {why} - heal dobara aazmaya jayega{name} ko {skill} se heal nahi kar sakte: {why} - heal dobara aazmaya jayega"
+"{name} ko {skill} se heal nahi kar sakte: {why} - heal dobara aazmaya jayega"
 
 msgid ""
 "can't heal {pet} with {skill}: the bot can't select the pet in this game (restart the game so Uncle Farmer's agent loads) - pet potions meanwhile"
 msgstr ""
-"{pet} ko {skill} se heal nahi kar sakte: bot is game mein pet ko select nahi kar sakta (game dobara chalayein taake Uncle Farmer ka agent load ho) - tab tak pet potions{pet} ko {skill} se heal nahi kar sakte: bot is game mein pet ko select nahi kar sakta (game dobara chalayein taake Uncle Farmer ka agent load ho) - tab tak pet potions"
+"{pet} ko {skill} se heal nahi kar sakte: bot is game mein pet ko select nahi kar sakta (game dobara chalayein taake Uncle Farmer ka agent load ho) - tab tak pet potions"
 
 msgid ""
 "can't heal {pet} with {skill}: {why} - pet potions meanwhile, and the heal is tried again"
 msgstr ""
-"{pet} ko {skill} se heal nahi kar sakte: {why} - tab tak pet potions, aur heal dobara aazmaya jayega{pet} ko {skill} se heal nahi kar sakte: {why} - tab tak pet potions, aur heal dobara aazmaya jayega"
+"{pet} ko {skill} se heal nahi kar sakte: {why} - tab tak pet potions, aur heal dobara aazmaya jayega"
 
 msgid ""
 "can't hear team requests ({err}): they are looked at when farming starts"
@@ -7605,6 +7631,9 @@ msgid "couldn't leave the gang's area - waiting for its half hour to end"
 msgstr ""
 "gang ke ilaqe se nahi nikal sake - us ka aadha ghanta khatam hone ka intezar"
 
+msgid "couldn't look for the {npc} all over the hall"
+msgstr "poore hall mein {npc} ko dhoond nahin sake"
+
 msgid "couldn't message {name}: {why}"
 msgstr "{name} ko message nahi kar saka: {why}"
 
@@ -7696,6 +7725,9 @@ msgstr "phrase set nahi kar saka: {why}"
 
 msgid "couldn't set the mode to {mode} with the {key} key"
 msgstr "{key} key se mode {mode} par set nahi kar sake"
+
+msgid "couldn't start {skill} from the bag's Profession skills panel"
+msgstr "bag ke Profession skills panel se {skill} shuru nahin ho saka"
 
 msgid "couldn't stay on guard either: {err}"
 msgstr "guard par bhi nahi ruk sake: {err}"
@@ -8072,6 +8104,9 @@ msgstr "gang ka chanda"
 
 msgid "gang map"
 msgstr "gang map"
+
+msgid "gangs' areas, highest level first: {gangs}"
+msgstr "gangs ke area, sab se high level pehle: {gangs}"
 
 msgid "gathered at {place}"
 msgstr "{place} par jama kiya"
@@ -8708,7 +8743,7 @@ msgstr ""
 
 msgid "no cave lets in level {n} yet (the lowest needs level {low})"
 msgstr ""
-"abhi koi ghaar level {n} ko andar nahi jaane deta (sab se neeche wale ko level {low} chahiye)abhi koi ghaar level {n} ko andar nahi jaane deta (sab se neeche wale ko level {low} chahiye)"
+"abhi koi ghaar level {n} ko andar nahi jaane deta (sab se neeche wale ko level {low} chahiye)"
 
 msgid "no chest came into the bag"
 msgstr "bag mein koi chest nahi aaya"
@@ -8773,6 +8808,9 @@ msgid ""
 "no hearthstone on a key or in the bag - a fight that goes badly is fought on"
 msgstr ""
 "na key par na bag mein hearthstone hai - buri jati ladai bhi jari rahegi"
+
+msgid "no hit"
+msgstr "koi hit nahi"
 
 msgid "no kill for {n} minutes"
 msgstr "{n} minutes se koi kill nahin"
@@ -9271,6 +9309,11 @@ msgstr "sirf Uncle Farmer mein"
 msgid "only {names}"
 msgstr "sirf {names}"
 
+msgid ""
+"only {n} Vitality left: not paying {fee} arnebia for a few minutes in the gang's area"
+msgstr ""
+"sirf {n} Vitality baqi: gang ke area mein chand minute ke liye {fee} arnebia nahin de rahe"
+
 msgid "only {n} left (you asked for {want})"
 msgstr "sirf {n} baqi (aap ne {want} maange)"
 
@@ -9605,6 +9648,9 @@ msgstr "select kar rahe hain"
 msgid "sellers"
 msgstr "bechne wale"
 
+msgid "selling"
+msgstr "bechna"
+
 msgid "selling shards"
 msgstr "shards bech rahe hain"
 
@@ -9773,6 +9819,14 @@ msgstr "repair ke baad bhi toota hua: {items}"
 msgid "still dead - the after-farming list is left out"
 msgstr "abhi tak mara hua hai - farming ke baad ki list chhor di gayi"
 
+msgid "still in the gang's area after {n} minutes - leaving it"
+msgstr "{n} minute baad bhi gang ke area mein - bahar nikal rahe hain"
+
+msgid ""
+"still in the gang's area after {n} minutes and its way out didn't take us"
+msgstr ""
+"{n} minute baad bhi gang ke area mein, aur us ke raaste ne bahar nahin nikala"
+
 msgid ""
 "still in {map} after {h} hours - the game hasn't moved us out; leave it yourself"
 msgstr ""
@@ -9896,6 +9950,9 @@ msgstr "take out"
 msgid "takes out, breaks down and sells"
 msgstr "nikalta, torta aur bechta hai"
 
+msgid "taking from the storehouse"
+msgstr "storehouse se nikalna"
+
 msgid "taking {pet} into the dungeons (Tools, Dungeons)"
 msgstr "{pet} ko dungeons mein le ja raha hai (Tools, Dungeons)"
 
@@ -9970,6 +10027,9 @@ msgstr "is se {n} {item} bachenge"
 msgid "the Animal Shed has nothing to feed now"
 msgstr "Animal Shed par abhi khilane ko kuch nahi"
 
+msgid "the Arnebia transfer"
+msgstr "Arnebia ki muntaqili"
+
 msgid "the Blacksmith didn't ask to confirm"
 msgstr "Blacksmith ne tasdeeq nahi poochi"
 
@@ -10031,6 +10091,9 @@ msgid ""
 msgstr ""
 "Gang Entrance mein gang ke andarune hall ka rasta nahi - kya yeh kirdaar kisi gang mein hai?"
 
+msgid "the Gang Entrance led to {now}, not the gang {gang}"
+msgstr "Gang Entrance {now} le gaya, gang {gang} nahin"
+
 msgid "the Gang Entrance led to {now}, not {was} - staying here"
 msgstr "Gang Entrance {now} le gaya, {was} nahi - yahin ruk rahe hain"
 
@@ -10057,6 +10120,12 @@ msgstr "Gem Craftsman ne {gem} list nahi kiya"
 
 msgid "the Gem Craftsman didn't list {item}"
 msgstr "Gem Craftsman ne {item} list nahi kiya"
+
+msgid "the Gem Craftsman didn't show how to make {crystal}"
+msgstr ""
+
+msgid "the Gem Craftsman didn't show what {crystal} needs"
+msgstr ""
 
 msgid "the Gem Craftsman is open; nothing was broken (check only)"
 msgstr "Gem Craftsman khula hai; kuch nahi toota (sirf check)"
@@ -10469,9 +10538,6 @@ msgid ""
 msgstr ""
 "game ne 5000 contribution ki qeemat nahi dikhayi, is liye kuch confirm nahi kiya"
 
-msgid "the game didn't start {skill} in the gang's area"
-msgstr "game ne gang ke ilaqe mein {skill} shuru nahi ki"
-
 msgid "the game didn't take the construction report"
 msgstr "game ne construction report nahi li"
 
@@ -10571,6 +10637,11 @@ msgid "the game seems frozen: nothing in it has moved - it is opened again"
 msgstr ""
 "game ruka hua lagta hai: is mein kuch nahi hila - ise dobara khola ja raha hai"
 
+msgid ""
+"the game sends no cast report for {skills}, and its sounds can't be heard here (an older agent?): the bot can't tell when they are cast"
+msgstr ""
+"game {skills} ke liye cast report nahi bhejta, aur yahan uski awazen sunai nahi deti (purana agent?): bot nahi jaan sakta ke yeh kab cast hue"
+
 msgid "the game shows: {shown}"
 msgstr "game dikha raha hai: {shown}"
 
@@ -10635,6 +10706,9 @@ msgstr ""
 msgid "the gang has no {npc}"
 msgstr "gang mein koi {npc} nahi"
 
+msgid "the gang has no {npc} (seen {day})"
+msgstr "gang ke paas {npc} nahin ({day} ko dekha)"
+
 msgid "the gang's area costs {fee} arnebia, more than your limit of {max}"
 msgstr "gang ka ilaqa {fee} arnebia ka hai, aap ki had {max} se zyada"
 
@@ -10643,6 +10717,9 @@ msgstr "gang ke ilaqe ne andar nahi aane diya: {why}"
 
 msgid "the gang's area is under your {least}% saturation ({about})"
 msgstr "gang ka area aap ki {least}% saturation se kam hai ({about})"
+
+msgid "the gang's area is under your {least}% saturation ({sat}%)"
+msgstr "gang ka area aap ki {least}% saturation se kam hai ({sat}%)"
 
 msgid "the gang's area we were in"
 msgstr "gang ka woh area jis mein hum the"
@@ -10908,6 +10985,9 @@ msgstr "server {n} ghanton mein wapas nahi aaya"
 msgid "the server didn't come back, and the day's farming is over"
 msgstr "server wapas nahi aaya, aur aaj ki farming khatam ho chuki hai"
 
+msgid "the server didn't restart: {job} goes on"
+msgstr "server restart nahin hua: {job} jari hai"
+
 msgid "the server doesn't answer"
 msgstr "server jawab nahi de raha"
 
@@ -10931,6 +11011,9 @@ msgstr "server {n} minutes baad wapas aa gaya: kaam jari hai"
 msgid "the server is back, but logging in to it fails"
 msgstr "server wapas aa gaya, lekin login nahi ho raha"
 
+msgid "the server is back: {job} goes on"
+msgstr "server wapas aa gaya: {job} jari hai"
+
 msgid "the server is restarting, as announced: waiting for it to come back"
 msgstr ""
 "server restart ho raha hai, jaisa announce hua tha: uske wapas aane ka intezar hai"
@@ -10944,6 +11027,13 @@ msgstr "server {time} par restart hoga ({left} mein): tab tak farming jari hai"
 msgid "the server restarts at {time} - not going into {cave} now"
 msgstr "server {time} par restart hoga - abhi {cave} mein nahi jana"
 
+msgid "the server restarts at {time}: no trip to town until it is back"
+msgstr ""
+"server {time} par restart hoga: uske wapas aane tak town ka koi trip nahin"
+
+msgid "the server restarts at {time}: {job} waits until it is back"
+msgstr "server {time} par restart hoga: {job} uske wapas aane tak ruka hai"
+
 msgid "the server sent nothing"
 msgstr "server ne kuch nahi bheja"
 
@@ -10954,6 +11044,9 @@ msgstr ""
 
 msgid "the server's restart is cancelled, its announcement says"
 msgstr "server ka restart cancel ho gaya hai, uski announcement ke mutabiq"
+
+msgid "the server's restart is cancelled, the game says"
+msgstr "server ka restart cancel ho gaya hai, game ke mutabiq"
 
 msgid "the setting menu didn't open"
 msgstr "setting menu nahin khula"
@@ -11127,6 +11220,9 @@ msgid ""
 "the {npc} didn't take me for free - check that your VIP is still active. Paying the fares for the rest of this run"
 msgstr ""
 "{npc} mujhe muft nahi le gaya - check karein ke aap ka VIP abhi active hai. Is run ke baqi safar ka kiraya diya jayega"
+
+msgid "the {npc} didn't take us out - asking once more"
+msgstr "{npc} ne bahar nahin nikala - dobara pooch rahe hain"
 
 msgid "the {npc} has no Fire entry"
 msgstr ""
@@ -11304,6 +11400,9 @@ msgstr "transfer kya? give ya take"
 msgid "travel to {map} didn't arrive"
 msgstr "{map} tak safar nahi pohancha"
 
+msgid "tried again: {names} (written off as the server went away)"
+msgstr "dobara koshish: {names} (server jaate waqt chhor diye gaye the)"
+
 msgid "trying the {npc} once more"
 msgstr "{npc} ko ek dafa aur try kar raha hoon"
 
@@ -11446,6 +11545,9 @@ msgstr "{cell} ki taraf aage chal rahe hain"
 
 msgid "walking out of the safe zone to cast {skill}"
 msgstr "{skill} chalane ke liye safe zone se bahar ja rahe hain"
+
+msgid "walking out of the safe zone to heal with {skill}"
+msgstr "{skill} se heal karne ke liye safe zone se bahar ja rahe hain"
 
 msgid "walking to monsters"
 msgstr "monsters tak chal rahe hain"
@@ -11636,9 +11738,16 @@ msgid "{boss} (a boss) is {n} steps away - keeping {keep} steps from it"
 msgstr ""
 "{boss} (boss) {n} qadam door hai - us se {keep} qadam door reh rahe hain"
 
+msgid "{boss} (a boss) is {n} steps away - leaving the fight with {name}"
+msgstr "{boss} (boss) {n} qadam door hai - {name} se larai chhor rahe hain"
+
 msgid "{boss} (a boss) keeps coming back - leaving for {map} for {n} s"
 msgstr ""
 "{boss} (boss) baar baar wapas aa raha hai - {n} s ke liye {map} ja rahe hain"
+
+msgid "{boss} (a boss) killed us on {map} - waiting {n} s before going back"
+msgstr ""
+"{boss} (boss) ne humein {map} par maar diya - wapas jane se pehle {n} s intezar"
 
 msgid "{buffer} ({n} new)"
 msgstr "{buffer} ({n} naye)"
@@ -11760,6 +11869,9 @@ msgstr ""
 
 msgid "{gang}: already today ({note})"
 msgstr "{gang}: aaj pehle hi ({note})"
+
+msgid "{gang}: the area we were in"
+msgstr "{gang}: woh area jis mein hum the"
 
 msgid "{gang}: {about}"
 msgstr "{gang}: {about}"
@@ -11916,6 +12028,9 @@ msgstr "{map}: apne treasure chest se nikal raha hoon"
 
 msgid "{map}: leaving through the Action menu"
 msgstr "{map}: Action menu se nikal rahe hain"
+
+msgid "{map}: leaving through the {npc}"
+msgstr "{map}: {npc} ke zariye nikal rahe hain"
 
 msgid "{map}: taking the {npc} to {dest}"
 msgstr "{map}: {npc} se {dest} ja rahe hain"
@@ -12527,15 +12642,20 @@ msgstr "{skill}, {where} par"
 msgid ""
 "{skill} didn't raise {name}'s HP {n} times running - it may be landing on you, or the game isn't showing their HP. No teammate heals for {minutes} minutes, then {skill} again"
 msgstr ""
-"{skill} ne lagataar {n} baar {name} ka HP nahi barhaya - shayad aap par lag raha hai, ya game unka HP nahi dikha raha. {minutes} minute team ko heal nahi, phir dobara {skill}{skill} ne lagataar {n} baar {name} ka HP nahi barhaya - shayad aap par lag raha hai, ya game unka HP nahi dikha raha. {minutes} minute team ko heal nahi, phir dobara {skill}"
+"{skill} ne lagataar {n} baar {name} ka HP nahi barhaya - shayad aap par lag raha hai, ya game unka HP nahi dikha raha. {minutes} minute team ko heal nahi, phir dobara {skill}"
 
 msgid ""
 "{skill} didn't raise {pet}'s HP {n} times running - it may be landing on you instead. Pet potions for {minutes} minutes, then {skill} again"
 msgstr ""
-"{skill} ne lagataar {n} baar {pet} ka HP nahi barhaya - shayad aap par lag raha hai. {minutes} minute pet potions, phir dobara {skill}{skill} ne lagataar {n} baar {pet} ka HP nahi barhaya - shayad aap par lag raha hai. {minutes} minute pet potions, phir dobara {skill}"
+"{skill} ne lagataar {n} baar {pet} ka HP nahi barhaya - shayad aap par lag raha hai. {minutes} minute pet potions, phir dobara {skill}"
 
 msgid "{skill} doesn't list {place} for this character"
 msgstr "{skill} is character ke liye {place} nahi dikhati"
+
+msgid ""
+"{skill} doesn't start in the gang's area - trying again every {n} seconds until its half hour ends"
+msgstr ""
+"{skill} gang ke area mein shuru nahin hota - aadha ghanta khatam hone tak har {n} second baad dobara koshish"
 
 msgid "{skill} for a long walk"
 msgstr "lambe safar ke liye {skill}"
@@ -12782,11 +12902,20 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ msgid "At the shops' fixed prices:"
 #~ msgstr "Dukaanon ki muqarrar qeematon par:"
 
+#~ msgid "Check health, mana and pet vitals at start and during &combat only"
+#~ msgstr "Health, mana aur pet ke vitals sirf shuru aur &combat mein check karein"
+
 #~ msgid "Couldn't assign {binding} to {key}."
 #~ msgstr "{binding} ko {key} par nahi laga sake."
 
 #~ msgid "Couldn't set the quick phrase on {key}."
 #~ msgstr "{key} par quick phrase nahi laga sake."
+
+#~ msgid "Damage data: null (no hit data for this run)"
+#~ msgstr "Damage data: null (is run ka hit data nahi)"
+
+#~ msgid "Gangs, in &order (the bot goes to each in turn):"
+#~ msgstr "Gangs, &tarteeb se (bot baari baari har ek mein jata hai):"
 
 #~ msgid "Gem Maker, Equipment Enhancer and chores"
 #~ msgstr "Gem Maker, Equipment Enhancer aur roz ke kaam"
@@ -12908,6 +13037,9 @@ msgstr "{w} bar {h} tiles, {n} exits."
 
 #~ msgid "the bag already has the potions asked for"
 #~ msgstr "baste mein maange gaye potions pehle se hain"
+
+#~ msgid "the game didn't start {skill} in the gang's area"
+#~ msgstr "game ne gang ke ilaqe mein {skill} shuru nahi ki"
 
 #~ msgid "the game said nothing - look in the bag"
 #~ msgstr "game ne kuch nahi kaha - baste mein dekhein"

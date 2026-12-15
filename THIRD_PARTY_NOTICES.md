@@ -13,12 +13,6 @@ compatible build of the same library.
 The windows are built with wxPython (https://wxpython.org/), under the wxWindows Library Licence.
 Release builds made with PyInstaller include it.
 
-## orjson
-
-Saving and reading JSON uses orjson (https://github.com/ijl/orjson), Copyright (c) 2018 ijl,
-offered under either the Apache License 2.0 or the MIT License. Release builds made with PyInstaller
-include it.
-
 ## pydantic
 
 Checking that settings, profiles and plans have the right shape uses pydantic

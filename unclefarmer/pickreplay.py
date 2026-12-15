@@ -282,7 +282,8 @@ def picks(field: str, who: str) -> tuple[list[dict[str, Any]], dt.date]:
     """The character's fight records (the farm loop's picks), with when each was picked (pick_t:
     seconds since the first record's midnight; the record's whole-second end time less the fight's
     length, so the pick came in the second from then on)."""
-    rows = [json.loads(line) for line in open(field, encoding="utf-8") if line.startswith("{")]
+    with open(field, encoding="utf-8") as source:
+        rows = [json.loads(line) for line in source if line.startswith("{")]
     rows = [r for r in rows if r.get("who") == who and r.get("kind") == "fight" and "end_s" in r]
     if not rows:
         return [], dt.date.today()
@@ -308,8 +309,8 @@ def judge(world: World, pick: dict[str, Any], died: dict[int, list[tuple[float, 
         return walker.walk_dist(snap, e, limit)  # pyright: ignore[reportArgumentType]
 
     def doomed(e: dict[str, Any], steps: float) -> bool:
-        if e["id"] in notes.tagged:
-            return False
+        if e["id"] in notes.tagged or e["id"] in notes.hitting:
+            return False        # (the packets don't say who else struck an attacker: the bot fights back unless it was)
         dist = math.hypot(e["x"] - me["x"], e["y"] - me["y"])
         if dist <= rng:
             return False

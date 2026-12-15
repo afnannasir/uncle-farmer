@@ -48,6 +48,9 @@ class Bot(BagMixin, FightingMixin, HealthMixin):
     def key(self, k: str, ms: int | None=None) -> None:
         self.keys.append(k)
 
+    def dialog(self) -> dict[str, Any]:
+        return {"open": False}
+
     def ui(self) -> dict[str, Any]:
         return {"target": self.link.target}
 
