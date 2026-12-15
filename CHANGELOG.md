@@ -1,6 +1,13 @@
 # What's new
 
-## Unreleased
+## 1.2.5
+
+**Teleportation, equipment enhancement, and logs**
+
+- Elf and Mage teleportation can open their destination menus with Space from the combat skills panel when the spell has no usable hotkey.
+- Equipment Enhancer lists eligible unequipped gear.
+- Character sessions, application startup and shutdown, and updater activity have separate log files.
+- Outdoor movement replans around other players blocking the route.
 
 **Walking: an NPC that shows up on the way is walked round**
 
