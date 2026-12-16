@@ -436,8 +436,8 @@ msgstr "Sai&r do mapa por um tempo quando um chefe continua voltando"
 msgid "&Legendary"
 msgstr "&Legendary"
 
-msgid "&Let every character farm again today"
-msgstr "Dei&xar todos os personagens farmarem de novo hoje"
+msgid "&Let every character run again today"
+msgstr "&Permitir que todos os personagens repitam a atividade hoje"
 
 msgid "&Let it shut down"
 msgstr "&Permitir desligamento"
@@ -1998,6 +1998,10 @@ msgstr "Não foi possível acessar o GitHub para procurar atualizações: {why}"
 msgid "Couldn't read keyboard settings from the game."
 msgstr "Não foi possível ler as configurações de teclado do jogo."
 
+msgid ""
+"Couldn't read the character's level. Open the character sheet in the game, then try again."
+msgstr ""
+
 msgid "Couldn't read the game: {err}"
 msgstr "Não foi possível ler os dados do jogo: {err}"
 
@@ -2373,8 +2377,8 @@ msgstr "Todos os personagens"
 msgid "Every character of its class"
 msgstr "Todos os personagens da classe dele"
 
-msgid "Every character of the chain can farm again today."
-msgstr "Todos os personagens da corrente podem farmar de novo hoje."
+msgid "Every character of the chain can run again today."
+msgstr "Todos os personagens da sequência podem repetir sua atividade hoje."
 
 msgid "Every character the bot can log in is in the chain already."
 msgstr ""
@@ -2688,6 +2692,9 @@ msgstr "Obter mais fragmentos de nível 1 &de:"
 
 msgid "Getting there"
 msgstr "A caminho"
+
+msgid "GitHub's update request limit was reached. Try again in {delay}."
+msgstr ""
 
 msgid "Give the script a name."
 msgstr "Dê um nome ao script."
@@ -5708,8 +5715,16 @@ msgid ""
 msgstr ""
 "A corrente de personagens terminou. Estes personagens não puderam farmar hoje: {names}"
 
+msgid ""
+"The character chain is over. These characters did not finish today: {names}"
+msgstr ""
+"A sequência terminou. Estes personagens não concluíram a atividade hoje: {names}"
+
 msgid "The character chain is over: every character has farmed today."
 msgstr "A corrente de personagens terminou: todos os personagens farmaram hoje."
+
+msgid "The character chain is over: every character is done today."
+msgstr "A sequência terminou: todos os personagens concluíram a atividade hoje."
 
 msgid ""
 "The character chain is over: the day's farming is over (the drop time resets at {reset})."
@@ -5742,9 +5757,9 @@ msgid "The character's plan"
 msgstr "O plano do personagem"
 
 msgid ""
-"The characters farm one after the other in the game selected when the chain starts. Each one is logged in by itself (its saved account), does its plan or its Autopilot day, and is done for the game's day when its run ends by itself; then the next one comes. Stop ends the whole chain. A character done with more than 10 minutes of drop time left is done again once the others are."
+"The characters run one after the other in the selected game. Each one logs in using its saved account and runs its plan, Autopilot day, or Gathering. It is done for the game's day when its run ends by itself; then the next one comes. Stop ends the whole chain. A farming character with more than 10 minutes of drop time left may run again once the others are done. Gathering uses the character's Tools, Gathering settings."
 msgstr ""
-"Os personagens farmam um depois do outro no jogo selecionado quando a corrente começa. Cada um entra sozinho (a conta salva), faz o plano ou o dia do Autopilot, e conta como feito no dia do jogo quando a sessão termina sozinha; depois vem o próximo. Stop para a corrente inteira. Um personagem feito com mais de 10 minutos de tempo de drop sobrando é feito de novo depois dos outros."
+"Os personagens jogam um após o outro no jogo selecionado. Cada um entra com sua conta salva e executa seu plano, seu dia no piloto automático ou sua coleta. Quando a atividade termina por conta própria, ela é concluída para o dia do jogo e o próximo personagem entra. Parar encerra toda a sequência. Um personagem que farma e ainda tem mais de 10 minutos de tempo de saque pode jogar outra vez depois dos demais. A coleta usa as configurações do personagem em Ferramentas, Coleta."
 
 msgid "The clipboard couldn't be opened."
 msgstr "Não foi possível abrir a área de transferência."
@@ -7674,6 +7689,9 @@ msgid ""
 "couldn't read the bag before farming: only the items you chose a rule for are sold, stored or thrown away this run"
 msgstr ""
 "não consegui ler a bolsa antes de farmar: nesta partida só os itens com uma regra escolhida por você são vendidos, guardados ou jogados fora"
+
+msgid "couldn't read the character level for Gathering"
+msgstr ""
 
 msgid ""
 "couldn't read the equipment in the bag before farming: none of it is thrown away for now"
@@ -10652,6 +10670,9 @@ msgstr ""
 msgid "the game's keys can't be used: {why}"
 msgstr "não é possível usar as teclas do jogo: {why}"
 
+msgid "the game's menu choice could not be confirmed ({why})"
+msgstr ""
+
 msgid "the game's own speech is off while the bot runs"
 msgstr "a fala do próprio jogo fica desativada enquanto o bot está em execução"
 
@@ -12820,6 +12841,9 @@ msgstr "{w} por {h} casas, {n} saídas."
 #~ msgstr ""
 #~ "&Construções por dia (o jogo permite 2; gratuitas, cada uma rende contribuição e arnebia):"
 
+#~ msgid "&Let every character farm again today"
+#~ msgstr "Dei&xar todos os personagens farmarem de novo hoje"
+
 #~ msgid "&Names or ids (separated by commas):"
 #~ msgstr "&Nomes ou IDs (separados por vírgulas):"
 
@@ -12864,6 +12888,9 @@ msgstr "{w} por {h} casas, {n} saídas."
 
 #~ msgid "Damage data: null (no hit data for this run)"
 #~ msgstr "Dados de dano: nulos (sem dados de acertos nesta execução)"
+
+#~ msgid "Every character of the chain can farm again today."
+#~ msgstr "Todos os personagens da corrente podem farmar de novo hoje."
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Guildas, em &ordem (o bot visita cada uma em sequência):"
@@ -12917,6 +12944,11 @@ msgstr "{w} por {h} casas, {n} saídas."
 
 #~ msgid "The character hasn't learned {skill}."
 #~ msgstr "O personagem não aprendeu {skill}."
+
+#~ msgid ""
+#~ "The characters farm one after the other in the game selected when the chain starts. Each one is logged in by itself (its saved account), does its plan or its Autopilot day, and is done for the game's day when its run ends by itself; then the next one comes. Stop ends the whole chain. A character done with more than 10 minutes of drop time left is done again once the others are."
+#~ msgstr ""
+#~ "Os personagens farmam um depois do outro no jogo selecionado quando a corrente começa. Cada um entra sozinho (a conta salva), faz o plano ou o dia do Autopilot, e conta como feito no dia do jogo quando a sessão termina sozinha; depois vem o próximo. Stop para a corrente inteira. Um personagem feito com mais de 10 minutos de tempo de drop sobrando é feito de novo depois dos outros."
 
 #~ msgid "Time used: {used}, {kills} kills, {deaths} deaths"
 #~ msgstr "Tempo usado: {used}, {kills} abates, {deaths} mortes"

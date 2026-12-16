@@ -236,8 +236,8 @@ def test_a_lost_gathering_run_is_reopened_and_adopted(later: list[Any], monkeypa
     monkeypatch.setattr(settings, "automatic_login_profiles", stand_in(settings.automatic_login_profiles,
                                                                        lambda: [(A, "test@example.invalid")]))
     monkeypatch.setattr(carryon.gameinstall, "running_games", stand_in(carryon.gameinstall.running_games, lambda: []))
-    def queue(rows: Any, *, ours_only: bool, defer: bool) -> None:
-        assert ours_only and defer
+    def queue(rows: Any, *, ours_only: bool) -> None:
+        assert ours_only
         f.carry_queue.extend((key, row, item, f.clock.time()) for key, row, item in rows)
     f.carry_on = queue
     carryon.CarryOnMixin.revive.__get__(f)(lost)

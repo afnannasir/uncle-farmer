@@ -99,8 +99,7 @@ class CarryOnMixin(FrameParts):
             return
         self.carry_on(rows)
 
-    def carry_on(self, rows: list[tuple[str, dict[str, Any], Item]], ours_only: bool = False,
-                 *, defer: bool = False) -> None:
+    def carry_on(self, rows: list[tuple[str, dict[str, Any], Item]], ours_only: bool = False) -> None:
         """Start these runs where they were, as soon as each one's game is there (ours_only: one
         this window opened, never a game the player has at its login screen). A deferred carry
         waits for the chain to record that it is waiting for the replacement run."""
@@ -113,7 +112,7 @@ class CarryOnMixin(FrameParts):
             self.Bind(wx.EVT_TIMER, lambda e: self.carry_tick(), self.carry_timer)
         if not self.carry_timer.IsRunning():
             self.carry_timer.Start(CARRY_TICK_MS)
-        if defer:
+        if any(item == chain.GATHERING for _key, _row, item in rows):
             wx.CallAfter(self.carry_tick)
         else:
             self.carry_tick()
@@ -161,9 +160,10 @@ class CarryOnMixin(FrameParts):
         character out for good): the game is closed if it is still there, opened again, logged in to, and the
         run carries on where it was - at most resume.RESTARTS_MOST times a game day per character,
         and only with the setting on. Never after Stop or when Uncle Farmer is closing."""
+        if self.destroyed or not getattr(run, "game_lost", False) or run.app_closing:
+            return
         gather = run.chain_gathering()
-        if (self.destroyed or not getattr(run, "game_lost", False) or run.app_closing
-                or not (run.keeps_place() or gather)):
+        if not (run.keeps_place() or gather):
             return
         # A run can report the lost connection before the intentional kill worker calls Stop.
         if run.stop_event.is_set() or run.pid in self.killing_games:
@@ -187,7 +187,7 @@ class CarryOnMixin(FrameParts):
             self.say(_("{name}'s game is back on line by itself: carrying on in it",
                        name=settings.profile_display(key)))
             row = {} if gather else resume.get(key) or {"item": "%s:%s" % item, "text": resume.fingerprint(run.text)}
-            self.carry_on([(key, row, item)], defer=gather)
+            self.carry_on([(key, row, item)])
             return
         if resume.restarts_today(key) >= resume.RESTARTS_MOST:
             self.say(_("{name}'s game was lost again. It was opened again {n} times today already, so the "
@@ -221,7 +221,7 @@ class CarryOnMixin(FrameParts):
                 return                  # cancelled meanwhile (Stop every bot)
             _closing(self).discard(key)
             self.refresh_games()
-            self.carry_on([(key, row, item)], ours_only=True, defer=item == chain.GATHERING)
+            self.carry_on([(key, row, item)], ours_only=True)
         if run.pid in {pid for pid, _folder in gameinstall.running_games()}:
             agentfix.close_then([run.pid], then, force=True)
         else:
