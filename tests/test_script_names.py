@@ -48,6 +48,18 @@ def test_a_missing_scripts_folder_gives_the_file_name(tmp_path: Path, monkeypatc
     assert paths.script_name("a.b") == "a_b"
 
 
+def test_action_scripts_preserve_an_existing_script_and_retry_without_duplicates(scripts: Path) -> None:
+    existing = scripts / "Restock now.mwf"
+    existing.write_text("wait 5\n", encoding="utf-8")
+
+    plan.install_action_scripts()
+    plan.install_action_scripts()
+
+    assert existing.read_text(encoding="utf-8") == "wait 5\n"
+    assert sorted(scripts.glob("Restock now*.mwf")) == [scripts / "Restock now - 2.mwf", existing]
+    assert (scripts / "Restock now - 2.mwf").read_text(encoding="utf-8") == "restock\n"
+
+
 def test_the_edit_window_finds_the_script_of_the_day(scripts: Path) -> None:
     from unclefarmer.gui import schedules as gui_schedules
     app = wx.GetApp() or wx.App(False)

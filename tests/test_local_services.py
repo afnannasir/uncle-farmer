@@ -541,13 +541,6 @@ def tools_window(monkeypatch: pytest.MonkeyPatch, rules: dict[str, dict[str, Any
     return seen
 
 
-def test_tools_sell_shards_now_runs_the_sell_shards_job(monkeypatch: pytest.MonkeyPatch) -> None:
-    seen = tools_window(monkeypatch, {}, True)
-    seen.win.sell_shards_now()
-    assert seen.errands == ["sell_shards\n"]
-    assert seen.said == ["Sell shards now: started by hand"]
-
-
 def test_tools_clean_bag_asks_first_showing_the_list(monkeypatch: pytest.MonkeyPatch) -> None:
     seen = tools_window(monkeypatch, {"wolf fur": {"action": "throw", "keep": 2}, "x": {"action": "sell"}}, True)
     seen.win.clean_bag_now()

@@ -351,3 +351,28 @@ def script_path(name: str) -> str:
 
 def script_names() -> list[str]:
     return sorted(n[:-4] for n in os.listdir(paths.SCRIPTS) if n.endswith(".mwf"))
+
+
+ACTION_SCRIPTS = {
+    "Sell shards now": "sell_shards",
+    "Restock now": "restock",
+    "Sell the collection now": "sell_collection",
+}
+
+
+def install_action_scripts() -> None:
+    """Save editable starters alongside the player's scripts, without replacing any of them."""
+    named = {name.casefold(): name for name in script_names()}
+    for title, command in ACTION_SCRIPTS.items():
+        text = command + "\n"
+        name = title
+        suffix = 1
+        while name.casefold() in named:
+            path = script_path(named[name.casefold()])
+            with open(path, encoding="utf-8-sig") as source:
+                if source.read() == text:
+                    break
+            suffix += 1
+            name = f"{title} - {suffix}"
+        else:
+            json.save_text(script_path(name), text)

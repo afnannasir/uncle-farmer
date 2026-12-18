@@ -4613,9 +4613,6 @@ msgid ""
 "Restart the game with the current agent to apply these keyboard settings."
 msgstr "Bu klavye ayarlarını uygulamak için oyunu güncel ajanla yeniden başlat."
 
-msgid "Restock &now"
-msgstr "Stoğu şimdi ye&nile"
-
 msgid "Restock now: a restock is already running."
 msgstr "Stoğu şimdi yenile: zaten bir stok yenileme çalışıyor."
 
@@ -4872,15 +4869,6 @@ msgstr "Sat ve geri gel"
 
 msgid "Sell list"
 msgstr "Satış listesi"
-
-msgid "Sell s&hards now"
-msgstr "Parçaları şimdi sat (&H)"
-
-msgid "Sell shards now: started by hand"
-msgstr "Parçaları şimdi sat: elle başlatıldı"
-
-msgid "Sell the &collection now"
-msgstr "Koleksiyonu şimdi sat (&C)"
 
 msgid "Sell the collection to the town's buyers, then buy on"
 msgstr "Koleksiyonu şehrin alıcılarına sat, sonra almaya devam et"
@@ -13177,10 +13165,22 @@ msgstr "{w} x {h} kare, {n} çıkış."
 #~ "\n"
 #~ "Bu; dövüş, tuş, iksir, çanta, evcil hayvan, yolculuk ve stok seçimlerini değiştirir. {character} karakterinin kendi taraması ve öğrenilmiş Kalp taşı konumu korunur. Evet'i seçene kadar hiçbir şey değişmez."
 
+#~ msgid "Restock &now"
+#~ msgstr "Stoğu şimdi ye&nile"
+
 #~ msgid ""
 #~ "Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings."
 #~ msgstr ""
 #~ "Kaydedilen atamalar oyundaki yuvalarının yerine geçer. Değiştirme olarak işaretli yuvalar şu anki atamalarını korur."
+
+#~ msgid "Sell s&hards now"
+#~ msgstr "Parçaları şimdi sat (&H)"
+
+#~ msgid "Sell shards now: started by hand"
+#~ msgstr "Parçaları şimdi sat: elle başlatıldı"
+
+#~ msgid "Sell the &collection now"
+#~ msgstr "Koleksiyonu şimdi sat (&C)"
 
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr "Parça fiyatları Parça pazarında değiştiği için bu fiyatlar tahminidir:"

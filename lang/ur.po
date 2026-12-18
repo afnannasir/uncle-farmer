@@ -4694,9 +4694,6 @@ msgid ""
 msgstr ""
 "Ye keyboard settings lagane ke liye game ko maujooda agent ke sath dobara kholein."
 
-msgid "Restock &now"
-msgstr "Abhi resto&ck karein"
-
 msgid "Restock now: a restock is already running."
 msgstr "Abhi restock karein: restock ka kaam pehle se chal raha hai."
 
@@ -4957,15 +4954,6 @@ msgstr "Bech kar wapas aayein"
 
 msgid "Sell list"
 msgstr "Bechne ki list"
-
-msgid "Sell s&hards now"
-msgstr "S&hards abhi bechein"
-
-msgid "Sell shards now: started by hand"
-msgstr "Sell shards now: haath se shuru kiya"
-
-msgid "Sell the &collection now"
-msgstr "Collection abhi &bechein"
 
 msgid "Sell the collection to the town's buyers, then buy on"
 msgstr "Collection shehar ke buyers ko bechein, phir khareedte rahein"
@@ -13551,10 +13539,22 @@ msgstr "{w} bar {h} tiles, {n} exits."
 #~ "\n"
 #~ "Is se combat, keys, potions, bag, pet, travel aur restock ki choices badalengi. {character} ka apna scan aur seekha hua hearthstone ka maqam rahega. Yes chunne tak kuch nahi badlega."
 
+#~ msgid "Restock &now"
+#~ msgstr "Abhi resto&ck karein"
+
 #~ msgid ""
 #~ "Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings."
 #~ msgstr ""
 #~ "Mahfooz bindings game ke un slots par lagti hain. Jaisa hai rehne dein wale slots ki bindings waisi hi rehti hain."
+
+#~ msgid "Sell s&hards now"
+#~ msgstr "S&hards abhi bechein"
+
+#~ msgid "Sell shards now: started by hand"
+#~ msgstr "Sell shards now: haath se shuru kiya"
+
+#~ msgid "Sell the &collection now"
+#~ msgstr "Collection abhi &bechein"
 
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr ""

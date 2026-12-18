@@ -4674,9 +4674,6 @@ msgid ""
 msgstr ""
 "Reinicie o jogo com o agente atual para aplicar estas configurações de teclado."
 
-msgid "Restock &now"
-msgstr "Reabastecer &agora"
-
 msgid "Restock now: a restock is already running."
 msgstr "Reabastecer agora: já há um reabastecimento em andamento."
 
@@ -4936,15 +4933,6 @@ msgstr "Vender e voltar"
 
 msgid "Sell list"
 msgstr "Lista de venda"
-
-msgid "Sell s&hards now"
-msgstr "Vender &fragmentos agora"
-
-msgid "Sell shards now: started by hand"
-msgstr "Vender fragmentos agora: iniciado manualmente"
-
-msgid "Sell the &collection now"
-msgstr "&Vender a coleta agora"
 
 msgid "Sell the collection to the town's buyers, then buy on"
 msgstr "Vender a coleção aos compradores da cidade e continuar comprando"
@@ -13418,10 +13406,22 @@ msgstr "{w} por {h} casas, {n} saídas."
 #~ "\n"
 #~ "Isso substitui as opções de combate, teclas, poções, mochila, mascote, viagem e reposição. A análise do próprio {character} e o local conhecido da pedra de retorno serão mantidos. Nada será alterado até você escolher Sim."
 
+#~ msgid "Restock &now"
+#~ msgstr "Reabastecer &agora"
+
 #~ msgid ""
 #~ "Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings."
 #~ msgstr ""
 #~ "As atribuições salvas substituem seus espaços no jogo. Espaços marcados Manter sem alteração mantêm as atribuições atuais."
+
+#~ msgid "Sell s&hards now"
+#~ msgstr "Vender &fragmentos agora"
+
+#~ msgid "Sell shards now: started by hand"
+#~ msgstr "Vender fragmentos agora: iniciado manualmente"
+
+#~ msgid "Sell the &collection now"
+#~ msgstr "&Vender a coleta agora"
 
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr ""

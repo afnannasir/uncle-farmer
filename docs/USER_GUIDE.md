@@ -115,7 +115,7 @@ This is where you control your farming runs. It shows:
 
 Each game in the Games list has its own menu. Select the game and press the **Applications** key or **Shift+F10**, or right-click it. The menu has three submenus:
 
-- **Tools:** Gem Maker, Gem Breaker, Potion Maker, Craft equipment, Equipment Enhancer, Daily chores, Gathering, Dungeons, Sell the collection now, Sell shards now, Clean the bag now, Store items now, Restock now, and Update shard prices.
+- **Tools:** Gem Maker, Gem Breaker, Potion Maker, Craft equipment, Equipment Enhancer, Daily chores, Gathering, Dungeons, Clean the bag now, Store items now, and Update shard prices.
 - **Character:** Settings, Bag and supplies, Scan now, Another character, Export character settings, and Import character settings. Fighting, pets, equipment choices and other character preferences stay inside their existing settings windows.
 - **Run:** Start, Stop, Pause or go on, Stop every bot, Walk to a dungeon or map, Schedules, Results, and Speak the results.
 
@@ -287,6 +287,18 @@ Choose where Uncle Farmer should take your character after the run ends. The ava
 - **Where it is:** The bot stays at its current location.
 
 Every completed run follows the selected ending destination.
+
+### Starter scripts for small jobs
+
+Select a game, then open **Plans**, select one of these scripts and choose **Run selected** from its
+context menu. The app saves editable copies when it first starts with this feature.
+
+- **Sell shards now** runs `sell_shards` and follows the bag manager’s sell and keep rules.
+- **Restock now** runs `restock` and fills enabled supply rules to their targets, trying storage before the shop.
+- **Sell the collection now** runs `sell_collection` for fish, ore and herbs.
+
+You can also schedule these scripts or add the commands to your own scripts. Existing trigger and
+schedule actions still run their configured jobs.
 
 ### Plans from older versions
 
@@ -801,7 +813,7 @@ deadline does not cut short an After sequence; normal Stop, pause and connection
 
 The familiar default jobs include:
 
-- **Sell shards:** Runs **Sell shards now** from the game's menu in the Games list. It sells the shards on your Sell list at the nearest Shard Market.
+- **Sell shards:** Runs the same job as the **Sell shards now** script. It sells the shards on your Sell list at the nearest Shard Market.
 - **Clean the bag:** Runs **Clean the bag now** from the game's menu in the Games list. It throws away only the items on your throw-away list, right where your character is standing.
 - **Update shard prices:** Runs **Update shard prices** from the game's menu in the Games list.
   In these lists it is skipped while the prices were read less than 8 hours ago (on this PC, by
@@ -809,7 +821,7 @@ The familiar default jobs include:
   Broker.
 - **Gathering:** Runs the gathering task configured under **Tools, Gathering**.
 - **Store items:** Runs **Store items now** from the game's menu in the Games list, following the storage list described above.
-- **Restock supplies:** Runs **Restock now** from the game's menu in the Games list. It fills every supply that is switched on in **Character, Bag and supplies** up to its "fill up to" amount, from the storehouse first and then a shop, even when it is not yet down to its refill point.
+- **Restock supplies:** Runs the same job as the **Restock now** script. It fills every supply that is switched on in **Character, Bag and supplies** up to its "fill up to" amount, from the storehouse first and then a shop, even when it is not yet down to its refill point.
 
 
 ## Fighting and staying alive
@@ -1579,7 +1591,7 @@ In the farming spot window, **Only maps for my level** says when no map has mons
 
 The **Check only** option reads the gang gathering area's entrance and tells you where Uncle Farmer would gather. It does not start gathering.
 
-Use **Sell the collection now** in the game's menu in the Games list to sell the fish, ore and herbs in the bag. The bot goes to the buyer for your gathering skill first, then to the buyers for the other goods it recognizes in the bag, wherever they came from (gathered, bought at the market, or got any other way). Whatever the bag manager says to keep is never sold, nor the number you keep of an item: mark there what you want to hold on to. Gathering itself still sells only what it gathers.
+Run the **Sell the collection now** script from the Plans tab to sell the fish, ore and herbs in the bag. The bot goes to the buyer for your gathering skill first, then to the buyers for the other goods it recognizes in the bag, wherever they came from (gathered, bought at the market, or got any other way). Whatever the bag manager says to keep is never sold, nor the number you keep of an item: mark there what you want to hold on to. Gathering itself still sells only what it gathers.
 
 In a script, use:
 

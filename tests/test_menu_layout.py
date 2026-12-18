@@ -64,8 +64,7 @@ def command_spy(name: str) -> Callable[..., None]:
     return action
 
 
-for _name in ("open_tool", "sell_collection_now", "sell_shards_now", "clean_bag_now", "store_items_now",
-              "restock_now", "update_shard_prices_now", "edit_profile", "edit_bag", "scan_now",
+for _name in ("open_tool", "clean_bag_now", "store_items_now", "update_shard_prices_now", "edit_profile", "edit_bag", "scan_now",
               "edit_other_profile", "export_character_settings", "import_character_settings", "start_from_tab", "stop",
               "toggle_pause", "stop_all", "walk", "open_schedules", "show_results", "speak_results",
               "go_tab", "open_chat", "open_silencer", "open_market", "open_construction_scan"):
@@ -87,11 +86,12 @@ def test_only_three_context_groups_and_no_standalone_duplicates(frame: Any) -> N
     bar = frame.GetMenuBar()
     assert [bar.GetMenuLabelText(index) for index in range(bar.GetMenuCount())] == [
         "File", "View", "Game", "Messages", "Help"]
-    assert frame.action_menus["tools"].GetMenuItemCount() == 22       # + Arnebia transfer, Craft equipment
+    assert frame.action_menus["tools"].GetMenuItemCount() == 19
     tool_labels = [item.GetItemLabelText() for item in frame.action_menus["tools"].GetMenuItems()]
     assert tool_labels.count("Sound Silencer") == 1
     assert tool_labels.count("Keyboard Manager") == 1
     assert "Sound controls" not in tool_labels
+    assert {"tools_collection", "tools_shards", "tools_restock"}.isdisjoint(frame.action_items)
     assert frame.action_menus["character"].GetMenuItemCount() == 6
     assert frame.action_menus["run"].GetMenuItemCount() == 10       # + Character chain
     for group in ("tools", "character", "run"):
@@ -108,9 +108,7 @@ def test_only_three_context_groups_and_no_standalone_duplicates(frame: Any) -> N
     ("tools_dungeon", "open_tool", ("dungeon",)), ("tools_xploss", "open_tool", ("xploss",)),
     ("tools_market", "open_market", ()), ("tools_bounties", "open_tool", ("bounties",)),
     ("tools_construction", "open_construction_scan", ()),
-    ("tools_collection", "sell_collection_now", ()),
-    ("tools_shards", "sell_shards_now", ()), ("tools_clean", "clean_bag_now", ()),
-    ("tools_store", "store_items_now", ()), ("tools_restock", "restock_now", ()),
+    ("tools_clean", "clean_bag_now", ()), ("tools_store", "store_items_now", ()),
     ("tools_prices", "update_shard_prices_now", ()), ("tools_silencer", "open_silencer", ()),
     ("tools_keyboard", "open_tool", ("keyboard",)),
     ("character_settings", "edit_profile", ()),
@@ -130,7 +128,7 @@ def test_each_moved_command_calls_its_original_handler(frame: Any, key: str, han
     assert frame.calls == [(handler, args, {})]
 
 
-@pytest.mark.parametrize("key", ["tools_restock", "tools_gem", "tools_clean", "tools_keyboard",
+@pytest.mark.parametrize("key", ["tools_store", "tools_gem", "tools_clean", "tools_keyboard",
                                 "character_scan", "run_start", "run_walk"])
 def test_context_or_shortcut_command_cannot_bypass_running_guard(frame: Any, key: str) -> None:
     frame.runs[1] = object()
@@ -145,7 +143,7 @@ def test_context_or_shortcut_command_cannot_bypass_running_guard(frame: Any, key
 def test_missing_selection_and_empty_plan_list_keep_existing_availability(frame: Any) -> None:
     frame.game_list.SetItemState(0, 0, wx.LIST_STATE_SELECTED)
     frame.sync_action_menus()
-    assert not frame.action_items["tools_restock"].IsEnabled()
+    assert not frame.action_items["tools_store"].IsEnabled()
     assert not frame.action_items["tools_keyboard"].IsEnabled()
     assert not frame.action_items["character_settings"].IsEnabled()
     assert frame.action_items["character_other"].IsEnabled()
@@ -154,7 +152,7 @@ def test_missing_selection_and_empty_plan_list_keep_existing_availability(frame:
     frame.items.clear()
     frame.sync_action_menus()
     assert not frame.action_items["run_start"].IsEnabled()
-    assert frame.action_items["tools_restock"].IsEnabled()
+    assert frame.action_items["tools_store"].IsEnabled()
 
 
 def test_shortcuts_remain_registered_without_opening_popup(frame: Any) -> None:
@@ -183,7 +181,7 @@ def test_popup_reopens_without_duplicating_or_destroying_its_submenus(
         frame.game_context_menu(event)
     assert shown == [frame.context_menu] * 3
     assert frame.context_menu.GetMenuItemCount() == 3
-    assert frame.action_menus["tools"].GetMenuItemCount() == 22       # + Arnebia transfer, Craft equipment
+    assert frame.action_menus["tools"].GetMenuItemCount() == 19
     tool_labels = [item.GetItemLabelText() for item in frame.action_menus["tools"].GetMenuItems()]
     assert tool_labels.count("Sound Silencer") == 1
     assert tool_labels.count("Keyboard Manager") == 1
@@ -201,7 +199,7 @@ def test_sound_controls_available_during_farming_but_require_selected_game(frame
     assert not frame.action_items["tools_silencer"].IsEnabled()
 
 
-@pytest.mark.parametrize("key", ["tools_restock", "tools_gem", "character_scan", "run_start", "run_walk"])
+@pytest.mark.parametrize("key", ["tools_store", "tools_gem", "character_scan", "run_start", "run_walk"])
 def test_a_key_for_a_greyed_entry_says_it_cannot_be_used_now(
         frame: Any, key: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """The keys of the Tools, Character and Run entries reach the entry itself: a greyed one did nothing and
@@ -223,5 +221,5 @@ def test_a_key_for_an_entry_that_is_available_still_acts_and_says_nothing(
     said: list[str] = []
     monkeypatch.setattr(speech, "speak", stand_in(speech.speak, lambda text, interrupt=False: said.append(text) or True))
     frame.GetEventHandler().ProcessEvent(
-        wx.CommandEvent(wx.EVT_MENU.typeId, frame.action_items["tools_restock"].GetId()))
-    assert frame.calls == [("restock_now", (), {})] and said == []
+        wx.CommandEvent(wx.EVT_MENU.typeId, frame.action_items["tools_store"].GetId()))
+    assert frame.calls == [("store_items_now", (), {})] and said == []
