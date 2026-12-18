@@ -15,6 +15,7 @@ import wx
 
 from .. import applog, messages, paths, settings, shortcuts
 from ..clock import CLOCK, Clock
+from ..engine import plan as plans
 from ..i18n import _
 from .common import Handler, MARGIN, ask, buttons, error, group, guide_text, info, labeled, opens, popup_actions, shortcut_label, show_text, tabs
 from .mainparts import keys
@@ -74,8 +75,7 @@ def action_menu_states(*, available: bool, running: bool, any_running: bool, has
         "tools_buycoll": available and not running, "tools_transfer": True,
         "tools_silencer": available, "tools_market": available, "tools_bounties": available and not running,
         "tools_construction": True,
-        **{key: available and not running for key in ("tools_collection", "tools_shards", "tools_clean",
-                                                     "tools_store", "tools_restock", "tools_prices")},
+        **{key: available and not running for key in ("tools_clean", "tools_store", "tools_prices")},
         "plans_new": True, "plans_new_script": True,
         "plans_edit": bool(selected), "plans_duplicate": plan, "plans_delete": bool(selected),
         "plans_export": plan, "plans_import": True,
@@ -145,6 +145,10 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         self.start_following_front()
         self.register_hotkeys()
 
+        with applog.bootup.step("install starter scripts", must=False):
+            if not self.s.get("action_scripts_installed"):
+                plans.install_action_scripts()
+                self.s = settings.update_app({"action_scripts_installed": True})
         self.fill_runs()
         self.refresh_games()
         self.update_buttons()
@@ -293,11 +297,8 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
                            command("tools_transfer", lambda e: self.open_transfer()),
                            command("tools_bounties", lambda e: self.open_tool("bounties")),
                            command("tools_construction", lambda e: self.open_construction_scan()),
-                           command("tools_collection", lambda e: self.sell_collection_now()),
-                           command("tools_shards", lambda e: self.sell_shards_now()),
                            command("tools_clean", lambda e: self.clean_bag_now()),
                            command("tools_store", lambda e: self.store_items_now()),
-                           command("tools_restock", lambda e: self.restock_now()),
                            command("tools_prices", lambda e: self.update_shard_prices_now()),
                            command("tools_silencer", lambda e: self.open_silencer()),
                            command("tools_keyboard", lambda e: self.open_tool("keyboard"))],
@@ -721,15 +722,11 @@ or one the bot knows, the best area for your level. It fights whatever attacks i
 sells the collection to the Aquaculture, Ore or Herb Buyer when the bag is full and comes back, and
 stops when Vitality runs out.
 The game's Tools submenu (select it in the Games list, then the Applications key or Shift+F10) runs these
-jobs right away. Sell the collection now: sells it from wherever you are. Sell shards now: sells
-the shards the bag manager says to sell, at this city's Shard Market (or the nearest one). Clean
-the bag now: throws away, where you stand, only what is on the bag manager's throw-away list,
+jobs right away. Clean the bag now: throws away, where you stand, only what is on the bag manager's throw-away list,
 after you say yes. Update shard prices: reads the nearest Shard Market's prices into the price
 list the bag manager and the results use; a price that can't be read keeps its old value. Store
 items now: puts into the storehouse what is on the bag manager's storage list (Move to
-storehouse), keeping what each rule keeps, and nothing else. Restock now: fills the enabled
-supplies to their targets, withdrawing or buying only what is missing, even when they are not
-down to their refill points yet.
+storehouse), keeping what each rule keeps, and nothing else.
 Character, Settings, Triggers: tick any of these jobs (and Gathering) to run by themselves before
 farming starts, after farming ends, or both - each stage has its own ticks.
 Tools, Dungeons (Ctrl+Shift+G): Spider cave, Scorpion Cave, Bottomless pit or White Bone Cave,
@@ -801,7 +798,9 @@ Messages, Private messages (Ctrl+Shift+M). Strangers get a few of your reply lin
 silence. Trusted players can send commands; send "help" to the character to get the list.
 
 9. SCRIPTS
-For anything a plan can't do: Plans tab, New script. Help, Script commands lists every command.
+The Plans tab includes starter scripts for Sell shards now, Restock now and Sell the collection now.
+Select one and choose Run selected. For your own commands, choose New script.
+Help, Script commands lists every command.
 Questions, ideas or donations: Help, Contact the developer.
 Talk with other players: Help, Join the Telegram group.
 

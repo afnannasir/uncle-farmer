@@ -142,16 +142,21 @@ class Win:
         self.shutdowns += 1
 
 
-def test_restock_now_tool_dispatches_the_shared_script_job() -> None:
-    from unclefarmer.gui.mainparts import editing
+@pytest.mark.parametrize("name, command", [
+    ("Sell shards now", "sell_shards"), ("Restock now", "restock"),
+    ("Sell the collection now", "sell_collection"),
+])
+def test_starter_actions_are_listed_and_loaded_as_scripts(name: str, command: str) -> None:
+    from unclefarmer.engine import plan, script
 
-    calls: list[tuple[str, str]] = []
-    def run_errand(text: str, title: str) -> None:
-        calls.append((text, title))
+    plan.install_action_scripts()
 
-    frame: Any = SimpleNamespace(run_errand=run_errand)
-    editing.EditingMixin.restock_now(frame)
-    assert calls == [("restock\n", "Restocking supplies")]
+    assert name in plan.script_names()
+    text, profile, problem = runs_part.run_text_and_profile(("script", name), "Hero")
+    assert profile == "Hero" and problem is None
+    assert text is not None
+    steps, _subs, _on_stop = script.parse(text)
+    assert [step.kind for step in steps] == [command]
 
 
 def game_key(modifiers: int = wx.MOD_NONE, repeat: bool = False, key: int = wx.WXK_DELETE) -> SimpleNamespace:

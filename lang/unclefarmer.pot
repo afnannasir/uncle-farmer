@@ -4522,9 +4522,6 @@ msgid ""
 "Restart the game with the current agent to apply these keyboard settings."
 msgstr ""
 
-msgid "Restock &now"
-msgstr ""
-
 msgid "Restock now: a restock is already running."
 msgstr ""
 
@@ -4777,15 +4774,6 @@ msgid "Sell it and come back"
 msgstr ""
 
 msgid "Sell list"
-msgstr ""
-
-msgid "Sell s&hards now"
-msgstr ""
-
-msgid "Sell shards now: started by hand"
-msgstr ""
-
-msgid "Sell the &collection now"
 msgstr ""
 
 msgid "Sell the collection to the town's buyers, then buy on"

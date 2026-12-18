@@ -301,6 +301,21 @@ def test_a_tools_menu_run_keeps_its_results_apart_from_farming() -> None:
     assert run._tool() is None
 
 
+@pytest.mark.parametrize("command", ["sell_shards", "restock", "sell_collection"])
+def test_a_standalone_action_script_keeps_its_results_and_skips_chores(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, command: str) -> None:
+    run, _links, _logs, done = make(monkeypatch, tmp_path, text=command + "\n")
+    run.kind = "script"
+    def unexpected_chores(_profile: dict[str, Any]) -> NoReturn:
+        raise AssertionError("A standalone action must not run farming chores")
+
+    monkeypatch.setattr(R.chores, "config", unexpected_chores)
+    run.run()
+
+    assert done == ["finished"] and bot_of(run).ran
+    assert run._tool() == command
+
+
 def test_stop_sets_the_stop_event() -> None:
     run = R.Run("", "", 1, lambda line, speak, run: None, lambda reason, run: None)
     assert not run.stop_event.is_set()

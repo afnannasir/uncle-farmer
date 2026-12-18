@@ -26,6 +26,7 @@ from . import (chain, chores, deadserver, keyboard, keyslots, medals, restarts, 
 from .bot import Bot, Respawned, Stopped
 from .botparts.base import GameBroken, GameLost, WrongCharacter
 from .botparts.parts import Sighting, Where
+from .plan import ACTION_SCRIPTS
 from .script import Runner, ScriptError, parse
 
 AGENT_VERSION = 5   # the agent's StateServer.VERSION this app needs (4: dialog, target; 5: typing quantities)
@@ -711,9 +712,12 @@ class Run(threading.Thread):
         return gameinstall.folder_of(self.pid, settings.load_app().get("game_folder", ""))
 
     def _tool(self) -> str | None:
-        """The job (stats.TOOLS) this run is when it is one from the Tools menu, else None: its
-        results are kept apart from farming."""
-        if getattr(self, "kind", "") not in ("errand", "tool"):
+        """Identify a standalone job whose results are kept apart from farming."""
+        kind = getattr(self, "kind", "")
+        if kind == "script":
+            command = self.text.strip()
+            return command if command in ACTION_SCRIPTS.values() else None
+        if kind not in ("errand", "tool"):
             return None
         # the first line that is a command, past an `end_at here` (a tool that stays where it ends)
         lines = [ln.strip() for ln in self.text.splitlines() if ln.strip() and not ln.strip().startswith("end_at")]
@@ -749,7 +753,7 @@ class Run(threading.Thread):
             # `triggers off` (Run, Autopilot's script of the day): its steps are written into it
             self.before_farming_done = self.after_farming_done = True
         # (nothing but "Check only" lines: none of a run's preamble, a "dungeon check" counted as farming)
-        if kind not in ("errand", "tool") and not self.walk and not getattr(bot, "check_only", False):
+        if kind not in ("errand", "tool") and self._tool() is None and not self.walk and not getattr(bot, "check_only", False):
             if triggers.farms(script.main, script.subs):
                 bot.team_at_end = True         # the Team tab's end, for the runs its start is for
                 self._level_first(bot, script.main, triggers.farms_public(script.main, script.subs))

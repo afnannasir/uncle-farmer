@@ -4728,9 +4728,6 @@ msgid ""
 msgstr ""
 "Redémarrer le jeu avec l'agent actuel pour appliquer ces réglages du clavier."
 
-msgid "Restock &now"
-msgstr "Se ré&approvisionner maintenant"
-
 msgid "Restock now: a restock is already running."
 msgstr ""
 "Se réapprovisionner maintenant : un réapprovisionnement est déjà en cours."
@@ -4995,15 +4992,6 @@ msgstr "Vendre et revenir"
 
 msgid "Sell list"
 msgstr "Liste à vendre"
-
-msgid "Sell s&hards now"
-msgstr "Vendre les s&hards maintenant"
-
-msgid "Sell shards now: started by hand"
-msgstr "Vendre les shards maintenant : lancé à la main"
-
-msgid "Sell the &collection now"
-msgstr "Vendre la &collection maintenant"
 
 msgid "Sell the collection to the town's buyers, then buy on"
 msgstr ""
@@ -13633,10 +13621,22 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ "\n"
 #~ "Cela remplace les choix de combat, de touches, de potions, de sac, de familier, de trajets et de réapprovisionnement. Le scan de {character} et l'emplacement appris de sa hearthstone sont gardés. Rien ne change tant que vous n'avez pas choisi Oui."
 
+#~ msgid "Restock &now"
+#~ msgstr "Se ré&approvisionner maintenant"
+
 #~ msgid ""
 #~ "Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings."
 #~ msgstr ""
 #~ "Les affectations enregistrées remplacent celles des emplacements du jeu. Les emplacements marqués Laisser inchangé gardent leur affectation actuelle."
+
+#~ msgid "Sell s&hards now"
+#~ msgstr "Vendre les s&hards maintenant"
+
+#~ msgid "Sell shards now: started by hand"
+#~ msgstr "Vendre les shards maintenant : lancé à la main"
+
+#~ msgid "Sell the &collection now"
+#~ msgstr "Vendre la &collection maintenant"
 
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr ""

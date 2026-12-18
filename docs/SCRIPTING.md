@@ -936,7 +936,7 @@ Uncle Farmer also provides commands for handling shards and following your bag m
 
 This sells the shards that your bag manager says to sell, using the nearest Shard Market. If the current city has a Shard Market, it uses that one.
 
-This is the same action as **Sell shards now** in the game's menu under the Games list.
+The **Sell shards now** starter script on the Plans tab runs this command.
 
 **Cleaning your bag**
 

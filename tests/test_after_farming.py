@@ -201,7 +201,7 @@ def test_a_setting_of_the_wrong_kind_falls_back_to_off(tmp_path: Path) -> None:
 
 # ---------------------------------------------------------------- the Tools menu, by hand
 @pytest.mark.parametrize("ticked", [False, True])
-def test_the_tools_menu_runs_both_by_hand_whatever_the_settings_say(monkeypatch: pytest.MonkeyPatch, ticked: bool) -> None:
+def test_clean_bag_menu_runs_by_hand_whatever_the_settings_say(monkeypatch: pytest.MonkeyPatch, ticked: bool) -> None:
     pytest.importorskip("wx")
     from unclefarmer.gui.mainparts import editing
     p = settings.load_profile("Hero")
@@ -233,10 +233,9 @@ def test_the_tools_menu_runs_both_by_hand_whatever_the_settings_say(monkeypatch:
         return True
     monkeypatch.setattr(editing, "ask", yes)
     w: Any = Window()
-    editing.EditingMixin.sell_shards_now(w)
     editing.EditingMixin.clean_bag_now(w)
-    assert errands == [("sell_shards\n", "Selling shards"), ("clean_bag\n", "Cleaning the bag")]
-    assert "Sell shards now: started by hand" in lines and "Clean the bag now: started by hand" in lines
+    assert errands == [("clean_bag\n", "Cleaning the bag")]
+    assert "Clean the bag now: started by hand" in lines
     after = settings.load_profile("Hero")                 # running by hand changes no setting
     assert after["sell_shards_after_farming"] is ticked and after["clean_bag_after_farming"] is ticked
 

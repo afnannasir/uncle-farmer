@@ -4637,9 +4637,6 @@ msgid ""
 msgstr ""
 "Reinicia el juego con el agente actual para aplicar esta configuración de teclado."
 
-msgid "Restock &now"
-msgstr "Repo&ner ahora"
-
 msgid "Restock now: a restock is already running."
 msgstr "Reponer ahora: ya hay una reposición en marcha."
 
@@ -4897,15 +4894,6 @@ msgstr "Venderlo y volver"
 
 msgid "Sell list"
 msgstr "Lista de venta"
-
-msgid "Sell s&hards now"
-msgstr "Vender fragmentos a&hora"
-
-msgid "Sell shards now: started by hand"
-msgstr "Vender fragmentos ahora: iniciado a mano"
-
-msgid "Sell the &collection now"
-msgstr "Vender la &colección ahora"
 
 msgid "Sell the collection to the town's buyers, then buy on"
 msgstr "Vender la colección a los compradores de la ciudad y seguir comprando"
@@ -13274,10 +13262,22 @@ msgstr "{w} por {h} casillas, {n} salidas."
 #~ "\n"
 #~ "Esto reemplaza las opciones de combate, teclas, pociones, bolsa, mascota, viaje y reposición. Conserva el análisis propio de {character} y el lugar de la Piedra de Hogar que aprendió. No cambia nada hasta que elijas Sí."
 
+#~ msgid "Restock &now"
+#~ msgstr "Repo&ner ahora"
+
 #~ msgid ""
 #~ "Saved bindings replace their game slots. Slots marked Leave unchanged keep their current bindings."
 #~ msgstr ""
 #~ "Las asignaciones guardadas reemplazan sus casillas del juego. Las casillas marcadas Dejar sin cambios conservan sus asignaciones actuales."
+
+#~ msgid "Sell s&hards now"
+#~ msgstr "Vender fragmentos a&hora"
+
+#~ msgid "Sell shards now: started by hand"
+#~ msgstr "Vender fragmentos ahora: iniciado a mano"
+
+#~ msgid "Sell the &collection now"
+#~ msgstr "Vender la &colección ahora"
 
 #~ msgid "Shard prices change at the Shard Market, so these prices are estimated:"
 #~ msgstr ""
