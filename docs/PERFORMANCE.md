@@ -316,8 +316,7 @@ Ranked by what a run actually pays:
 
 `benchmark.py` covers the pure Python work. For a real run, the app is multithreaded (a farming
 thread, a private-message thread that long-polls the agent, and the wx main loop), so only
-thread-aware, process-wide tools are useful. Use the opt-in `profiling` group for yappi, py-spy,
-and the cachebox comparison (`uv run --group profiling python benchmark.py`).
+thread-aware, process-wide tools are useful. Use the opt-in `profiling` group for yappi and py-spy.
 
     uv run --group profiling python profile_bot.py --tool yappi --minutes 5          # wall clock, split by thread
     uv run python profile_bot.py --tool tracemalloc --minutes 30   # allocations, per line and per file
@@ -478,8 +477,8 @@ process"), so the clean numbers for the agent wait are still to be collected.
 
 ### Cache containers: keep the plain dicts
 
-`benchmark.py` now measures the bounded dicts the bot uses against `cachebox` (Rust LRU), on the
-same key and value shapes:
+An earlier benchmark compared the bot’s bounded dicts with `cachebox` (Rust LRU) using the same
+key and value shapes:
 
 | operation | dict | cachebox |
 |---|---|---|

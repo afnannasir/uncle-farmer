@@ -31,8 +31,8 @@ dev = [
 ]
 # Building the shareable folder: build_exe.py and release.py.
 build = ["nuitka"]
-# Opt in for profiling and the cachebox benchmarks.
-profiling = ["yappi", "py-spy", "cachebox"]
+# Opt in for profiling.
+profiling = ["yappi", "py-spy"]
 
 # Only for the source distribution (MANIFEST.in), which check-manifest builds and compares with
 # git: the app is run from its folder and never installed, so nothing is packaged as modules

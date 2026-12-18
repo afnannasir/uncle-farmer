@@ -405,7 +405,8 @@ def test_uv_profiling_dependencies_are_opt_in() -> None:
     profiling = subprocess.check_output(
         [*cmd, "--only-group", "profiling"], cwd=ci_build.ROOT, text=True, encoding="utf-8",
     ).lower()
-    for package in ("cachebox==", "py-spy==", "yappi=="):
+    assert "cachebox==" not in default + profiling
+    for package in ("py-spy==", "yappi=="):
         assert package not in default
         assert package in profiling
 
