@@ -120,12 +120,13 @@ class ChainMixin(FrameParts):
         st = self.chain_state
         if st is None:
             return False
+        st.stop.set()                    # a logout going on a worker ends at once, and is not the next chain's
         self.chain_state = None
         if st.waiting and st.current is not None and st.current.do == "gather":
             self.cancel_carry_on(st.current.profile)
         if self.chain_timer is not None:
             self.chain_timer.Stop()
-        self.say(why or _("The character chain stopped."))
+        self.say(why or _("The character chain stopped."), event=why is not None)   # (no reason: the player's Stop)
         return True
 
     def chain_active(self, pid: int) -> bool:
@@ -177,14 +178,14 @@ class ChainMixin(FrameParts):
         if who and not settings.is_profile_of(who, row.profile):
             st.phase = "logout"
             self.say(_("Character chain: logging {old} out for {new}", old=settings.profile_display(who),
-                       new=settings.profile_display(row.profile)))
+                       new=settings.profile_display(row.profile)), event=True)
             self.chain_log_out(st, who)
             return
         item = self.chain_item(row)
         if item is None:
             st.failed[row.profile] = chain.TRIES
             self.say(_("Character chain: {name} has nothing to run (its plan or its Autopilot day isn't there) - "
-                       "left out today", name=settings.profile_display(row.profile)))
+                       "left out today", name=settings.profile_display(row.profile)), event=True)
             self.chain_later(st)
             return
         st.phase = "run"
@@ -198,11 +199,11 @@ class ChainMixin(FrameParts):
             st.failed[row.profile] = st.failed.get(row.profile, 0) + 1
             st.phase = ""
             self.say(_("Character chain: {name} didn't start: {why}", name=settings.profile_display(row.profile),
-                       why=answer))
+                       why=answer), event=True)
             self.chain_later(st)
             return
         self.say(_("Character chain: {name}, {what}", name=settings.profile_display(row.profile),
-                   what=self.item_label(item)))
+                   what=self.item_label(item)), event=True)
 
     def chain_item(self, row: chain.Row) -> Item | None:
         """Resolve the row to the same item a standalone run would start."""
@@ -237,7 +238,7 @@ class ChainMixin(FrameParts):
                     if link.send("arm") != "armed":
                         why = _("the game wouldn't take orders")
                     else:
-                        b = Bot(link, settings.load_profile(key), self.chain_log, threading.Event(), clock=self.clock)
+                        b = Bot(link, settings.load_profile(key), self.chain_log, st.stop, clock=self.clock)
                         b.profile_key = key
                         why = logout.log_out(b)
             except Exception as e:      # Stopped, a game lost or frozen meanwhile: said, never lost
@@ -247,7 +248,7 @@ class ChainMixin(FrameParts):
         threading.Thread(target=work, name="chain-logout", daemon=True).start()
 
     def chain_log(self, line: str, speak: bool = False) -> None:
-        wx.CallAfter(self.say, line)
+        wx.CallAfter(self.say, line, None, True)      # what a bot reports while it logs out: an event
 
     def chain_logged_out(self, st: chain.State, why: str | None) -> None:
         if self.chain_state is not st or self.destroyed:
@@ -273,7 +274,9 @@ class ChainMixin(FrameParts):
             what = "next"
         st.phase = ""
         if what == "stop":
-            self.cancel_chain()
+            # Stop pressed: the player's own answer. Called away, or another player in the game: by itself
+            self.cancel_chain(None if run.stop_event.is_set() else
+                              _("The character chain stopped: its character was called away, or a player took its game."))
         elif what == "over":
             gathering = [row for row in st.rows if row.do == "gather"]
             if chain.next_row(gathering, chain.done_today(), st.failed) is not None:
@@ -283,7 +286,7 @@ class ChainMixin(FrameParts):
         elif what == "wait":
             st.waiting = self.clock.time()
             self.say(_("Character chain: waiting for {name}'s game to come back",
-                       name=settings.profile_display(st.current.profile)))
+                       name=settings.profile_display(st.current.profile)), event=True)
         else:
             self.chain_later(st, NEXT_MS)
 
@@ -336,12 +339,12 @@ class ChainMixin(FrameParts):
         if st.end != "close":
             return
         if st.pid in self.runs:          # a bot the player started meanwhile: the game is theirs
-            self.say(_("Character chain: the game stays open, a bot is running in it"))
+            self.say(_("Character chain: the game stays open, a bot is running in it"), event=True)
             return
         try:
             with AgentLink(pid=st.pid, timeout=5) as link:
                 link.send("arm")
                 link.send("closegame")
-            self.say(_("Character chain: the game is closed"))
+            self.say(_("Character chain: the game is closed"), event=True)
         except (AgentError, OSError) as e:
-            self.say(_("Character chain: couldn't close the game ({err})", err=e))
+            self.say(_("Character chain: couldn't close the game ({err})", err=e), event=True)
