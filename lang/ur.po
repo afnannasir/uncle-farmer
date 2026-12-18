@@ -431,7 +431,7 @@ msgid "&Legendary"
 msgstr "&Legendary"
 
 msgid "&Let every character run again today"
-msgstr "&Aaj har character ko dobara chalne dein"
+msgstr "&Sab characters ko aaj dobara chalne dein"
 
 msgid "&Let it shut down"
 msgstr "Shutdown &hone dein"

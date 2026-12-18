@@ -431,7 +431,7 @@ msgid "&Legendary"
 msgstr "&Legendary"
 
 msgid "&Let every character run again today"
-msgstr "&Permitir que todos os personagens repitam a atividade hoje"
+msgstr "Dei&xar todos os personagens repetirem a atividade hoje"
 
 msgid "&Let it shut down"
 msgstr "&Permitir desligamento"

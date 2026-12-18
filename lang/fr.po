@@ -433,7 +433,7 @@ msgid "&Legendary"
 msgstr "&Legendary"
 
 msgid "&Let every character run again today"
-msgstr "&Relancer tous les personnages aujourd’hui"
+msgstr "Re&lancer tous les personnages aujourd’hui"
 
 msgid "&Let it shut down"
 msgstr "&Laisser l'ordinateur s'éteindre"
