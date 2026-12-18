@@ -316,17 +316,18 @@ Ranked by what a run actually pays:
 
 `benchmark.py` covers the pure Python work. For a real run, the app is multithreaded (a farming
 thread, a private-message thread that long-polls the agent, and the wx main loop), so only
-thread-aware, process-wide tools are useful:
+thread-aware, process-wide tools are useful. Use the opt-in `profiling` group for yappi, py-spy,
+and the cachebox comparison (`uv run --group profiling python benchmark.py`).
 
-    uv run python profile_bot.py --tool yappi --minutes 5          # wall clock, split by thread
+    uv run --group profiling python profile_bot.py --tool yappi --minutes 5          # wall clock, split by thread
     uv run python profile_bot.py --tool tracemalloc --minutes 30   # allocations, per line and per file
-    uv run python profile_bot.py --tool all --minutes 5            # both
-    py-spy record -p <pid> -d 60 -f speedscope -o %TEMP%\unclefarmer.json   # attach, no restart
+    uv run --group profiling python profile_bot.py --tool all --minutes 5            # both
+    uv run --group profiling py-spy record -p <pid> -d 60 -f speedscope -o %TEMP%\unclefarmer.json   # attach, no restart
 
 For a whole night, on every character at once, `nightwatch.py` does it from outside and then
 reads it all together:
 
-    uv run python nightwatch.py watch --hours 8     # detached, low priority; then start farming
+    uv run --group profiling python nightwatch.py watch --hours 8     # detached, low priority; then start farming
     uv run python nightwatch.py status
     uv run python nightwatch.py report              # logs\nights\<start>\report.md and summary.json
 

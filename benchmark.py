@@ -19,7 +19,7 @@ import sys
 import time
 import tracemalloc
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import Any, Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -30,9 +30,6 @@ from unclefarmer import atlas, atlaslib, shortloop, travel
 from unclefarmer.atlaslib import Cell
 from unclefarmer.engine.botparts.walking import WalkingMixin
 
-if TYPE_CHECKING:
-    from cachebox import Cache, LRUCache
-
 MID = 1041            # Giant Rock: 400x400, open field, no gates worth caching around
 CAVE = 1503           # a big, walled cave: what walk_dist's BFS is for
 SMALL = 1047          # a small cave for shortloop's exact search
@@ -41,6 +38,14 @@ LARGE = 1503          # biggest cave shortloop still takes (just under MAX_CELLS
 RESULTS: list[dict[str, Any]] = []
 Key = tuple[str, int, int, int]       # the route cache's key shape, for the cache container benchmarks
 Path = list[tuple[int, int]]
+
+
+class CacheContainer(Protocol):
+    """The cache operations measured by this benchmark."""
+
+    def __setitem__(self, key: Key, value: Path, /) -> None: ...
+
+    def get(self, key: Key, /) -> Path | None: ...
 
 
 def bench(name: str, fn: Callable[[], object], n: int = 25, warmup: int = 3) -> float:
@@ -148,9 +153,9 @@ def cache_bench():
     """Do the hand-rolled bounded dicts beat a real LRU container (cachebox)?"""
     print("\n=== cache containers: dict vs cachebox (ns/op, best of 3) ===")
     try:
-        from cachebox import Cache, LRUCache
+        cachebox = importlib.import_module("cachebox")
     except ImportError:
-        print("      cachebox not installed - uv sync installs it (skipped)")
+        print("      cachebox benchmark skipped - enable it with uv sync --group profiling")
         return
 
     n = 300_000
@@ -159,8 +164,8 @@ def cache_bench():
     path = [(i, i + 1) for i in range(100)]
     rnd = random.Random(7)
     skew = [(str(int(3000 * rnd.random() ** 2.2)), i % 97, i % 13, i % 2) for i in range(3000)]
-    _cache_speeds(keys, seq, path, n, Cache, LRUCache)
-    _cache_hit_rates(keys, skew, path, LRUCache)
+    _cache_speeds(keys, seq, path, n, cachebox.Cache, cachebox.LRUCache)
+    _cache_hit_rates(keys, skew, path, cachebox.LRUCache)
 
 
 def _per_op(fn: Callable[[], object], n: int) -> float:
@@ -176,7 +181,7 @@ def _per_op(fn: Callable[[], object], n: int) -> float:
 
 
 def _cache_speeds(keys: list[Key], seq: list[Key], path: Path, n: int,
-                  Cache: type[Cache[Key, Path]], LRUCache: type[LRUCache[Key, Path]]) -> None:
+                  Cache: Callable[[int], CacheContainer], LRUCache: Callable[[int], CacheContainer]) -> None:
     """ns per get or set: plain dicts against cachebox's containers."""
     def per_op(fn: Callable[[], object]) -> float:
         return _per_op(fn, n)
@@ -222,7 +227,7 @@ def _cache_speeds(keys: list[Key], seq: list[Key], path: Path, n: int,
     print("%-30s %7.1f ns" % ("cachebox LRUCache, set (auto-evict)", per_op(lru_sets)))
 
 
-def _cache_hit_rates(keys: list[Key], skew: list[Key], path: Path, LRUCache: type[LRUCache[Key, Path]]) -> None:
+def _cache_hit_rates(keys: list[Key], skew: list[Key], path: Path, LRUCache: Callable[[int], CacheContainer]) -> None:
     """How often a skewed trace finds its key: a dict working set against an LRU."""
     def hit_rate(put: Callable[[Key, Path], object], get: Callable[[Key], Path | None]) -> float:
         for k in skew[:len(keys) // 2]:

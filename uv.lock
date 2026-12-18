@@ -683,16 +683,18 @@ build = [
     { name = "nuitka" },
 ]
 dev = [
-    { name = "cachebox" },
     { name = "check-manifest" },
     { name = "pip-audit" },
-    { name = "py-spy" },
     { name = "pyright" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-randomly" },
     { name = "pytest-xdist" },
     { name = "ruff" },
+]
+profiling = [
+    { name = "cachebox" },
+    { name = "py-spy" },
     { name = "yappi" },
 ]
 
@@ -707,16 +709,18 @@ requires-dist = [
 [package.metadata.requires-dev]
 build = [{ name = "nuitka" }]
 dev = [
-    { name = "cachebox" },
     { name = "check-manifest", specifier = ">=0.50" },
     { name = "pip-audit", specifier = ">=2.10" },
-    { name = "py-spy" },
     { name = "pyright", specifier = ">=1.1.400" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov", specifier = ">=5" },
     { name = "pytest-randomly", specifier = ">=3.15" },
     { name = "pytest-xdist", specifier = ">=3.6" },
     { name = "ruff", specifier = ">=0.17" },
+]
+profiling = [
+    { name = "cachebox" },
+    { name = "py-spy" },
     { name = "yappi" },
 ]
 
