@@ -439,6 +439,7 @@ class Router:
 
     def __init__(self, window: wx.Window) -> None:
         self.window = window
+        self.window_id = window.GetId()
         self.lists: list[ListGestures] = []
         window.Bind(wx.EVT_CHAR_HOOK, self.on_char_hook)
         window.Bind(wx.EVT_WINDOW_DESTROY, self.on_destroy)
@@ -455,7 +456,8 @@ class Router:
         event.Skip()
 
     def on_destroy(self, event: wx.WindowDestroyEvent) -> None:
-        if event.GetEventObject() is self.window:
+        # by id: after the window's own Destroy() the event object is no longer self.window
+        if event.GetId() == self.window_id:
             self.lists.clear()                      # nothing of the window is kept alive by its lists
         event.Skip()
 

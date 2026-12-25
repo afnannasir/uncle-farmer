@@ -769,8 +769,25 @@ def test_a_window_opened_and_closed_twice_keeps_nothing_of_the_first(monkeypatch
         app.ProcessPendingEvents()
         wx.SafeYield()
         assert listgestures.lists_in(window) == []
+        assert listgestures.router_of(window).lists == []   # let go of, not only left out as gone
     assert not firsts[0].alive() and not firsts[1].alive()
     gc.collect()
+
+
+def test_a_window_taken_down_with_its_parent_lets_go_of_its_lists_and_a_part_of_it_does_not(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    listen(monkeypatch)
+    app = wx.GetApp() or wx.App(False)
+    parent = wx.Frame(None)
+    window = wx.Dialog(parent)
+    d = Demo(window, "box", ["Wolf"])
+    router = listgestures.router_of(window)
+    wx.Button(window).Destroy()                             # its destroy event reaches the window's handlers too
+    app.Yield(True)
+    assert router.lists == [d.gestures]
+    parent.Destroy()
+    app.Yield(True)
+    assert router.lists == []
 
 
 def test_gestures_of_finds_the_lists_of_a_window_and_not_other_controls(dialog: Any) -> None:
