@@ -90,6 +90,22 @@ def test_the_window_shows_only_the_boxes_a_search_kind_uses_and_stays_at_the_mar
         del app
 
 
+def test_a_part_of_the_window_going_leaves_it_reading_the_job() -> None:
+    import wx
+    app = wx.GetApp() or wx.App(False)
+    host = _host()
+    try:
+        w = window.MarketFrame(host, 0, "someone")              # type: ignore[arg-type]
+        timer = w.timer
+        wx.Panel(w).Destroy()           # its destroy event reaches the window's handlers too
+        app.Yield(True)
+        assert timer.IsRunning()
+        w.Destroy()                     # (that it stops then is test_window_timers.py's)
+    finally:
+        host.Destroy()
+        del app
+
+
 def test_a_refused_search_keeps_the_last_results_and_waits_on_nothing() -> None:
     import wx
     app = wx.GetApp() or wx.App(False)

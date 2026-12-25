@@ -178,6 +178,8 @@ class MarketFrame(wx.Frame):
         self.timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, lambda e: self.poll(), self.timer)
         self.Bind(wx.EVT_CLOSE, self.on_close)
+        self.own_id = self.GetId()
+        self.Bind(wx.EVT_WINDOW_DESTROY, self.on_destroy)
 
         self.load_list()
         self.fill_sellers()
@@ -716,3 +718,13 @@ class MarketFrame(wx.Frame):
         windows: dict[int, MarketFrame] = getattr(self.host, "market_windows", {})
         windows.pop(self.pid, None)
         evt.Skip()
+
+    def on_destroy(self, event: wx.WindowDestroyEvent) -> None:
+        """The timer stops with the window, however the window goes: Destroy() and a parent taking it down
+        send no close event. The timer is not a part of the window but lives as long as this Python object,
+        which outlasts the window (the list's keys point back at it), and a tick delivered to a window
+        already freed corrupts memory and ends the program."""
+        # the window's parts send theirs here too; after self.Destroy() the event object is no longer self
+        if event.GetId() == self.own_id:
+            self.timer.Stop()
+        event.Skip()
