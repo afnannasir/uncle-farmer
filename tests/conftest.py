@@ -265,11 +265,13 @@ def no_windows_left_open() -> Generator[None, None, None]:
     destroyed when it ends. Windows that were already open when the test began (a module's own frame
     fixture, made before this one) are left alone."""
     made_here = _keep_wx_app()
-    wx = _wx_app()
-    before: set[int] = {w.GetHandle() for w in wx.GetTopLevelWindows()} if wx is not None else set()
+    real = _wx_app()
+    before: set[int] = {w.GetHandle() for w in real.GetTopLevelWindows()} if real is not None else set()
     yield
-    wx = _wx_app()
-    if wx is None:
+    # A test's stand-in wx can still be in sys.modules here (its monkeypatch is undone later): taken for "no
+    # app", it left the app made above alive, and nothing was cleaned up after any later test of the process
+    wx = real if real is not None else _wx_app()
+    if wx is None or wx.GetApp() is None:
         return
     for window in list(wx.GetTopLevelWindows()):
         try:
