@@ -8,7 +8,7 @@ import wx
 
 from .. import chat, chat_filters as filters
 from ..i18n import _
-from .common import CONTROL_GAP, Dialog, MARGIN, buttons, error, labeled, ok_cancel, opens, page, tabs
+from .common import CONTROL_GAP, Dialog, MARGIN, buttons, error, labeled, ok_cancel, opens, page, tabs, when_destroyed
 from .listgestures import Act, ListGestures
 
 
@@ -113,7 +113,7 @@ class FilterManager(Dialog):
         self.timer.Start(1000)
         # Cancel, Escape or the parent window closing destroy it without on_save: a running timer
         # would go on calling refresh_hidden on a window that is gone.
-        self.Bind(wx.EVT_WINDOW_DESTROY, lambda e: self.timer.Stop())
+        when_destroyed(self, self.timer.Stop)
         self.refresh()
 
     def Destroy(self) -> bool:  # noqa: N802 (wx's name)

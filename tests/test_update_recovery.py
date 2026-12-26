@@ -23,6 +23,9 @@ ENV = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path))
 MESSAGE_FILE = "UF_BOOTSTRAP_MESSAGE_FILE"
 BEEP_FILE = "UF_BOOTSTRAP_BEEP_FILE"
 BEEP_MS = "UF_BOOTSTRAP_BEEP_MS"
+# The process the bootstrap is asked to wait for, when it has already ended. Windows can give no process this
+# number; a small made-up one is now and then a live process of the machine, and the bootstrap then waits.
+GONE_PID = "4294967292"
 
 
 @pytest.fixture(autouse=True)
@@ -691,9 +694,9 @@ def test_a_link_above_the_installation_is_accepted_by_the_bootstrap_as_by_the_ap
     recovery.safe(str(linked / updater.BOOTSTRAP), str(linked))
     command = [str(linked / updater.BOOTSTRAP)]
     if mode == "relaunch":
-        command += ["--relaunch", "4242"]
+        command += ["--relaunch", GONE_PID]
     elif mode == "update":
-        command += ["--update", str(linked / copier.relative_to(app)), "4242", "0.5.0", "ab" * 16]
+        command += ["--update", str(linked / copier.relative_to(app)), GONE_PID, "0.5.0", "ab" * 16]
     result = subprocess.run(command, cwd=tmp_path, timeout=30)
     assert result.returncode == 0
     assert started(app / "payload-started") is not None
@@ -834,7 +837,7 @@ def test_a_rescue_runtime_that_refuses_after_an_update_keeps_the_app_closed(
     runtime.mkdir(parents=True)
     shutil.copy2(native_programs[1], runtime / recovery.PAYLOAD)
     (runtime.parent / recovery.JOURNAL).write_text("pending")
-    result = subprocess.run([str(bootstrap), "--update", str(copier), "4242", "0.5.0", "ab" * 16],
+    result = subprocess.run([str(bootstrap), "--update", str(copier), GONE_PID, "0.5.0", "ab" * 16],
                             cwd=tmp_path, env=dict(os.environ, UF_TEST_RECOVERY_EXIT="42"), timeout=15)
     assert result.returncode == 42
     assert started(tmp_path / "payload-started", 0.5) is None
@@ -857,11 +860,11 @@ def test_the_bootstrap_runs_the_update_then_starts_the_updated_app(
     copier = staged_copier(native_programs, tmp_path)
     token = "0123456789abcdef" * 2
     env = dict(os.environ, UF_TEST_COPIER_EXIT=str(copier_exit))
-    result = subprocess.run([str(bootstrap), "--update", str(copier), "4242", "0.5.0-dev.7", token],
+    result = subprocess.run([str(bootstrap), "--update", str(copier), GONE_PID, "0.5.0-dev.7", token],
                             cwd=tmp_path, env=env, timeout=15)
     assert result.returncode == copier_exit
     args = (copier.parent / "copier-args.txt").read_bytes().decode("utf-16-le")
-    assert args == '--apply-update "%s" 4242 0.5.0-dev.7 %s --bootstrap' % (tmp_path, token)
+    assert args == '--apply-update "%s" %s 0.5.0-dev.7 %s --bootstrap' % (tmp_path, GONE_PID, token)
     assert not list(tmp_path.rglob("bootstrap-error-*.txt"))
     if copier_exit:
         assert started(tmp_path / "payload-started", 1) is None     # the copier withheld the restart
@@ -1023,7 +1026,7 @@ def beeps(app: Path) -> int:
 def update_taking(native_programs: tuple[Path, Path], app: Path, **more: str) -> int:
     """An update through the bootstrap whose copier and rescue runtime behave as more says."""
     bootstrap, copier = interrupted_update(native_programs, app)
-    result = subprocess.run([str(bootstrap), "--update", str(copier), "4242", "0.5.0", "ab" * 16],
+    result = subprocess.run([str(bootstrap), "--update", str(copier), GONE_PID, "0.5.0", "ab" * 16],
                             cwd=app, env=dict(os.environ, **more), timeout=60)
     assert started(app / "payload-started") is not None
     return result.returncode
@@ -1067,7 +1070,7 @@ def test_no_beep_over_a_window_of_the_program_waited_for(
     one could land while the ending program's window is already gone."""
     bootstrap = installed(native_programs, tmp_path)
     copier = staged_copier(native_programs, tmp_path)
-    result = subprocess.run([str(bootstrap), "--update", str(copier), "4242", "0.5.0", "ab" * 16], cwd=tmp_path,
+    result = subprocess.run([str(bootstrap), "--update", str(copier), GONE_PID, "0.5.0", "ab" * 16], cwd=tmp_path,
                             env=dict(os.environ, UF_TEST_COPIER_MS="11000", UF_TEST_COPIER_WINDOW="1",
                                      **{BEEP_MS: "8000,60000"}), timeout=60)
     assert result.returncode == 0 and started(tmp_path / "payload-started") == ""
@@ -1081,7 +1084,7 @@ def test_the_bootstrap_refuses_an_update_request_it_cannot_trust(
     import shutil
     bootstrap = installed(native_programs, tmp_path)
     copier = staged_copier(native_programs, tmp_path)
-    pid, token = "4242", "0123456789abcdef" * 2
+    pid, token = GONE_PID, "0123456789abcdef" * 2
     target: Path | str = copier
     if change == "outside update/new":
         other = tmp_path / "elsewhere"
@@ -1110,10 +1113,10 @@ def test_the_bootstrap_refuses_an_update_request_it_cannot_trust(
 
 @pytest.mark.parametrize("request_args,sentence", [
     (["--update"], "The update was not applied."),
-    (["--update", "<copier>", "4242", "0.5.0"], "The update was not applied."),
-    (["--update", "<copier>", "4242", "0.5.0", "ab" * 16, "more"], "The update was not applied."),
+    (["--update", "<copier>", GONE_PID, "0.5.0"], "The update was not applied."),
+    (["--update", "<copier>", GONE_PID, "0.5.0", "ab" * 16, "more"], "The update was not applied."),
     (["--relaunch"], "Uncle Farmer was not started."),
-    (["--relaunch", "4242", "more"], "Uncle Farmer was not started."),
+    (["--relaunch", GONE_PID, "more"], "Uncle Farmer was not started."),
 ])
 def test_a_mode_with_the_wrong_number_of_arguments_starts_nothing(
         native_programs: tuple[Path, Path], tmp_path: Path, message_file: Path, request_args: list[str],
@@ -1173,15 +1176,15 @@ def test_the_bootstrap_works_in_a_folder_outside_ascii(
     copier = staged_copier(native_programs, app)
     command = [str(bootstrap)]
     if mode == "relaunch":
-        command += ["--relaunch", "4242"]
+        command += ["--relaunch", GONE_PID]
     elif mode == "update":
-        command += ["--update", str(copier), "4242", "0.5.0", "ab" * 16]
+        command += ["--update", str(copier), GONE_PID, "0.5.0", "ab" * 16]
     result = subprocess.run(command, cwd=tmp_path, timeout=30)
     assert result.returncode == 0
     assert started(app / "payload-started") == ""
     if mode == "update":
         args = (copier.parent / "copier-args.txt").read_bytes().decode("utf-16-le")
-        assert args.startswith('--apply-update "%s" 4242 ' % app)
+        assert args.startswith('--apply-update "%s" %s ' % (app, GONE_PID))
     assert not message_file.exists()
 
 
@@ -1251,7 +1254,7 @@ def test_killing_the_bootstrap_takes_the_paused_copier_with_it(
     """The app cancels a paused update by ending the process it started: bootstrap.exe."""
     bootstrap = installed(native_programs, tmp_path)
     copier = staged_copier(native_programs, tmp_path)
-    process = subprocess.Popen([str(bootstrap), "--update", str(copier), "4242", "0.5.0", "ab" * 16],
+    process = subprocess.Popen([str(bootstrap), "--update", str(copier), GONE_PID, "0.5.0", "ab" * 16],
                                cwd=tmp_path, env=dict(os.environ, UF_TEST_COPIER_SLEEP="1"))
     note = copier.parent / "copier-pid.txt"
     deadline = time.monotonic() + 15
@@ -1277,7 +1280,7 @@ def waiting_bootstrap(native_programs: tuple[Path, Path], app: Path,
     if program is not None:
         bootstrap.write_bytes(program)
     copier = staged_copier(native_programs, app)
-    process = subprocess.Popen([str(bootstrap), "--update", str(copier), "4242", "0.5.0", "ab" * 16],
+    process = subprocess.Popen([str(bootstrap), "--update", str(copier), GONE_PID, "0.5.0", "ab" * 16],
                                cwd=app, env=dict(os.environ, UF_TEST_COPIER_WAIT="1"))
     assert started(copier.parent / "copier-args.txt") is not None
     return process, copier.parent / "copier-go"
@@ -1435,7 +1438,7 @@ def test_the_bootstrap_accepts_short_and_long_names_of_the_same_folder(
     if short_bootstrap == str(bootstrap):
         pytest.skip("this volume has no 8.3 names")
     command = [short_bootstrap if short_side == "bootstrap" else str(bootstrap), "--update",
-               short_copier if short_side == "copier" else str(copier), "4242", "0.5.0", "ab" * 16]
+               short_copier if short_side == "copier" else str(copier), GONE_PID, "0.5.0", "ab" * 16]
     result = subprocess.run(command, cwd=tmp_path, timeout=15)
     assert result.returncode == 0
     assert started(tmp_path / "payload-started") == ""

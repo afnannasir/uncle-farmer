@@ -11,7 +11,7 @@ import wx
 from .. import sounds
 from ..i18n import _
 from ..link import AgentLink, OpenLink
-from .common import labeled
+from .common import labeled, when_destroyed
 
 KEEP = 200
 
@@ -121,7 +121,7 @@ class LiveSoundsPanel(wx.Panel):
         self.events.Bind(wx.EVT_LISTBOX, lambda e: self.add_button.Enable(not self.closed))
         self.add_button.Bind(wx.EVT_BUTTON, lambda e: self.add_selected())
         self.listening.Bind(wx.EVT_CHECKBOX, self.set_listening)
-        self.Bind(wx.EVT_WINDOW_DESTROY, self.on_destroy)
+        when_destroyed(self, self.finish)
         self.worker = SoundWorker(pid, self.enqueue)
         if start_worker:
             self.worker.start()
@@ -168,8 +168,3 @@ class LiveSoundsPanel(wx.Panel):
         if not self.closed:
             self.closed = True
             self.worker.stop()
-
-    def on_destroy(self, event: wx.WindowDestroyEvent) -> None:
-        if event.GetEventObject() is self:
-            self.finish()
-        event.Skip()

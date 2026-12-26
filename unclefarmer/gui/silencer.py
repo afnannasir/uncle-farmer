@@ -10,7 +10,7 @@ import wx
 from .. import numerals, silencer, speech
 from ..i18n import _, label_name
 from ..link import AgentLink
-from .common import CONTROL_GAP, Dialog, MARGIN, SECTION_GAP, labeled, modal
+from .common import CONTROL_GAP, Dialog, MARGIN, SECTION_GAP, labeled, modal, when_destroyed
 from .listgestures import Act, ListGestures
 
 
@@ -69,7 +69,7 @@ class SilencerDialog(Dialog):
                                              strict=True)
                          for muted, control in self.lists.items()}
         self.Bind(wx.EVT_CLOSE, self.on_close)
-        self.Bind(wx.EVT_WINDOW_DESTROY, self.on_destroy)
+        when_destroyed(self, self.finish)
         self.SetAcceleratorTable(wx.AcceleratorTable([(wx.ACCEL_NORMAL, wx.WXK_ESCAPE, wx.ID_CLOSE)]))
         self.Bind(wx.EVT_MENU, lambda e: self.Close(), id=wx.ID_CLOSE)
         self.add_button.Disable()
@@ -276,11 +276,6 @@ class SilencerDialog(Dialog):
             self.EndModal(wx.ID_CANCEL)
         else:
             self.Destroy()
-
-    def on_destroy(self, event: wx.WindowDestroyEvent) -> None:
-        if event.GetEventObject() is self:
-            self.finish()
-        event.Skip()
 
 
 def row_label(row: dict[str, Any]) -> str:

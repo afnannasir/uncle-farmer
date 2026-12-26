@@ -74,7 +74,8 @@ def frame():
     calls: list[int] = []
     window = LiveSoundsPanel(parent, 42, calls.append, start_worker=False)
     yield window, calls
-    window.Destroy()
+    if window:                  # (a test may have destroyed it)
+        window.Destroy()
     parent.Destroy()
     app.ProcessPendingEvents()
 
@@ -89,6 +90,16 @@ def test_live_rows_are_bounded_and_selection_adds_exact_id_to_draft(frame: Any) 
     assert calls == [11]
     assert not hasattr(window, "mute_apply")
     assert not window.worker.apply("mute", "all")
+
+
+def test_destroying_the_panel_stops_the_listener_and_destroying_a_part_does_not(frame: Any) -> None:
+    window, _calls = frame
+    wx.Button(window).Destroy()
+    wx.GetApp().Yield(True)
+    assert not window.closed and not window.worker.stopped.is_set()
+    window.Destroy()
+    wx.GetApp().Yield(True)
+    assert window.closed and window.worker.stopped.is_set()
 
 
 def test_closing_stops_listener_and_ignores_late_events(frame: Any) -> None:

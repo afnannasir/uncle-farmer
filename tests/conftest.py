@@ -148,6 +148,15 @@ def pytest_addoption(parser: pytest.Parser) -> None:
                      help="run the long soak tests (tests/test_soak.py): a pretend game for hours of game time")
 
 
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """Every module and test of the run exists now and lives to the end: the collector is told to leave them
+    alone. Each window test ends with gc.collect() (no_windows_left_open), which otherwise walked those
+    half a million objects again every time: 0.1 s a test on a fast PC, several times that in CI, where the
+    test job came to its 30 minute limit."""
+    gc.collect()
+    gc.freeze()
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Soak tests run only with --soak: minutes of real time each, too long for every commit.
     (A -m "not soak" in addopts would be replaced by check.py --quick's own -m.)"""
@@ -265,11 +274,13 @@ def no_windows_left_open() -> Generator[None, None, None]:
     destroyed when it ends. Windows that were already open when the test began (a module's own frame
     fixture, made before this one) are left alone."""
     made_here = _keep_wx_app()
-    wx = _wx_app()
-    before: set[int] = {w.GetHandle() for w in wx.GetTopLevelWindows()} if wx is not None else set()
+    real = _wx_app()
+    before: set[int] = {w.GetHandle() for w in real.GetTopLevelWindows()} if real is not None else set()
     yield
-    wx = _wx_app()
-    if wx is None:
+    # A test's stand-in wx can still be in sys.modules here (its monkeypatch is undone later): taken for "no
+    # app", it left the app made above alive, and nothing was cleaned up after any later test of the process
+    wx = real if real is not None else _wx_app()
+    if wx is None or wx.GetApp() is None:
         return
     for window in list(wx.GetTopLevelWindows()):
         try:

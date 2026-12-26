@@ -25,7 +25,8 @@ from ..engine import market
 from ..engine.market import ALL, CATEGORIES, ListRow, Lot, Order, Search
 from ..i18n import _
 from ..link import AgentLink, server_name
-from .common import CONTROL_GAP, MARGIN, SECTION_GAP, W, ask, error, first_selected, info, labeled, modal, page, save_file, select_row, tabs
+from .common import (CONTROL_GAP, MARGIN, SECTION_GAP, W, ask, error, first_selected, info, labeled, modal, page,
+                     save_file, select_row, tabs, when_destroyed)
 from .listgestures import Act, ListGestures
 
 if TYPE_CHECKING:
@@ -178,6 +179,10 @@ class MarketFrame(wx.Frame):
         self.timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, lambda e: self.poll(), self.timer)
         self.Bind(wx.EVT_CLOSE, self.on_close)
+        # Destroy() and a parent taking the window down send no close event, and the timer is not a part of the window:
+        # it lives as long as this Python object, which outlasts the window (the list's keys point back at it), and a
+        # tick delivered to a window already freed corrupts memory and ends the program
+        when_destroyed(self, self.timer.Stop)
 
         self.load_list()
         self.fill_sellers()

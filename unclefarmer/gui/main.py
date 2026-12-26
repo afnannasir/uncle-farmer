@@ -17,7 +17,8 @@ import wx
 from .. import applog, messages, paths, settings, shortcuts
 from ..clock import CLOCK, Clock
 from ..i18n import _
-from .common import Handler, MARGIN, ask, buttons, error, group, guide_text, info, labeled, opens, popup_actions, show_text, tabs
+from .common import (Handler, MARGIN, ask, buttons, error, group, guide_text, info, labeled, opens, popup_actions,
+                     show_text, tabs, when_destroyed)
 from .listgestures import Act, ListGestures
 from .mainparts import keys
 from .mainparts.carryon import CarryOnMixin
@@ -400,7 +401,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
             self.action_handlers[action_id] = handler
             self.action_ids[action_id] = command_id
         keys.install_accelerators(self)
-        self.Bind(wx.EVT_WINDOW_DESTROY, self.destroy_context_menu)
+        when_destroyed(self, self.destroy_context_menu)
         self.sync_action_menus()
 
     def context_handler(self, item: wx.MenuItem, handler: Handler, action_id: str) -> Handler:
@@ -415,10 +416,9 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
             return None
         return invoke
 
-    def destroy_context_menu(self, event: wx.WindowDestroyEvent) -> None:
-        if event.GetEventObject() is self:
-            self.context_menu.Destroy()
-        event.Skip()
+    def destroy_context_menu(self) -> None:
+        """The game's menu is in no menu bar, so it does not go with the window by itself."""
+        self.context_menu.Destroy()
 
     def sync_action_menus(self, event: wx.MenuEvent | None = None) -> None:
         """Make every selection-dependent menu action agree with the focused game and plan."""
@@ -563,7 +563,7 @@ class MainFrame(GamesMixin, RunsMixin, LogMixin, TalkMixin, ResultsMixin, Editin
         with down.step("stop the game list timer", must=False):
             self.timer.Stop()
         for name, what in (("schedule_timer", "schedules"), ("carry_timer", "carry-on"), ("chain_timer", "character chain"),
-                           ("focus_timer", "game speech")):
+                           ("transfer_timer", "arnebia transfer"), ("focus_timer", "game speech")):
             timer: wx.Timer | None = getattr(self, name, None)   # none if the window never got that far
             if timer is not None:
                 with down.step("stop the %s timer" % what, must=False):
