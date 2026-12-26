@@ -148,6 +148,15 @@ def pytest_addoption(parser: pytest.Parser) -> None:
                      help="run the long soak tests (tests/test_soak.py): a pretend game for hours of game time")
 
 
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """Every module and test of the run exists now and lives to the end: the collector is told to leave them
+    alone. Each window test ends with gc.collect() (no_windows_left_open), which otherwise walked those
+    half a million objects again every time: 0.1 s a test on a fast PC, several times that in CI, where the
+    test job came to its 30 minute limit."""
+    gc.collect()
+    gc.freeze()
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Soak tests run only with --soak: minutes of real time each, too long for every commit.
     (A -m "not soak" in addopts would be replaced by check.py --quick's own -m.)"""
