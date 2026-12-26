@@ -4,6 +4,8 @@ window already freed corrupts memory. The program (or a test worker) then dies l
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -11,7 +13,9 @@ import pytest
 pytest.importorskip("wx")
 
 import wx  # noqa: E402
-from alt_letters import built, windows  # noqa: E402
+from alt_letters import ASSERTION, built, open_main_window, windows  # noqa: E402
+from unclefarmer import applog  # noqa: E402
+from unclefarmer.gui import main  # noqa: E402
 
 
 @pytest.fixture
@@ -88,3 +92,34 @@ def test_a_part_of_a_window_going_leaves_its_timers_running(made: list[Any]) -> 
         app.Yield(True)
     assert {"carry on", "filter manager", "market", "results"} <= checked
     assert not stopped, "a timer stopped with a part of its window: %s" % "; ".join(stopped)
+
+
+def test_closing_the_main_window_stops_every_timer_it_can_make(monkeypatch: pytest.MonkeyPatch,
+                                                              tmp_path: Path) -> None:
+    """Some are made only when their feature is first used (the arnebia transfer's was left running): every one
+    the main window's code makes is started, then the window is closed as the player closes it."""
+    app = wx.GetApp() or wx.App(False)
+    monkeypatch.setattr(applog, "teardown", applog.Lifecycle(applog.TEARDOWN_LOG, "shutdown"))
+    gui = Path(main.__file__).parent
+    names = sorted({name for source in [gui / "main.py", *(gui / "mainparts").glob("*.py")]
+                    for name in re.findall(r"self\.(\w+) = wx\.Timer\(self\b", source.read_text(encoding="utf-8"))})
+    assert {"timer", "transfer_timer"} <= set(names)
+    try:
+        window = open_main_window(monkeypatch, tmp_path)
+    except ASSERTION as e:
+        pytest.skip("no windows here: %s" % e)
+    timers: list[Any] = []
+    for name in names:
+        timer = getattr(window, name, None)
+        if timer is None:
+            timer = wx.Timer(window)
+            setattr(window, name, timer)
+        timer.Start(60_000)
+        timers.append(timer)
+    window.Close()
+    app.Yield(True)
+    left = [name for name, timer in zip(names, timers) if timer.IsRunning()]
+    for timer in timers:
+        timer.Stop()
+    assert not window, "the window did not close"
+    assert not left, "still running after the main window closed: %s" % ", ".join(left)
