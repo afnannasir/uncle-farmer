@@ -32,7 +32,7 @@ import wx
 
 from .. import speech
 from ..i18n import _, without_mark
-from .common import ContextAction, first_selected, popup_actions, select_row, shortcut_label
+from .common import ContextAction, first_selected, popup_actions, select_row, shortcut_label, when_destroyed
 
 Words = str | Callable[[], str]          # a text that may change while the window is open (a shortcut the player changed)
 Shown = str | Callable[[], str | None] | None      # the key written in a menu: None means the list's own key
@@ -439,10 +439,9 @@ class Router:
 
     def __init__(self, window: wx.Window) -> None:
         self.window = window
-        self.window_id = window.GetId()
         self.lists: list[ListGestures] = []
         window.Bind(wx.EVT_CHAR_HOOK, self.on_char_hook)
-        window.Bind(wx.EVT_WINDOW_DESTROY, self.on_destroy)
+        when_destroyed(window, self.lists.clear)        # nothing of the window is kept alive by its lists
 
     def add(self, gestures: ListGestures) -> None:
         self.lists.append(gestures)
@@ -453,12 +452,6 @@ class Router:
             if focus is not None and gestures.control is focus and gestures.alive():
                 gestures.on_key(event)
                 return
-        event.Skip()
-
-    def on_destroy(self, event: wx.WindowDestroyEvent) -> None:
-        # by id: after the window's own Destroy() the event object is no longer self.window
-        if event.GetId() == self.window_id:
-            self.lists.clear()                      # nothing of the window is kept alive by its lists
         event.Skip()
 
 

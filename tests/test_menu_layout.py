@@ -102,6 +102,20 @@ def frame() -> Iterator[Any]:
     app.ProcessPendingEvents()
 
 
+def test_the_games_menu_goes_with_its_window_and_not_with_a_part_of_it() -> None:
+    app = wx.GetApp() or wx.App(False)
+    i18n.load("en")
+    window: Any = MenuFrame()
+    menu = window.context_menu
+    wx.Panel(window).Destroy()          # a part of the window going reaches the window's handlers too
+    app.Yield(True)
+    assert menu.GetMenuItemCount() == 4
+    window.Destroy()                    # the menu is in no menu bar: nothing else would let it go
+    app.Yield(True)
+    with pytest.raises(RuntimeError, match="deleted"):
+        menu.GetMenuItemCount()
+
+
 def test_three_context_groups_and_the_force_close_command_and_no_standalone_duplicates(frame: Any) -> None:
     assert [item.GetItemLabelText() for item in frame.context_menu.GetMenuItems()] == [
         "Tools", "Character", "Run", "Force-close this game"]

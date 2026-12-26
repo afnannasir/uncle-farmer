@@ -89,6 +89,16 @@ def test_close_discards_draft_without_applying(editor: Any) -> None:
     assert parent.s["sound_silencer"] == []
 
 
+def test_a_window_destroyed_without_being_closed_tells_its_owner_once(editor: Any) -> None:
+    frame, _parent, closed = editor
+    wx.Panel(frame).Destroy()           # a part of the window going is not the window going
+    wx.GetApp().Yield(True)
+    assert not frame.closed and closed == []
+    frame.Destroy()
+    wx.GetApp().Yield(True)
+    assert frame.closed and closed == [True]
+
+
 def test_save_callback_failure_keeps_editable_draft_and_syncs_persisted_settings(editor: Any) -> None:
     frame, parent, closed = editor
     frame.move(5)

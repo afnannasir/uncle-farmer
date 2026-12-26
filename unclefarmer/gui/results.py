@@ -20,7 +20,7 @@ from .. import settings, speech, stats
 from ..clock import CLOCK, Clock
 from ..i18n import N_, _
 from ..stats import Tally
-from .common import CONTROL_GAP, Dialog, Form, MARGIN, copy_text, labeled
+from .common import CONTROL_GAP, Dialog, Form, MARGIN, copy_text, labeled, when_destroyed
 
 PERIODS = ("run", "today", "yesterday", "day", "week", "month", "all")
 SHOW = (stats.FARMING, stats.TOOL)
@@ -92,7 +92,7 @@ class ResultsDialog(Dialog):
         self.timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, lambda e: self.show(keep_place=True), self.timer)
         self.timer.Start(10000)
-        self.Bind(wx.EVT_WINDOW_DESTROY, lambda e: self.timer.Stop())
+        when_destroyed(self, self.timer.Stop)
         self.fill_days()
         self.text.SetFocus()
 

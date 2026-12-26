@@ -98,6 +98,20 @@ def modal(dlg: D) -> Generator[D, None, None]:
         dlg.Destroy()
 
 
+def when_destroyed(window: wx.Window, then: Callable[[], object]) -> None:
+    """then() when window itself is destroyed, however it goes: its own Destroy() and a parent taking it down send
+    no close event. The destroy events of its parts reach the window too and are told apart by its id, read now:
+    after the window's own Destroy() the event's object may no longer be window, and window.GetId() raises. The
+    event is always passed on: a handler that keeps it hides it from those bound before (the list keys' too)."""
+    own_id = window.GetId()
+
+    def on_destroy(event: wx.WindowDestroyEvent) -> None:
+        event.Skip()
+        if event.GetId() == own_id:
+            then()
+    window.Bind(wx.EVT_WINDOW_DESTROY, on_destroy)
+
+
 # What the forms keep about their controls, without setting attributes on wx's own objects; an
 # entry goes with its control.
 _LABELS: "weakref.WeakKeyDictionary[wx.Window, wx.StaticText]" = weakref.WeakKeyDictionary()   # Form.add

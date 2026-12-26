@@ -536,6 +536,35 @@ def test_every_window_that_has_a_list_is_one_the_guard_looks_at(top: Any) -> Non
     assert not unknown, "windows with lists the guard doesn't know: %s" % unknown
 
 
+def test_every_window_lets_go_of_its_lists_however_it_is_destroyed(top: Any) -> None:
+    """The common keys let go of a window's lists on its own destroy event: a destroy handler of the window that
+    keeps the event (the filter manager's timer stop did) hid it from them."""
+    checked: set[str] = set()
+    kept: list[str] = []
+    for name in windows(top):
+        try:
+            window = built(windows(top)[name])
+        except ASSERTION as e:
+            pytest.skip("no windows here: %s" % e)
+        if not listgestures.lists_in(window):
+            window.Destroy()
+            continue
+        checked.add(name)
+        router = listgestures.router_of(window)
+        window.Destroy()
+        wx.GetApp().Yield(True)
+        if router.lists:
+            kept.append("%s, by its own Destroy()" % name)
+        parent = wx.Frame(None)
+        router = listgestures.router_of(built(windows(parent)[name]))
+        parent.Destroy()
+        wx.GetApp().Yield(True)
+        if router.lists:
+            kept.append("%s, with its parent" % name)
+    assert {"filter manager", "silencer"} <= checked
+    assert not kept, "lists still held after their window went: %s" % "; ".join(kept)
+
+
 def test_the_exclusions_are_all_still_lists_of_their_windows(top: Any) -> None:
     """A reason for a list that is gone is a note that lies: every line of NOT_EDITED names a list control the
     window still has."""
