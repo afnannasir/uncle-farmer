@@ -4,9 +4,9 @@ What the game showed in testing:
   - Using a beast on the fusion beast panel (panel 2, the use key) fuses it; using the active one
     un-fuses. Using another one while fused swaps in one press.
   - Fusing, swapping and un-fusing cost nothing that showed: no per-beast cooldown, no fusion
-    power message. BUT the server allows one change per ~6.2 s: a use pressed sooner is sent and
-    silently ignored (11 ignored presses per toggle in the test). So we wait out that gap and press
-    once - never spam the server.
+    power message. BUT the server allows one change per 6.0 to 6.4 s: a use pressed sooner is sent
+    and silently ignored (11 ignored presses per toggle in the test). So we wait out that gap and
+    press once - never spam the server.
   - Nightmare Beast took us from 4.14 to 5.83 tiles/s (the server sends the new speed, IN op=39) and
     added its max HP; Werewolf added its +6000 max HP.
   - Swift beasts disable every skill (the game's own description), so they must come off before a
@@ -22,6 +22,12 @@ ignored by the server and costs the presses' waits. Getting OFF a Swift beast fo
 held back: its skills are off. When the game doesn't take a beast, it is left alone for a while that
 grows with each refusal in a row (REFUSED_FOR, doubled up to REFUSED_MAX), the run goes on, and the
 refusal is logged once until the beast is taken again.
+
+Farming inside a danger zone (engine/zonefarm), the beast that protects there is left as it is by
+ensure() and off() (the bot's `zone` state says when), and while its fusion power refills, or is
+kept for a zone, no beast that costs power goes on. The zone farming puts its beast on with wear()
+and takes it off with take_off(). The same for a map poisoned all over (engine/poisonmap); on one,
+without its talent, ensure() and off() never swap nor take off the beast that is on.
 """
 
 from __future__ import annotations
@@ -37,12 +43,20 @@ if TYPE_CHECKING:
     from .bot import Bot
 
 FIGHT, TRAVEL = "fight", "travel"
-GAP = 6.4          # seconds the server wants between two fusion changes (measured 6.2)
-TRIES = 3
-AFTER_FIGHT = 20   # no mounting this soon after combat (Orcus 2026-10-04: 3 presses ignored in the
-                   # 20 s after a fight - the server lets no Swift beast on while you're in combat)
-REFUSED_FOR = 60   # a beast the game wouldn't take is tried again after this long, not never
-WALK_REFUSED_FOR = 15   # the walking assistant asks again sooner: riding is all it does
+GAP = 6.4          # seconds the server wants between two fusion changes. Measured 2026-12-20, by
+                   # hand with a Swift beast: off after on taken at 6.0 s and refused at 5.0; on
+                   # after off taken at 6.4 s and refused at 6.0. A refused press does not push the
+                   # delay back: refused at 3 or 5 s, then taken from 6.5 s.
+TRIES = 5          # presses before a change counts as refused, PRESS_WATCH apart: a refused press
+                   # doesn't push the server's delay back (measured 2026-12-20: pressed every 2 s
+                   # after a change, taken at 6.0 s; every second, at 7.0 s)
+PRESS_WATCH = 2.0  # seconds each press is given to show, which is also the time to the next one
+AFTER_FIGHT = 8    # no mounting this soon after combat: the server lets no Swift beast on while you
+                   # are in combat. Measured 2026-12-20: taken 16, 12, 8 and 6 s after the last hit
+                   # received (one try each, the monster killed), lower not tried; 8 keeps a margin.
+                   # Seen 2026-10-04 and not explained: 3 presses ignored in the 20 s after a fight.
+REFUSED_FOR = 10   # a beast the game wouldn't take is tried again after this long, not never
+WALK_REFUSED_FOR = 10   # the walking assistant's first wait: riding is all it does
 REFUSED_MAX = 600  # each refusal in a row doubles the wait, up to this (WALK_REFUSED_MAX walking)
 WALK_REFUSED_MAX = 60
 QUIET = 6.0        # seconds with no attack on us or our pet before a beast is put on
@@ -81,6 +95,15 @@ def owned(b: Bot) -> list[dict[str, Any]]:
         about: dict[str, Any] = info.get(r["name"], {})
         r.update({k: v for k, v in about.items() if k != "text"})
         r.setdefault("kind", "unknown")
+    return rows
+
+
+def owned_again(b: Bot) -> list[dict[str, Any]]:
+    """owned(), asked once more a moment later when the list comes back empty (a busy game)."""
+    rows = owned(b)
+    if not rows:
+        b.sleep(0.3)
+        rows = owned(b)
     return rows
 
 
@@ -160,18 +183,52 @@ def _taken(b: Bot, beast: dict[str, Any]) -> None:
 def ensure(b: Bot, purpose: Any = None) -> None:
     """Get into the right beast for purpose (or out of a Swift one before a fight). Quiet and
     cheap when it is already right; never stops the run if the panel can't be worked. A beast goes
-    on only after QUIET seconds without an attack."""
+    on only after QUIET seconds without an attack. Never while a danger zone needs the beast as it
+    is."""
+    zone = getattr(b, "zone", None)
+    if zone is not None and zone.holds_beast():
+        return
     rows = owned(b)
     if purpose == TRAVEL and _travel_waits(b, rows):
         return
     if not rows:
         return
+    if zone is not None and any(r["active"] for r in rows) and zone.keeps_beast_on(b):
+        return       # on a poisoned map, it is what keeps us alive: never swapped there
+    pick = _setting(b, purpose)
+    want, low_power = _wanted(b, rows, purpose, pick)
+    kept = want is not None and not want.get("free") and zone is not None and zone.blocks_beast()
+    if kept:
+        want = _free_instead(b, rows, purpose, pick)     # its fusion power is kept for a danger zone
+    active = next((r for r in rows if r["active"]), None)
+    if want is None:
+        if kept:
+            if purpose == TRAVEL:
+                _on_foot(b, "zone", _("on foot: the fusion power is kept for the danger zone"))
+        elif purpose == TRAVEL and not (low_power and pick != "none"):
+            _say_why_no_mount(b, rows, pick)
+        _off_the_swift_one(b, rows, active, purpose)
+        return
+    if active and active["id"] == want["id"]:
+        return
+    if purpose == TRAVEL and _short_walk(b):
+        return            # whatever is on stays on: no change for a few steps
+    _put_on(b, rows, want, active, purpose)
+
+
+def _setting(b: Bot, purpose: Any) -> str:
+    """The player's beast for this purpose: "none", "auto" or a name."""
+    pick = b.p.get("speed_beast" if purpose == TRAVEL else "fight_beast", "auto" if purpose == TRAVEL else "none")
+    if pick == "none" and purpose == TRAVEL and getattr(b, "walk_only", False):
+        return "auto"     # the walking assistant always rides: that is what it is for
+    return pick
+
+
+def _wanted(b: Bot, rows: list[dict[str, Any]], purpose: Any, pick: str) -> tuple[dict[str, Any] | None, bool]:
+    """(the beast that should be on for purpose, None for none; fusion power low)."""
     refused = b.beasts_refused
     pw = power(b.me())
     low_power = _resting(b, pw)
-    pick = b.p.get("speed_beast" if purpose == TRAVEL else "fight_beast", "auto" if purpose == TRAVEL else "none")
-    if pick == "none" and purpose == TRAVEL and getattr(b, "walk_only", False):
-        pick = "auto"     # the walking assistant always rides: that is what it is for
     if pick == "none":
         want = None       # the player's choice (for fighting: only get off the Swift one)
     elif pick == "auto":
@@ -187,20 +244,21 @@ def ensure(b: Bot, purpose: Any = None) -> None:
         want = None
     elif not low_power:
         b.said_low_power = False
-    active = next((r for r in rows if r["active"]), None)
-    if want is None:
-        if purpose == TRAVEL and not (low_power and pick != "none"):
-            _say_why_no_mount(b, rows, pick)
-        # Nothing fits. A Swift beast must not stay on for a fight: its skills are off.
-        if purpose == FIGHT and active and active["kind"] == "swift":
-            if _press(b, rows, active):
-                b.log(_("got off {beast} for the fight", beast=active["name"]))
-        return
-    if active and active["id"] == want["id"]:
-        return
-    if purpose == TRAVEL and _short_walk(b):
-        return            # whatever is on stays on: no change for a few steps
-    _put_on(b, rows, want, active, purpose)
+    return want, low_power
+
+
+def _off_the_swift_one(b: Bot, rows: list[dict[str, Any]], active: dict[str, Any] | None, purpose: Any) -> None:
+    """Nothing fits. A Swift beast must not stay on for a fight: its skills are off."""
+    if purpose == FIGHT and active and active["kind"] == "swift" and _press(b, rows, active):
+        b.log(_("got off {beast} for the fight", beast=active["name"]))
+
+
+def _free_instead(b: Bot, rows: list[dict[str, Any]], purpose: Any, pick: str) -> dict[str, Any] | None:
+    """What goes on instead of a beast whose fusion power is kept: with "auto" for travel, a Swift
+    one that costs none."""
+    if purpose != TRAVEL or pick != "auto":
+        return None
+    return choose([r for r in rows if r.get("free")], TRAVEL, b.beasts_refused, clock_for(b))
 
 
 def _short_walk(b: Bot) -> bool:
@@ -272,23 +330,38 @@ def _say_why_no_mount(b: Bot, rows: list[dict[str, Any]], pick: str) -> None:
     # otherwise refused a moment ago: _refused already said so
 
 
+def _bare_in_a_zone(b: Bot, rows: list[dict[str, Any]]) -> bool:
+    """In a danger zone with no beast on: walking out comes first. The presses take several seconds in
+    which nothing else is looked at."""
+    if any(r["active"] for r in rows) or getattr(b, "zone", None) is None or not hasattr(b, "map_id"):
+        return False
+    from . import hazards        # (which imports this module's users)
+    return hazards.standing_in(b)
+
+
 def _put_on(b: Bot, rows: list[dict[str, Any]], want: dict[str, Any], active: dict[str, Any] | None,
             purpose: Any) -> None:
-    """Fuse with want, once QUIET seconds have passed without an attack (see the notes)."""
-    if _too_soon(b):
-        # In combat the server ignores the change. A Swift beast still comes off for a fight.
-        if purpose == FIGHT and active and active["kind"] == "swift" and _press(b, rows, active):
-            b.log(_("got off {beast} for the fight", beast=active["name"]))
+    """Fuse with want, once QUIET seconds have passed without an attack (see the notes). When it
+    doesn't go on before a fight, a Swift beast still comes off: its skills are off."""
+    if _bare_in_a_zone(b, rows):
         return
-    _after_death(b)
-    if _press(b, rows, want, until_attacked=True):
-        _taken(b, want)
-        b.log(_("riding {beast}", beast=want["name"]) if purpose == TRAVEL
-              else _("fighting as {beast}", beast=want["name"]))
-    elif attacked_since(b) < QUIET:
-        _too_soon(b)              # an attack came while pressing: not a refusal, just not now
-    else:
-        _refused(b, want)         # level, combat the agent didn't see...: try again later
+    if not _too_soon(b):          # (in combat the server ignores the change)
+        _after_death(b)
+        if _press(b, rows, want, until_attacked=True):
+            _taken(b, want)
+            b.log(_("riding {beast}", beast=want["name"]) if purpose == TRAVEL
+                  else _("fighting as {beast}", beast=want["name"]))
+            return
+        if _bare_in_a_zone(b, owned(b)):
+            return                # given up to walk out: not a refusal
+        if attacked_since(b) < QUIET:
+            _too_soon(b)          # an attack came while pressing: not a refusal, just not now
+        else:
+            _refused(b, want)     # level, combat the agent didn't see...: try again later
+        if purpose == FIGHT:
+            rows = owned(b)       # (looked at again: a press may have been taken late)
+            active = next((r for r in rows if r["active"]), None)
+    _off_the_swift_one(b, rows, active, purpose)
 
 
 def _after_death(b: Bot) -> None:
@@ -323,7 +396,8 @@ def keep_riding(b: Bot, read_power: bool = True) -> None:
     """While travelling: back onto the Swift beast if we came off it, the game refused it a moment
     ago, or a fight just before the walk kept it off (AFTER_FIGHT: a dungeon that puts us out
     seconds after the last kill), checked every few seconds so it costs almost nothing. The walking
-    assistant (read_power) reads fusion power with the T key every POWER_EVERY, so once it runs
+    assistant (read_power) reads fusion power with the T key every POWER_EVERY while it can matter
+    (_power_matters), so once it runs
     out, ensure() waits on foot until it has come back to REFILL_POWER instead of asking the game
     every few seconds; other travel leaves the T key alone (what it does differs by class)."""
     now = clock_for(b).time()
@@ -333,9 +407,16 @@ def keep_riding(b: Bot, read_power: bool = True) -> None:
     key = b.p.get("points_key")
     if read_power and key and now - getattr(b, "last_points_key", 0) >= POWER_EVERY:
         b.last_points_key = now
-        b.key(key, 30)
-        b.sleep(0.4)          # the answer is a round trip away
+        if _power_matters(owned(b)):
+            b.key(key, 30)
+            b.sleep(0.4)      # the answer is a round trip away
     ensure(b, TRAVEL)
+
+
+def _power_matters(rows: list[dict[str, Any]]) -> bool:
+    """Can a fusion power reading change anything on a walk: a Swift beast that costs power is ours
+    to ride, or a beast that costs it is on (or the list couldn't be read)."""
+    return not rows or any(not r.get("free") and (r["kind"] == "swift" or r["active"]) for r in rows)
 
 
 def ride_any(b: Bot) -> bool:
@@ -357,41 +438,96 @@ def ride_any(b: Bot) -> bool:
 
 
 def off(b: Bot) -> None:
-    """Get off whatever beast is on (the end of a run, somewhere safe)."""
+    """Get off whatever beast is on (the end of a run, somewhere safe), unless a danger zone or a
+    poisoned map needs it."""
+    zone = getattr(b, "zone", None)
+    if zone is not None and (zone.holds_beast() or zone.keeps_beast_on(b)):
+        return
+    take_off(b)
+
+
+def take_off(b: Bot) -> bool:
+    """Get off the beast that is on. True once it is off."""
     rows = owned(b)
     active = next((r for r in rows if r["active"]), None)
     if active and _press(b, rows, active):
         b.log(_("got off {beast}", beast=active["name"]))
+        return True
+    return False
+
+
+def wear(b: Bot, beast_id: int) -> bool:
+    """Fuse with this beast to go into a danger zone (outside it): as any beast, only after QUIET
+    seconds without an attack. True once it is on."""
+    rows = owned_again(b)
+    want = next((r for r in rows if r["id"] == beast_id), None)
+    if want is None:
+        return False
+    if not want["active"]:
+        _put_on(b, rows, want, next((r for r in rows if r["active"]), None), FIGHT)
+    return any(r["id"] == beast_id and r["active"] for r in owned_again(b))
+
+
+def _wait_the_gap(b: Bot, until_attacked: bool) -> bool | None:
+    """Wait out the server's delay since the last change. None: attacked while about to put a beast on
+    (until_attacked), give up. True: potions and a death were seen to meanwhile."""
+    wait = getattr(b, "last_beast_change", 0) + GAP - clock_for(b).time()
+    looked = False
+    while wait > 0:                # counted down by what was slept: never longer than the gap
+        step = min(wait, 0.5)
+        b.sleep(step)
+        wait -= step
+        if attacked_since(b) >= QUIET:
+            continue
+        if until_attacked:
+            return None
+        look = getattr(b, "look_after", None)     # (a stand-in bot without it: only waits)
+        if look is not None:
+            look()
+            looked = True
+            wait = min(wait, getattr(b, "last_beast_change", 0) + GAP - clock_for(b).time())
+    return looked
 
 
 def _press(b: Bot, rows: list[dict[str, Any]], beast: dict[str, Any], until_attacked: bool = False) -> bool:
     """Put the fusion beast panel's cursor on beast and press the use key. True once the game
     shows the change (the beast became active, or stopped being active). until_attacked: give up
-    as soon as something attacks us (putting a beast on), so the fight is never kept waiting."""
+    as soon as something attacks us (putting a beast on), so the fight is never kept waiting.
+    A press that changes nothing is made again every PRESS_WATCH, TRIES in all.
+    Getting one off under attack, potions and a death are seen to while we wait (look_after)."""
     index = next(i for i, r in enumerate(rows) if r["id"] == beast["id"])
     was = beast["active"]
     clear = getattr(b, "clear_popups", None)      # a window left open (the character sheet...) takes
     if clear is not None:                         # the panel's keys, and every press would be lost
         clear(force=True)
-    for _try in range(TRIES):
-        wait = getattr(b, "last_beast_change", 0) + GAP - clock_for(b).time()
-        while wait > 0:                # counted down by what was slept: never longer than the gap
-            step = min(wait, 0.5) if until_attacked else wait
-            b.sleep(step)
-            wait -= step
-            if until_attacked and attacked_since(b) < QUIET:
-                return False
+    for attempt in range(TRIES):
+        looked = _wait_the_gap(b, until_attacked)
+        if looked is None:
+            return False
         if until_attacked and attacked_since(b) < QUIET:
+            return False
+        if attempt and not until_attacked and attacked_since(b) < QUIET:
+            look = getattr(b, "look_after", None)
+            if look is not None:
+                look()                 # potions and a death, between presses too
+        if looked or attempt:             # it may have changed meanwhile (a death, a late answer): a press
+                                       # would undo that
+            now = next((r for r in owned(b) if r["id"] == beast["id"]), None)
+            if now and now["active"] != was:
+                return True
+        if until_attacked and _bare_in_a_zone(b, rows):
             return False
         if not b.panel_cursor(2, index, len(rows)):
             return False
         b.key(b.p["use_key"])
-        for _i in range(10):
+        for _i in range(round(PRESS_WATCH / 0.2)):
             b.sleep(0.2)
             now = next((r for r in owned(b) if r["id"] == beast["id"]), None)
             if now and now["active"] != was:
                 b.last_beast_change = clock_for(b).time()
                 return True
-        # Not taken: most likely a change made just before we started (by us or by hand).
-        b.last_beast_change = clock_for(b).time()
+            if until_attacked and _bare_in_a_zone(b, rows):
+                return False
+        # Not taken: most likely a change made just before we started (by us or by hand). The server's
+        # delay counts from that change, not from this press: press again at once.
     return False

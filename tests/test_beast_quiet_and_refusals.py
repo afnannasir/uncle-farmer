@@ -114,17 +114,17 @@ def test_refusals_back_off_and_are_said_once(clock: Clock) -> None:
     b = fierce(clock)
     b.a.accept = False
     waits: list[float] = []
-    for _i in range(6):
+    for _i in range(8):
         beasts.ensure(as_bot(b), beasts.FIGHT)
         waits.append(b.beasts_refused[2] - clock.now)
         clock.now = b.beasts_refused[2] + 0.1            # its wait is over: tried again
-    assert waits == pytest.approx([60, 120, 240, 480, 600, 600])
+    assert waits == pytest.approx([10, 20, 40, 80, 160, 320, 600, 600])
     assert sum("wouldn't take Bear" in line for line in b.lines) == 1
     b.a.accept = True
     beasts.ensure(as_bot(b), beasts.FIGHT)
     assert active(b) == ["Bear"]
-    assert any("Bear taken after 6 refusals" in line for line in b.lines)
-    assert b.__dict__.get("beast_refusals") == {}        # the next refusal is said again, waits from 60
+    assert any("Bear taken after 8 refusals" in line for line in b.lines)
+    assert b.__dict__.get("beast_refusals") == {}        # the next refusal is said again, waits from 10
 
 
 def test_a_refused_beast_is_not_pressed_again_until_its_wait_is_over(clock: Clock) -> None:
@@ -132,23 +132,39 @@ def test_a_refused_beast_is_not_pressed_again_until_its_wait_is_over(clock: Cloc
     b.a.accept = False
     beasts.ensure(as_bot(b), beasts.FIGHT)
     presses = len(b.keys)
-    for _i in range(20):                                 # the fight loop asks every look
+    for _i in range(9):                                  # the fight loop asks every look
         clock.now += 1.0
         beasts.ensure(as_bot(b), beasts.FIGHT)
     assert len(b.keys) == presses                        # nothing pressed while it waits
     assert presses <= beasts.TRIES
 
 
-def test_the_walking_assistant_backs_off_from_its_shorter_wait(clock: Clock) -> None:
+@pytest.mark.parametrize("walking", [False, True])
+def test_a_refused_beast_is_tried_again_ten_seconds_later(clock: Clock, walking: bool) -> None:
+    b = Bot([row(1, "Swift", "swift", speed=5.0)], clock)
+    b.walk_only = walking
+    b.a.accept = False
+    beasts.ensure(as_bot(b), beasts.TRAVEL)
+    refused_at, presses = clock.now, len(b.keys)
+    b.a.accept = True
+    clock.now = refused_at + 9.9
+    beasts.ensure(as_bot(b), beasts.TRAVEL)
+    assert len(b.keys) == presses and active(b) == []
+    clock.now = refused_at + 10.1
+    beasts.ensure(as_bot(b), beasts.TRAVEL)
+    assert active(b) == ["Swift"]
+
+
+def test_the_walking_assistant_stops_doubling_at_a_minute(clock: Clock) -> None:
     b = Bot([row(1, "Swift", "swift", speed=5.0)], clock)
     b.walk_only = True
     b.a.accept = False
     got: list[float] = []
-    for _i in range(4):
+    for _i in range(5):
         beasts.ensure(as_bot(b), beasts.TRAVEL)
         got.append(b.beasts_refused[1] - clock.now)
         clock.now = b.beasts_refused[1] + 0.1
-    assert got == pytest.approx([15, 30, 60, 60])
+    assert got == pytest.approx([10, 20, 40, 60, 60])
 
 
 def test_attacked_since_counts_from_the_last_strike(clock: Clock) -> None:
@@ -156,3 +172,64 @@ def test_attacked_since_counts_from_the_last_strike(clock: Clock) -> None:
     assert beasts.attacked_since(as_bot(b)) >= beasts.QUIET            # never attacked
     b.strikes = [clock.now - 2.5]
     assert beasts.attacked_since(as_bot(b)) == pytest.approx(2.5)
+
+
+# ---------------------------------------------------------------- off the Swift one all the same
+def test_a_refused_fight_beast_still_gets_us_off_the_swift_one(clock: Clock) -> None:
+    b = fierce(clock)
+    b.a.rows[0]["active"] = True
+    press = b.key
+
+    def key(k: str, ms: int | None = None) -> None:
+        if b.cursor != 1:                                # the game refuses the Bear only
+            press(k, ms)
+
+    b.key = key                                          # type: ignore[method-assign]
+    beasts.ensure(as_bot(b), beasts.FIGHT)
+    assert active(b) == [] and 2 in b.beasts_refused
+    assert any("got off Swift for the fight" in line for line in b.lines)
+
+
+def test_an_attack_while_swapping_still_gets_us_off_the_swift_one(clock: Clock) -> None:
+    b = fierce(clock)
+    b.a.rows[0]["active"] = True
+    b.last_beast_change = clock.now - 1.0
+    b.strikes = [clock.now + 2.0]
+    beasts.ensure(as_bot(b), beasts.FIGHT)
+    assert active(b) == [] and b.beasts_refused == {}
+    assert len(b.keys) == 1                              # the Bear never pressed, only the Swift one off
+
+
+class Looking(Bot):
+    """With look_after, as the real bot."""
+
+    def __init__(self, rows: list[Any], clock: Clock) -> None:
+        super().__init__(rows, clock)
+        self.looks = 0
+        self.dies = False
+
+    def look_after(self) -> None:
+        self.looks += 1
+        if self.dies:                                    # a death takes the beast off
+            for r in self.a.rows:
+                r["active"] = False
+
+
+@pytest.mark.parametrize("dies", [False, True])
+def test_getting_off_under_attack_looks_after_us_while_it_waits(clock: Clock, dies: bool) -> None:
+    b = Looking([row(1, "Swift", "swift", speed=5.0, active=True)], clock)
+    b.dies = dies
+    b.last_beast_change = clock.now
+    b.strikes = [clock.now + 1.0]
+    start = clock.now
+    assert beasts.take_off(as_bot(b)) is True
+    assert b.looks >= 1 and active(b) == []
+    assert len(b.keys) == (0 if dies else 1)             # off already: a press would put it back on
+    assert clock.now - start <= beasts.GAP + 0.3         # no longer than the server's gap
+
+
+def test_getting_off_in_peace_does_not_look_after_us(clock: Clock) -> None:
+    b = Looking([row(1, "Swift", "swift", speed=5.0, active=True)], clock)
+    b.last_beast_change = clock.now
+    assert beasts.take_off(as_bot(b)) is True
+    assert b.looks == 0

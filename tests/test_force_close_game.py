@@ -456,9 +456,9 @@ def test_the_other_lines_a_run_says_when_its_game_goes_follow_the_same_rule(
     speak = not forced
     assert voiced(forced, lambda r: r._lost_while_guarding(GameLost("the game can't be read", connection=True))) == [
         ("the game can't be read", speak)]
-    assert voiced(forced, lambda r: r._lost_in_after(AgentError("boom"))) == [
+    assert voiced(forced, lambda r: r._lost_at_end(AgentError("boom"))) == [
         ("lost the connection to the game", speak)]
-    assert voiced(forced, lambda r: r._lost_in_after(AgentError("no_game"))) == [
+    assert voiced(forced, lambda r: r._lost_at_end(AgentError("no_game"))) == [
         ("the game isn't running with the agent", speak)]
 
     def dead(b: Any) -> bool:
@@ -471,7 +471,7 @@ def test_the_other_lines_a_run_says_when_its_game_goes_follow_the_same_rule(
     # what is not about the game going stays spoken: another character came into it
     assert voiced(forced, lambda r: r._lost_while_guarding(WrongCharacter("Bob is in this game"))) == [
         ("Bob is in this game", True)]
-    assert voiced(forced, lambda r: r._lost_in_after(WrongCharacter("Bob is in this game"))) == [
+    assert voiced(forced, lambda r: r._lost_at_end(WrongCharacter("Bob is in this game"))) == [
         ("Bob is in this game", True)]
 
 

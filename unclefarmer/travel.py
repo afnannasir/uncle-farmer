@@ -485,6 +485,27 @@ def wrong_landing(mid: int, exit_i: int, landed_map: int, cell: Sequence[float])
     return (p["x"], p["y"]), _arrival_json(int(landed_map), marker, mid, at)
 
 
+def arrival_of(leg: Mapping[str, Any]) -> tuple[int, Point] | None:
+    """(map, cell) a leg puts us on, as far as the data or what was learned says: a stone's or a
+    skill's landing, an exit's arrival point. None for any other leg, and for an exit whose landing
+    isn't known."""
+    do, dest = leg.get("do"), leg.get("dest")
+    if dest is None:
+        return None
+    if do in ("item", "skill"):
+        x, y = leg["lands"]
+        return int(dest), (x, y)
+    if do != "exit":
+        return None
+    marker = atlas.maps()[int(leg["map"])]["exits"][int(leg["exit"])].get("marker")
+    k = _arrival_port(int(dest), marker)
+    if k is not None:
+        port = _ports(int(dest))[k]
+        return int(dest), (port["x"], port["y"])
+    seen = landing(int(dest), marker)
+    return None if seen is None else (int(dest), seen)
+
+
 def _static_graph() -> Graph:
     """Edges that don't depend on where we start: node -> [(cost, node, leg)]."""
     global _static, _static_for
@@ -767,9 +788,10 @@ SKILLS_BOX = N_("Use the class's teleport &skill (Mage, Elf)")
 
 
 def stones_allowed(p: Mapping[str, Any] | None) -> bool:
-    """May the bot use the bag's teleport stones and the hearthstone on its own: in the routes it plans and as
-    the last way out of a stuck walk? The player's box STONES_BOX (use_travel_items; off when a profile never
-    had the key). The ONE place that reads it: unticked means no stone there, whatever the situation.
+    """May the bot use the bag's teleport stones and the hearthstone on its own: in the routes it plans, as
+    the last way out of a stuck walk, and as its way out of a danger zone or Polson Wetland? The player's box
+    STONES_BOX (use_travel_items; off when a profile never had the key). The ONE place that reads it: unticked
+    means no stone there, whatever the situation.
 
     What the player asks for by name is another choice and needs no box: ending a run on the hearthstone
     (the plan's or script's end, "To end on a map without monsters, go home with the hearthstone first"), the flight at low HP, a script's

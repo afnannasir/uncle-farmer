@@ -43,6 +43,10 @@ doesn't write off a chest whose choice is still to be judged: with the chest's p
 see there says; out of view, it is ours when the bag gained from it, and otherwise nothing is said
 and it is still one to go back to. A chest's id is its place in one map's list: nothing held against
 it on one map counts on another.
+
+Farming inside a danger zone (engine/zonefarm), a chest is opened there like any other. A reason to
+leave the zone comes first: none is started then, and one under way stops, to be tried later
+(hazards.errand). A talk cut short that way is no failure of the chest's.
 """
 
 from __future__ import annotations
@@ -55,7 +59,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import jsonio
 from ..i18n import _
-from . import bosses, transactions
+from . import bosses, hazards, transactions
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -232,7 +236,8 @@ def stops_walk(bot: Bot, snap: dict[str, Any]) -> bool:
 
 def pick(bot: Bot, snap: dict[str, Any]) -> dict[str, Any] | None:
     """The chest to open now: the nearest one in sight we can walk to, no boss near it and not
-    left alone. None when there is none, or when something is hitting us (that fight first)."""
+    left alone. None when there is none, when something is hitting us (that fight first), or when a
+    danger zone we farm must be left first."""
     found = in_sight(snap)
     known: Chests | None = getattr(bot, "chests", None)
     if (not found and not (known and known.seen)) or not bot.p.get("open_chests", True) or bot.in_instance:
@@ -240,7 +245,7 @@ def pick(bot: Bot, snap: dict[str, Any]) -> dict[str, Any] | None:
     now = bot.clock.time()
     where: dict[str, Any] = snap.get("map") or {}
     found += bot.chests.remembered(where.get("id"), now, {e["id"] for e in found})
-    if not found or bot.attackers():
+    if not found or bot.attackers() or hazards.leave_due(bot):
         return None
     keep = bot.p.get("boss_distance", 40)
     boss_list = bosses.in_sight(snap) if keep else []
@@ -267,6 +272,13 @@ def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
     chest = pick(bot, snap)
     if chest is None:
         return False
+    with hazards.errand(bot):     # (inside a zone: a reason to leave it stops the chest)
+        _go_for(bot, snap, chest)
+    return True
+
+
+def _go_for(bot: Bot, snap: dict[str, Any], chest: dict[str, Any]) -> None:
+    """open_nearby's walk, opening and words for the chest picked."""
     me = snap["self"]
     n = int(round(math.hypot(chest["x"] - me["x"], chest["y"] - me["y"])))
     if chest.get("remembered"):
@@ -275,7 +287,9 @@ def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
         bot.log(_("a chest in sight, {n} steps away: going to open it", n=n))
     if chest.get("remembered") and _gone_on_the_way(bot, chest):
         _settle(bot, chest["id"], TAKEN)
-        return True
+        return
+    if hazards.errand_over(bot):
+        return                    # the walk out comes first; the chest is tried later
     try:
         with bot.timed("approach"):
             opened = _open(bot, chest, _map_of(snap))
@@ -285,9 +299,10 @@ def open_nearby(bot: Bot, snap: dict[str, Any]) -> bool:
         bot.modes_done = True
     if opened:
         _settle(bot, chest["id"], WENT)
+    elif hazards.errand_over(bot):
+        return                    # stopped to walk out: neither left alone nor taken for gone
     elif _gone(bot, chest):
         _settle(bot, chest["id"], TAKEN)
-    return True
 
 
 def _fed(bot: Bot) -> tuple[int, int, int]:
@@ -468,6 +483,8 @@ def _open(bot: Bot, chest: dict[str, Any], mid: Any) -> bool:
         with _said_once(bot, heard):
             talked = bot.talk(NAME, at=(chest["x"], chest["y"]))
         if not talked:
+            if hazards.errand_over(bot):
+                return False           # cut short to walk out of a zone: no failure of the chest's
             if not _gone(bot, chest):
                 missed = c.unanswered[cid] = c.unanswered.get(cid, 0) + 1
                 # attacked: fight, come back at once - but not for ever, where something is casting

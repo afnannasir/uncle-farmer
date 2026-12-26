@@ -1607,16 +1607,19 @@ def possible(b: Bot, r: dict[str, Any], why: list[str], *, retry: bool = False) 
 
 def _potion_rules(b: Bot, kind: str) -> list[dict[str, Any]]:
     """The ticked rows that refill (not "just tell me") this kind of potion ("hp", "mp"), set to be
-    triggered."""
+    triggered. With a potion named in the profile, only its own rows: no other is drunk in its place."""
     rules: list[dict[str, Any]] = b.p.get("restock") or []
+    want = str(b.p.get(kind + "_potion") or "auto").strip().lower()
     return [r for r in rules if potion_kind(str(r.get("item") or "")) == kind and r.get("on", True)
+            and (want == "auto" or str(r.get("item") or "").strip().lower() == want)
             and bagrules.supply_rule(r) != "tell" and int(r.get("min") or 0) > 0 and int(r.get("stock") or 0) > 0]
 
 
 def brings_potions(b: Bot, kind: str) -> bool:
     """Whether restocking can still bring potions of that kind ("hp", "mp"): a ticked row that
-    refills (not "just tell me"), set to be triggered, and one a trip could get something for. A bag
-    the game didn't send says nothing of that: it is not a reason to count the potions as out."""
+    refills (not "just tell me"), set to be triggered, and one a trip could get something for - with
+    a potion named in the profile, its own rows alone. A bag the game didn't send says nothing of
+    that: it is not a reason to count the potions as out."""
     for r in _potion_rules(b, kind):
         why: list[str] = []
         if possible(b, r, why) or (why and isinstance(why[0], UnreadWhy)):

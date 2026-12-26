@@ -3,13 +3,15 @@
 The first import took any JSON object that had one key in common with a profile: the application's own
 settings.json (it shares game_speech) was one, and after a confirmation it reset the character to almost
 nothing. A file without the export's envelope now has to hold a mark of a saved profile
-(settings.PROFILE_MARKS), and its refusal says what the file looks like when it is another file of the
-app. The files here are the real ones, written by the code that writes them; every kind of file that
-has to keep working is read again."""
+(settings.PROFILE_MARKS), or a choice that only a profile has without looking like the app's settings or
+a plan, and its refusal says what the file looks like when it is another file of the app. The files here
+are the real ones, written by the code that writes them; every kind of file that has to keep working is
+read again."""
 
 from __future__ import annotations
 
 import codecs
+import copy
 import json
 import os
 from collections.abc import Callable
@@ -26,7 +28,7 @@ from unclefarmer.gui.mainparts import editing
 
 APP_TEXT = "application's settings file (settings.json)"
 PLAN_TEXT = "this looks like a plan"
-GENERAL_TEXT = "doesn't contain character settings"
+GENERAL_TEXT = "doesn't contain any character settings"
 ENVELOPE_TEXT = "isn't an Uncle Farmer character-settings file"
 UNREADABLE_TEXT = "couldn't read the file"
 NOT_A_FILE_TEXT = "this isn't a character-settings file"
@@ -215,16 +217,90 @@ def test_a_profile_of_an_identified_character_is_read_as_it_is(tmp_path: Path) -
     assert got["attack_gap"] == 0.55 and "_unclefarmer_character_identity" not in got
 
 
-def test_a_file_with_one_mark_and_a_few_settings_is_taken_and_resets_the_rest(tmp_path: Path) -> None:
-    """PINNED AS IT IS: a hand-reduced file is taken when it holds a mark (here pk_mode) and every other
-    choice of the character goes back to its default, which is what an import does ("replaces every
-    choice"). Without any mark it is refused. A change here changes what the question before an import
-    promises."""
-    for raw in ({"pk_mode": 2, "attack_gap": 0.8}, {"pk_mode": 2}, {"_unclefarmer_character_identity": "Hero\x1fS1\x1f7"}):
-        _source, got = settings.read_profile_export(str(put(tmp_path, raw)))
-        assert got["hp_potion"] == settings.PROFILE_DEFAULTS["hp_potion"]
+def test_a_file_with_a_few_settings_is_taken_and_resets_the_rest(tmp_path: Path) -> None:
+    """A hand-reduced file is taken, with or without a mark, when it holds a choice only a profile has:
+    every other choice of the character goes back to its default, which is what an import does
+    ("replaces every choice", and the question says so when the file leaves some out)."""
+    for raw in ({"pk_mode": 2, "attack_gap": 0.8}, {"pk_mode": 2}, {"_unclefarmer_character_identity": "Hero\x1fS1\x1f7"},
+                {"attack_gap": 0.8, "hp_potion": "Small"}):
+        _source, got, left_out = settings.read_profile_import(str(put(tmp_path, raw)))
+        assert got["hp_potion"] == raw.get("hp_potion", settings.PROFILE_DEFAULTS["hp_potion"]) and left_out
         assert got["attack_gap"] == raw.get("attack_gap", settings.PROFILE_DEFAULTS["attack_gap"])
-    assert GENERAL_TEXT in refused(put(tmp_path, {"attack_gap": 0.8, "hp_potion": "Small"}, "no_mark.json"))
+
+
+@pytest.mark.parametrize("named", [
+    {"only_this_run": True}, {"skip_before_on_farm": False}, {"attack_range": 7}, {"mp_use": False},
+    {"hp_below": 80}, {"mp_below": 40}, {"hp_cooldown": 3.0}, {"pet_hp_below": 50}, {"pet_hp_cooldown": 10.0},
+    {"sheet_every": 60}, {"no_damage_timeout": 15.0}, {"bag_full_at": 90},
+    {"panic_below": 25, "panic_after": 10.0}], ids=lambda named: "+".join(named))
+def test_what_a_file_with_a_few_settings_names_is_kept_as_written(tmp_path: Path, named: dict[str, Any]) -> None:
+    """Each of these is an old default that a saved profile of an older version gets changed once. A file
+    with only some choices is no such profile: the player named them."""
+    path = put(tmp_path, dict(named, attack_gap=0.8))
+    _source, got, _left = settings.read_profile_import(str(path))
+    assert {key: got[key] for key in named} == named
+    settings.import_profile(hero(), got)
+    saved = settings.load_profile(hero())                       # ... and still once saved and loaded again
+    assert {key: saved[key] for key in named} == named
+
+
+@pytest.mark.parametrize("marks", [
+    {"attack_keys": ["q"]}, {"pk_mode": 2}, {"_unclefarmer_character_identity": "Hero\x1fS1\x1f7"},
+    {"attack_keys": ["q"], "pk_mode": 2}, {"attack_keys": ["q"], "hp_key": "auto"},
+    {"attack_keys": ["q"], "sheet_every": 300}, {"hp_key": "auto", "sheet_every": 300}],
+    ids=lambda marks: "+".join(marks))
+def test_a_hand_made_file_keeps_what_it_names_even_beside_a_mark_of_a_profile(
+        tmp_path: Path, marks: dict[str, Any]) -> None:
+    """The attack keys or the PK mode make a file a character's, not a profile an older version saved."""
+    named = {"only_this_run": True, "skip_before_on_farm": False, "attack_range": 7}
+    _source, got, _left = settings.read_profile_import(str(put(tmp_path, {**marks, **named})))
+    assert {key: got[key] for key in named} == named
+    settings.import_profile(hero(), got)
+    saved = settings.load_profile(hero())                       # ... and still once saved and loaded again
+    assert {key: saved[key] for key in named} == named
+
+
+def test_an_older_saved_profile_is_still_brought_up_to_date_on_import(tmp_path: Path) -> None:
+    # as a version of the app saved it: every value it knew, its old defaults among them, and no mark
+    # of a one-time change
+    saved: dict[str, Any] = {"attack_keys": ["j"], "hp_key": "auto", "sheet_every": 60, "pk_mode": 2,
+                             "only_this_run": True, "skip_before_on_farm": False, "attack_range": 7}
+    export = {"format": settings.PROFILE_EXPORT_FORMAT, "version": 1, "character": "Old", "settings": saved}
+    for raw in (saved, export, {"format": export["format"], "version": 1, "character": "Old",
+                                "settings": {"only_this_run": True}}):
+        _source, got, _left = settings.read_profile_import(str(put(tmp_path, raw)))
+        assert got["only_this_run"] is False, raw
+    _source, got, _left = settings.read_profile_import(str(put(tmp_path, saved)))
+    assert got["skip_before_on_farm"] is True and got["attack_range"] == "auto" and got["sheet_every"] == 600
+
+
+def test_every_saved_profile_holds_what_tells_it_from_a_hand_made_file() -> None:
+    """An import brings a plain file up to date only when it holds all of SAVED_PROFILE_KEYS: no step of
+    an upgrade may take one out of a profile, and an export keeps them."""
+    upgraded = settings._upgrade(copy.deepcopy(settings.PROFILE_DEFAULTS))     # pyright: ignore[reportPrivateUsage]
+    keys = set(settings.SAVED_PROFILE_KEYS)
+    assert keys <= set(upgraded) and not keys & settings.CHARACTER_SPECIFIC_PROFILE_KEYS
+
+
+def test_every_one_time_change_of_a_default_has_its_mark_listed() -> None:
+    upgraded = settings._upgrade(copy.deepcopy(settings.PROFILE_DEFAULTS))     # pyright: ignore[reportPrivateUsage]
+    assert set(upgraded) - set(settings.PROFILE_DEFAULTS) == set(settings.ONE_TIME_MARKS)
+
+
+def test_a_file_that_holds_only_what_one_character_learnt_is_refused(tmp_path: Path) -> None:
+    facts: tuple[dict[str, Any], ...] = ({"hearth_home": "Rose Town"},
+                                         {"login_email": "me@example.com", "scan": {"class": "Mage"}},
+                                         {"autopilot_schedule": "abc123", "gathering_areas": {}})
+    for raw in facts:
+        assert GENERAL_TEXT in refused(put(tmp_path, raw)), raw
+    _source, got, _left = settings.read_profile_import(str(put(tmp_path, {"hearth_home": "Rose Town",
+                                                                           "attack_gap": 0.8})))
+    assert got["attack_gap"] == 0.8 and got.get("hearth_home") != "Rose Town"
+
+
+def test_a_few_settings_in_a_file_that_looks_like_the_apps_or_a_plan_are_refused(tmp_path: Path) -> None:
+    assert APP_TEXT in refused(put(tmp_path, {"attack_gap": 0.8, "language": "fr", "speak": True}))
+    assert PLAN_TEXT in refused(put(tmp_path, {"attack_gap": 0.8, "name": "Night", "spots": []}, "two.json"))
 
 
 def first_version_export() -> dict[str, Any]:
@@ -485,7 +561,7 @@ def test_the_apps_settings_and_a_plan_each_have_keys_of_their_own_to_be_told_by(
 def test_every_profile_the_app_saves_holds_a_mark_so_it_can_be_imported_again(tmp_path: Path) -> None:
     def marked(key: str) -> bool:
         data = json.loads(Path(settings.profile_path(key)).read_text(encoding="utf-8"))
-        return any(mark in data for mark in settings.PROFILE_MARKS)
+        return any(mark in data for mark in settings.PROFILE_MARKS) and set(settings.SAVED_PROFILE_KEYS) <= set(data)
 
     settings.save_profile("Plain", dict(settings.PROFILE_DEFAULTS))                     # from the defaults
     settings.save_profile("Fresh", settings.load_profile("Fresh"))                      # a new character, as a run makes it

@@ -2,6 +2,105 @@
 
 ## Unreleased
 
+**Fusion beasts: back on sooner**
+
+- After a fight, a beast goes back on once 8 seconds have passed, instead of 20 (measured in the game: a Swift beast was taken 6 seconds after the last hit). The other waits before a beast goes on are unchanged: 6 seconds without an attack, and 20 quiet seconds before going into a danger zone or Polson Wetland.
+- A beast the game refuses is tried again after 10 seconds instead of a minute, then 20, 40 and so on, up to ten minutes as before. The walking assistant starts at 10 seconds instead of 15, up to a minute as before.
+- The same goes for going into a danger zone or Polson Wetland when the game refuses the beast. Giving up for low HP or fusion power still waits a minute, doubled each time.
+- In a danger zone with no beast on, the bot no longer stands pressing for one: it walks out first.
+- A press that changes nothing is made again every 2 seconds, five times, instead of three times about 8 seconds apart: the beast goes on as soon as the game allows it, and a refusal is known after about 10 seconds instead of 19.
+
+**Construction scanner: highlands first, several ways of publishing at once, the report always whole**
+
+- A place that couldn't be read is no longer counted as finished. The scan says how many; a published report ends with "N couldn't be read"; when everything that was read is at 100% but places are missing, nothing is published.
+- New checkbox in Tools, Construction scanner: **Highlands first** (off by default, remembered). Every highland entry is listed first, the least complete first, then the Magic Cannon and Supply Camp. It applies to the window, Copy, Publish and schedules; the bot walks as before. When the order differs from the order by percentage, the published report is headed "Gang constructions, highlands first". In a script: `highlands_first=yes` or `no`.
+- **Publish as** is now three checkboxes: gang announcement (ticked at first), broadcast and system message. Those ticked are sent one after the other, and the log says which went out, which the game didn't confirm and which weren't sent. Script lines take several kinds too (`publish=announcement,broadcast`, `auto=`, `then=`); "nothing changed" still counts for each kind on its own. Existing script lines and schedules work as before.
+- The "Send the whole report, up to 1000 characters" box is gone: a report always goes whole, up to the game's 1000 characters. A schedule whose report used to be cut at 180 characters sends it once more, whole.
+
+**Construction scanner: slow menus, deaths and old announcements**
+
+- The list of highlands that doesn't come (its first page or a next one) is asked again, 3 asks in all. After that the scan stops and says so, and the report kept before stays: it is no longer saved without those highlands. Daily construction and turret firing read the same list, so they do the same.
+- An Action menu that doesn't come is asked again, 3 asks in all, and is then reported as such, not as a missing elder's right.
+- A late menu of the other camp is no longer taken for the Magic Cannon's or the Supply Camp's percentage: it is closed and the camp asked again.
+- Dying inside a highland no longer ends with "couldn't get back from the highland". A run stopped inside a highland can be started again from there: the bot leaves by the Teleportation circle first.
+- The "All scanned constructions are at 100%." announcement is now replaced like the other reports, and replaces them. An announcement you wrote yourself that only quotes a report's title is left alone.
+- An old announcement counts as removed only once it is gone from the list, and saving what was sent no longer overwrites a scan saved meanwhile by another game.
+- The window's Copy says "Copied".
+
+**Settings: farming inside the danger zones**
+
+- **Advanced → Fighting** has a new **Danger zones and Polson Wetland** group: **Farm inside poison, lava and fire zones when protected** (off by default), and the fusion power to **Leave a zone** at (6 to 90, 10; its label says that under 10 is at your own risk) and to **Go back into a zone** at (20 to 100, 100). Polson Wetland uses those two values too, so they can be changed with the box ticked or not.
+- A go back value less than 10 above the leave value is raised when you press OK, and a message says so.
+- **Copy from another character** and **Reset the fighting settings** leave the group as it is; a character-settings export and import carry it.
+
+**Polson Wetland: farmed only with a protection**
+
+- Polson Wetland's ground poisons everywhere (bursts of 45 % of the maximum HP). A farm of it now goes in only with the Poison Immunity talent, or with the "Fight as fusion beast" choice as a usable Fierce beast; without either it is refused, said once, and the plan goes on. If nothing else could be farmed the run stops where it is, and a character chain leaves that character out of this chain (it isn't marked done).
+- With the beast it works by visits, as the danger zones: the trip stops at the door (Fertile Wilds, the sailing port or the water cave), waits there for the fusion power and a quiet moment, puts the beast on, fills HP and goes in. It walks out to the nearest door to Fertile Wilds or the sailing port (never into the water cave) at the leave line (higher when the door is far), at the end of the farm, before a `wait` and at the end of the run. The beast is never swapped nor taken off while on the map. A beast on cooldown (just after a dungeon, say) is waited for (said once) instead of refusing the farm.
+- With a window you keep open (**Close windows the game opens by itself** unticked) on the way out, it uses the hearthstone at once, past the window, which stays for you; with no hearthstone to use past it (or the stones box unticked), the window is closed and the bot says so.
+- With nothing protecting you (beast gone, talent turned off) it uses the hearthstone first (with the stones box ticked), else walks out; a death there comes back in the city. That goes for a beast lost on the way out, on a crossing or on a farm's trip too; walking on foot, it gets on a beast as soon as one will go on. A crossing or a **Walk to** with too little fusion power waits at the door, and a **Walk to** that ends there puts a beast on at the door (any kind), waiting up to 30 seconds for one that will go on; with none it goes in on foot and says so, then gets on one as soon as one will, without the hearthstone. A beast that expires must last the walk in and back with 3 minutes to spare, and it walks out in time to reach a door with 2 minutes left. A protection never fails: a big hit no monster cast, with the beast or the talent there, changes nothing.
+- Without the talent, following and `come` never go to a player in Polson Wetland: they wait at a door they reach without going in (from Marion Sea, the sailing port's; landed there on a beast by a teleport or a summons, they walk out to a door; the hearthstone is for when nothing protects you). A way that only crosses it (to the water cave, or between the sailing port and Fertile Wilds) is crossed on a beast, as any trip is. Stop, Pause and a player's messages say how many minutes the beast still lasts.
+- Without the talent, getting unstuck never walks nor pushes into it, and an end place there isn't walked to (the run ends where it is if that is in a safe zone, else on a map without monsters). A keyboard profile applied there never moves the character. If the talents can't be read, a refused farm says so instead of asking for a beast.
+- Without the talent, no teleport skill is cast from its ground: the walk goes out first and casts it from the next map, and **Show the route** shows that way.
+
+**Danger zones: farming inside them, only when protected (off by default)**
+
+- A character can farm inside the three danger zones when its settings turn it on (**Farm inside poison, lava and fire zones when protected**, off) and it is protected: the Poison Immunity talent in the Poison Swamp, or the "Fight as fusion beast" choice as a usable Fierce beast in all three (never a Swift, never a beast the bot doesn't know). Without protection it stays out as before, and says why once.
+- With the talent: once HP is at 95 % and nothing has taken HP for 20 seconds, the swamp is farmed like any other ground (said once you stand in it).
+- With the beast: when a monster is in a zone, the bot waits until the fusion power is back to the go back line (100), the beast off meanwhile (taken off after 15 seconds even while monsters strike), then for a quiet moment (away from the zone's edge, no new monster for up to 90 seconds), puts the beast on outside, drinks red potions up to 95 % HP (without one, being as full as before the beast is enough) and only then goes in. The beast is kept off only while its power refills and, for 90 seconds at most, while waiting for that quiet moment: with none by then, no monster left there or not enough HP, the bot farms on with the beast and tries again later.
+- A beast on cooldown is waited for, "auto" passes over a beast the game refused lately while another Fierce one would do, and a beast that expires within 3 minutes isn't taken in.
+- Inside, the power, the beast or the talent are read every 5 seconds. It walks out, beast still on, when the power reaches the leave line (10), when the beast or the talent is gone or the beast is about to expire, with a beast also under 60 % HP (at once, even while a low-power walk out waits for a fight to end) or after 45 seconds without a monster there, and before a trip, a `wait` or the end of the farm. The beast comes off outside; after low power it stays off until the power is back. A protection never fails: a big hit no monster cast, with the beast or the talent there, changes nothing.
+- On the way out, a monster that blocks the way is fought (only that one, and only while protected), and those fights don't use up the walk's 40 seconds before the hearthstone (2 minutes at most in all).
+- While a zone needs the beast, nothing else in the bot swaps it or takes it off, and while the power refills or is kept for a zone, no beast that costs fusion power goes on (a free Swift still may). Stopping inside moves nothing; Stop, Pause and a player's messages say how many minutes the beast still lasts.
+- A treasure chest in the zone being farmed is opened like any other; when there is a reason to leave, it waits.
+- **Walk to** goes to a cell inside a danger zone when **Farm inside poison, lava and fire zones when protected** is ticked and you are protected there (Poison Immunity in the Poison Swamp, or any fusion beast that is on, the Swift it rides included, with fusion power over the leave line). The zone is open for that walk only, and no beast is put on for it. If the protection goes, it walks out and stops at the edge. Ending inside, it says where you are and how long the beast still lasts: leave the zone yourself. Without protection it stops at the zone's edge and says why. Only the Walk to window goes in: a script's `go` and a message's `home` stop at the edge (`home` says so).
+- With nothing running, a message's `home` back to a farm begun on Polson Wetland, without Poison Immunity, waits at a door of the map and says why, as `come` does, instead of walking in and staying there; a talent turned off on the way keeps it out too.
+- Turning Poison Immunity on while the bot farms the swamp on a beast switches to the talent: the fusion power no longer matters.
+- When a run farmed inside a danger zone or Polson Wetland, the results and the spoken summary say how many times the character went in, the time inside, and, when some did, how many of those visits ended for low fusion power. The walk out of Polson Wetland now counts in the farming time too.
+
+**Danger zones: the bot stays out of the three that cost 45 % of the maximum HP**
+
+- The hearthstone is the bot's own way out of these zones and of Polson Wetland, so it follows **Use teleport stones and the hearthstone from the bag in routes and when stuck** (unticked until you tick it): unticked, the bot walks out, never using a stone, says it did not use the hearthstone, and leaves the character to you if it can't walk out - even with nothing protecting you.
+- The bot no longer plans any step in the Poison Swamp of Margit Rainforest, the lava lake of the volcanic cave or the bonfire in the courtyard of Black Forest (each hit there takes 45 % of the maximum HP). The swamp and the bonfire are also closed one cell wide around, the lava as it is (its bridges are narrow). The ready patrol loops of these maps are moved onto the open ground when a farm starts.
+- If a game update moves one of these zones (more than 5 % of its cells), the bot says so once a run, naming the zone and the map, and ignores that zone instead of walling off the wrong ground.
+- A character that finds itself in one of these zones anyway (a run started there, a teleport, a monster's pull, a step by hand while paused) is walked out at once by the shortest way, and the bot says so; it uses the hearthstone if walking fails. A window you keep open (Close windows the game opens by itself unticked) doesn't hold it there: the hearthstone takes it home past it, or, with no hearthstone, it is closed all the same and the bot says so. If neither works, it says so at once, ends the run and leaves the character to you, never walking it again (a farm, a trip, a follow, the way to the run's end or the After farming list; a character chain stops and says why). It doesn't fight with it any more either (at most it drinks potions and heals while the run ends), and its fusion beast stays on. A big hit that no monster cast next to the swamp or the bonfire moves it further off.
+- Nothing walks into these zones either: on those maps a melee character presses its attacks from where it stands once in reach, instead of walking to the monster's spot (it walks up on safe ground first), no leap or charge lands next to one and no Escape jumps back into one, a monster standing deep in one is left alone even while it attacks, following a player who stands in one waits at its edge without teleporting there, and `come` answers from the edge. Shots still pass over the swamp and the bonfire.
+- After a death in one of these zones the character never comes back on the spot: with Resurrection Crystals ticked it comes back at the start of the map with a crystal, otherwise where it would have before (a follower: on the map, unless the player it follows says otherwise). After your Stop inside a zone nothing moves: the bot only says where the character is.
+- When every monster left that the farm could fight stands in a danger zone the bot keeps out of, the no-kill warnings now also say "the only monsters left are in Poison Swamp" (with the zone's name), at each retry and when the run stops.
+
+**Follow-up: less strict where it did not need to be**
+
+- Scripts, `market buy`: leaving out `max=` is still refused, but `max=0` written out now means no price limit. It buys exact item names only, unless the new word `partial` is added to accept lots whose name just holds the words.
+- Scripts, `hold` now accepts up to 24 hours (86400 seconds), like `wait_until`; holding a key combination is still refused.
+- A settings file that holds only some of the choices can now be imported. The question before the import says that every choice the file leaves out goes back to its default value, and what the file does name is taken as written (a file that names `attack_keys`, `hp_key` and `sheet_every` together, as every saved profile does, is read as a saved profile and brought up to date). A file with no choice in it (nothing of a character, or only what one character learned, such as its hearthstone place), the application's `settings.json` and a plan are still refused.
+- Arabic and Persian digits are accepted wherever you type a number: `wait`/`go` minutes in private messages, script limits (`keep_drop`, `keep_level`, `max=`), plan cell lists, team ids, map numbers, phrase slots, schedule times and sound IDs. Superscripts such as `²` and numbers that mix two scripts are still refused.
+- Settings: Remove of the agent works while a bot is running; Install also works, and only does not close the open games while a bot is running (it tells you to close and restart Mist World yourself).
+- Updating while a bot, a character chain, a transfer or a run waiting to carry on is going no longer just refuses: Uncle Farmer asks (No is the default) whether to stop everything and update, stops it as Stop every bot does, waits up to a minute for it to end, then goes on with the update.
+- A key the bot always presses (choose in a dialog, close a dialog, discard, action menu, teleport) left empty in Advanced no longer blocks OK: it goes back to its default and the window says so. A saved or imported profile with an empty one gets the default too.
+- Gathering: when the way to the outside place you named fails, it is tried a second time before gathering stops; when that place is no longer in the list, the switch to another place is announced aloud.
+- A potion you chose by name that runs out is no longer replaced by another potion of the same kind: it is announced once that the chosen potion is used up, and running out of THAT potion counts as running out of potions: the run stops, or a restock trip brings it, even when other potions of the kind are left.
+- At the end of a run, the Dungeons tool hands the team over again; walking jobs and scripts without a farm still do not.
+- Potion Maker and Craft equipment: the "no most price" question is asked only for the materials that have to be bought, not for those the bag already holds enough of; Potion Maker says aloud, once per recipe, when a recipe is made from the bag alone because its price page couldn't be read.
+- When another of your characters comes into the game during a run, the end of the run leaves them alone: their experience card is not paused, their beast, pet and medals are not touched, and their bag no longer counts in the run's results.
+
+**Updates: the small program that restarts Uncle Farmer no longer fails in silence**
+
+- When `bootstrap.exe` cannot repair, update or start Uncle Farmer it now says so in a message box, in English and in French, that a screen reader reads
+- A repair copy that cannot be started at all (missing or locked, for example by an antivirus) no longer keeps Uncle Farmer closed after a finished update, or one that had not yet changed your files; an update left half done is still reported
+- An update copier that crashes is followed by a repair and a restart of Uncle Farmer, which says what happened
+- During a long update or repair it beeps softly, after 10 seconds and then every 5 seconds
+- Uncle Farmer installed under a folder that is a link or junction (`C:\Games` leading to another disk) now opens and updates; the installation folder itself and everything in it must still be real files
+- Updates now replace an older `bootstrap.exe`; these improvements apply from the first time the new one runs
+- The update log now records how long each step of an update takes
+
+**Signed updates: ready, switched off**
+
+- For whoever releases: `sign_release.py` makes a password-protected key and signs a release zip, `verify_release.py` checks a zip against its two signature files, and `docs/UPDATER_SIGNING.md` says how keys are made, backed up, replaced and withdrawn. No key exists and CI signs nothing
+- A new application setting, `update_signature`: `off` (the default), `warn` or `require`. Switched off, updates behave as before, with no extra request
+- With `warn` or `require`, the download first checks the release's signed manifest (Ed25519, in plain Python, no new library in the app), then the zip against it, before the new version can run. `warn` says what didn't pass and installs all the same; `require` refuses, except for a release without a signature on a channel that never had a signed one, and acts as `warn` while the app has no key
+- When the manifest lists the zip's files, the unpacked folder is compared with them too: a missing, changed or extra file is warned about or refused the same way
+- The app ships no key, and no release is signed
+
 **Files shared between versions keep what a version doesn't know** (untested in game)
 
 - Saving the schedules, the character chain, the Arnebia transfer's settings and state, the market's "my list" and "my sellers", the Before/After farming lists, the chat filters, the private messages' reply and goodbye lists and the shortcuts file no longer loses what a newer version (or another copy of Uncle Farmer sharing the folder) wrote in it: keys this version doesn't know, in the file, in a row, on a step of a Before/After list or inside the Arnebia transfer's action in hand, and rows or lines it can't use stay in the file, where they were, and are never loaded or run
@@ -259,7 +358,7 @@
 - Several market windows share My list and the seller IDs: a window opened earlier no longer puts back an item you took off in another, or loses one you added there.
 - The question before importing character settings says everything it replaces (the team, the talents, the medals, the Before and After farming lists, the Autopilot) and what it keeps (scan, hearthstone place, gathering places, account, the Autopilot's daily schedule).
 - A run that muted the game gives its speech back according to the mode you have when it ends: Always keeps the game muted, While a bot runs gives it back.
-- Stop ends the character chain's log-out at once, as it does for the transfer; reinstalling the agent and updating wait for a chain or a transfer between two runs, as Install and Remove already do.
+- Stop ends the character chain's log-out at once, as it does for the transfer; reinstalling the agent at start-up waits for a chain or a transfer between two runs.
 
 **The agent installer: clearer refusals, safer closing, a real check of the agent file**
 
@@ -280,7 +379,7 @@
 **Scripts, private messages and windows: smaller corrections**
 
 - The script check now refuses, before anything runs: a negative or fractional `repeat`, `kills=`, wait, hold time,
-  key time or cell; a `hold` of more than an hour; a key name the game has no key for (`key banana`) and a `hold` of
+  key time or cell; a `hold` of more than a day; a key name the game has no key for (`key banana`) and a `hold` of
   a combination; a `login` anywhere but the first line, inside a block included; two `sub` blocks of one name; a
   `set` of `true` or `false`; and a name nothing gives a value (`HP_PCT`, a typing mistake). `buy 0`,
   `sell Milkfish 0` and the like now do nothing and say so instead of walking to a shop.
@@ -704,12 +803,12 @@
 - Start (F5, and the Run menu) on the Plans tab starts the plan or script highlighted there, not the one chosen
   on the Bot tab. The Start button on the Bot tab and F5 from any other tab are as before.
 
-**Potions: a chosen potion that runs out is stood in for**
+**Potions: when the one in use runs out**
 
 - A red or blue potion chosen by name, once used up, left the character drinking nothing, and the run
-  did not stop while another potion of that colour was in the bag. The best other one of its kind is now
-  drunk (said once), and the run stops only when none of that colour is left. The same holds for a key
-  typed in an old profile that has nothing left on it.
+  did not stop while another potion of that colour was in the bag. Running out of the chosen potion now
+  stops the run, or brings a restock trip. A key typed in an old profile that has nothing left on it,
+  with the potion left on automatic, drinks the best other one of its kind (said once).
 - A ticked or unticked supply row naming a potion switched off **Stop when the potions run out** for that
   colour. Only a row that can still bring potions on this run (not in a dungeon, not when following)
   holds the stop back now.

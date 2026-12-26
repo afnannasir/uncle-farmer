@@ -139,6 +139,60 @@ def test_the_window_s_game_closed_meanwhile_starts_nothing_on_the_selected_one()
     assert FakeRun.made == []
 
 
+@pytest.mark.parametrize("kw,into", [({}, False), ({"walk": True, "into_zones": True}, True)])
+def test_only_the_walk_to_window_s_run_may_walk_into_zones(kw: dict[str, Any], into: bool) -> None:
+    f = Frame(1, {1: LOGGED_IN}, {1: HERO})
+    errand(f, "go 5242 at 48,92\n", **kw)
+    [run] = FakeRun.made
+    assert run.walk_into_zones is into          # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("home", [False, True])
+def test_a_message_s_home_run_is_marked(home: bool) -> None:
+    f = Frame(1, {1: LOGGED_IN}, {1: HERO})
+    assert runs_part.RunsMixin.errand_for(f, 1, "go 5141 at 30,30\n", "Home", None, None,  # type: ignore[arg-type]
+                                          home) is None
+    [run] = FakeRun.made
+    assert run.home_errand is home and run.walk          # type: ignore[attr-defined]
+
+
+def test_the_walk_to_window_asks_for_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unclefarmer.gui import walk
+
+    class Dialog:
+        script, title = "go 5242 at 48,92\n", "Walking to the lava"
+
+        def __init__(self, *_args: Any, **_kwargs: Any) -> None: ...
+
+        def __enter__(self) -> "Dialog":
+            return self
+
+        def __exit__(self, *_args: Any) -> None: ...
+
+        def ShowModal(self) -> int:
+            return wx.ID_OK
+
+    monkeypatch.setattr(walk, "WalkDialog", Dialog)
+    monkeypatch.setattr(editing, "active_profile", returning(HERO))
+    monkeypatch.setattr(editing.settings, "load_profile", returning(dict[str, Any]()))
+    sent: list[dict[str, Any]] = []
+
+    class Win:
+        runs: dict[int, Any] = {}
+        snapshot = None
+
+        def selected_pid(self) -> int:
+            return 3
+
+        def say(self, text: str) -> None: ...
+
+        def run_errand(self, text: str, title: str, **kw: Any) -> None:
+            sent.append(kw)
+
+    editing.EditingMixin.walk(Win())  # type: ignore[arg-type]
+    assert sent == [{"walk": True, "pid": 3, "expect": HERO, "into_zones": True}]
+
+
 def test_clean_the_bag_sends_its_job_for_the_character_whose_list_was_shown(monkeypatch: pytest.MonkeyPatch) -> None:
     from unclefarmer.engine import town
     monkeypatch.setattr(editing, "ask", returning(True))
@@ -188,7 +242,7 @@ def test_the_construction_scanner_reads_without_a_character_but_scans_only_with_
     try:
         d = chores_gui.ConstructionScanDialog(parent, can_act, "Hero")
         assert {key: b.IsEnabled() for key, b in d.buttons.items()} == enabled
-        assert d.where.IsEnabled() == can_act
+        assert [box.IsEnabled() for box in d.where.values()] == [can_act] * 3
         d.Destroy()
     finally:
         parent.Destroy()
@@ -223,7 +277,7 @@ def test_the_scanner_window_is_told_whether_it_may_scan(monkeypatch: pytest.Monk
     told: list[bool] = []
 
     class Dialog:
-        kind = "announcement"
+        kinds = "announcement"
 
         def __init__(self, _parent: Any, may: bool, character: str | None) -> None:
             told.append(may)
@@ -258,7 +312,8 @@ def test_a_scan_publishes_when_it_finishes_only_when_ticked(app: Any, monkeypatc
 
         def ShowModal(self) -> int:
             self.publish_after.SetValue(after)
-            self.where.SetSelection(1)                    # Broadcast
+            self.where["announcement"].SetValue(False)
+            self.where["broadcast"].SetValue(True)
             self.on_scan(wx.CommandEvent())
             return chores_gui.SCAN_CONSTRUCTIONS
 
@@ -272,22 +327,82 @@ def test_a_scan_publishes_when_it_finishes_only_when_ticked(app: Any, monkeypatc
     assert f.errands == [want]
 
 
+def scanner(app: Any, monkeypatch: pytest.MonkeyPatch, said: list[str], ended: list[int]) -> tuple[Any, Any]:
+    """The window on a report with a camp and a highland, its message boxes answered Yes and kept."""
+    rows = [["Level 5 Supply Camp", 20.0], ["highland 80 turret", 95.0]]
+    monkeypatch.setattr(chores_gui.constructionscan, "load", lambda: {"by": "Hero", "by_key": "Hero", "rows": rows})
+
+    def box(text: str, *_args: Any) -> int:
+        said.append(text)
+        return wx.YES
+    monkeypatch.setattr(chores_gui.wx, "MessageBox", box)
+    parent = wx.Frame(None)
+    d = chores_gui.ConstructionScanDialog(parent, True, "Hero")
+    monkeypatch.setattr(d, "EndModal", ended.append)
+    return parent, d
+
+
+def test_publish_with_nothing_ticked_says_so_and_sends_nothing(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    said: list[str] = []
+    ended: list[int] = []
+    parent, d = scanner(app, monkeypatch, said, ended)
+    try:
+        d.where["announcement"].SetValue(False)
+        d.on_publish(wx.CommandEvent())
+        assert ended == [] and len(said) == 1 and "Tick at least one" in said[0]
+        d.publish_after.SetValue(True)          # a scan still runs, told that it publishes nothing
+        d.on_scan(wx.CommandEvent())
+        assert "publishes nothing" in said[1] and d.scan_command() == "construction_scan"
+        assert ended == [chores_gui.SCAN_CONSTRUCTIONS]
+    finally:
+        d.Destroy()
+        parent.Destroy()
+
+
+def test_the_confirmation_names_everything_that_will_go_out(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    said: list[str] = []
+    ended: list[int] = []
+    parent, d = scanner(app, monkeypatch, said, ended)
+    try:
+        for box in d.where.values():
+            box.SetValue(True)
+        d.per_line.SetValue(True)
+        d.highlands.SetValue(True)
+        d.on_highlands(wx.CommandEvent())
+        assert d.text.GetValue().splitlines()[1].startswith("highland 80")
+        d.publish_after.SetValue(True)
+        assert d.scan_command() == "construction_scan then=announcement,broadcast,system"
+        d.on_publish(wx.CommandEvent())
+        assert d.kinds == "announcement,broadcast,system" and ended == [chores_gui.PUBLISH_REPORT]
+        assert "as: gang announcement, broadcast, system message?" in said[0]
+        assert "highland 80: turret 95.0%\nLevel 5 Supply Camp 20.0%" in said[0]      # the announcement
+        assert "highland 80 turret 95.0%; Level 5 Supply Camp 20.0%" in said[0]        # the one line
+        assert d.report_text().splitlines()[1] == "highland 80: turret 95.0%"          # Copy
+    finally:
+        d.Destroy()
+        parent.Destroy()
+
+
 def test_the_scanner_window_keeps_its_new_ticks(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(chores_gui.constructionscan, "load", lambda: None)
     parent = wx.Frame(None)
     try:
         d = chores_gui.ConstructionScanDialog(parent, True)
-        assert not d.taken.GetValue() and not d.publish_after.GetValue() and not d.long.GetValue()
+        assert not d.taken.GetValue() and not d.publish_after.GetValue() and not d.highlands.GetValue()
+        assert d.ticked() == ["announcement"]
         d.taken.SetValue(True)
         d.on_taken(wx.CommandEvent())
         d.publish_after.SetValue(True)
         d.on_publish_after(wx.CommandEvent())
-        d.long.SetValue(True)
-        d.on_long(wx.CommandEvent())
+        d.highlands.SetValue(True)
+        d.on_highlands(wx.CommandEvent())
+        d.where["system"].SetValue(True)
+        d.where["announcement"].SetValue(False)
+        d.on_where(wx.CommandEvent())
         d.Destroy()
         again = chores_gui.ConstructionScanDialog(parent, False)
         assert again.taken.GetValue() and again.publish_after.GetValue() and not again.publish_after.IsEnabled()
-        assert again.long.GetValue()
+        assert again.highlands.GetValue() and again.ticked() == ["system"]
         again.Destroy()
     finally:
         parent.Destroy()

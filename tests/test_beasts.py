@@ -320,7 +320,7 @@ def test_press_waits_out_the_gap(monkeypatch: pytest.MonkeyPatch) -> None:
     b.last_beast_change = clock.now                          # a change just happened
     rows = beasts.owned(as_bot(b))
     assert beasts._press(as_bot(b), rows, rows[0]) is True
-    assert any(s == pytest.approx(beasts.GAP) for s in b.sleeps)
+    assert sum(b.sleeps[:13]) == pytest.approx(beasts.GAP)       # waited in half-second steps
     assert b.last_beast_change == clock.now
 
 
@@ -383,7 +383,23 @@ def test_on_foot_after_a_fight_says_why_once(monkeypatch: pytest.MonkeyPatch) ->
     beasts.ensure(as_bot(b), beasts.TRAVEL)
     beasts.ensure(as_bot(b), beasts.TRAVEL)
     said = [line for line in b.lines if line.startswith("on foot")]
-    assert len(said) == 1 and "15 s" in said[0]
+    assert len(said) == 1 and "3 s" in said[0]
+
+
+@pytest.mark.parametrize("since,rides", [(7.9, False), (8.0, True)])
+def test_a_beast_goes_on_eight_seconds_after_a_fight(monkeypatch: pytest.MonkeyPatch, since: float,
+                                                     rides: bool) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    for crossing in (False, True):               # a trip, then poisoned ground (ride_any)
+        b = Bot([row(1, "Swift", "swift", speed=5.0)])
+        b.last_combat = clock.now - since
+        if crossing:
+            beasts.ride_any(as_bot(b))
+        else:
+            beasts.ensure(as_bot(b), beasts.TRAVEL)
+        assert b.a.rows[0]["active"] is rides
+        assert not b.beasts_refused              # waiting out the fight is no refusal
 
 
 def test_on_foot_says_the_games_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -476,3 +492,77 @@ def test_ride_any_waits_out_the_fight_and_says_no_without_a_beast(monkeypatch: p
     b.last_combat = clock.now - 5
     assert beasts.ride_any(as_bot(b)) is False and b.keys == []
     assert beasts.ride_any(as_bot(Bot([]))) is False
+
+
+# ---------------------------------------------------------------- the points key while walking
+@pytest.mark.parametrize("rows,asked", [
+    ([row(1, "Wolf", "fierce")], False),                               # no Swift beast: on foot all the way
+    ([row(1, "Horse", "swift", free=True)], False),                    # costs nothing
+    ([row(1, "Horse", "swift", free=True), row(2, "Fast", "swift")], True),   # one that costs could go on
+    ([row(1, "Wolf", "fierce", active=True)], True),                   # worn for a zone: it costs
+    ([], True),                                                        # unreadable list
+])
+def test_keep_riding_asks_for_the_power_only_when_it_can_matter(
+        monkeypatch: pytest.MonkeyPatch, rows: list[dict[str, Any]], asked: bool) -> None:
+    monkeypatch.setattr(CLOCK, "time", Clock())
+    monkeypatch.setattr(beasts, "known", stand_in(beasts.known, lambda: {}))
+    b = Bot([dict(r) for r in rows])
+    b.p["points_key"] = "t"
+    beasts.keep_riding(as_bot(b))
+    assert ("t" in b.keys) is asked
+
+
+@pytest.mark.parametrize("taken_at", [1, 4, None])
+def test_a_press_not_taken_is_made_again_every_two_seconds(monkeypatch: pytest.MonkeyPatch,
+                                                           taken_at: int | None) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+    pressed: list[float] = []
+
+    class Slow(Bot):
+        def key(self, k: str, ms: int | None = None) -> None:
+            pressed.append(clock())
+            self.a.accept = taken_at is not None and len(pressed) >= taken_at
+            super().key(k, ms)
+
+        def sleep(self, s: float) -> None:
+            clock.sleep(s)
+
+    b = Slow([row(1, "Fast", "swift")])
+    start = clock()
+    assert beasts._press(as_bot(b), list(b.a.rows), b.a.rows[0].copy()) == (taken_at is not None)
+    count = taken_at or beasts.TRIES
+    assert len(pressed) == count
+    assert [round(t - start, 1) for t in pressed] == [2.0 * i for i in range(count)]
+    # only a change that was made starts the server's delay
+    assert (b.last_beast_change == 0.0) == (taken_at is None)
+
+
+def test_a_change_that_shows_late_is_not_undone_by_the_next_press(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    monkeypatch.setattr(CLOCK, "time", clock)
+
+    class Late(Bot):
+        def key(self, k: str, ms: int | None = None) -> None:
+            self.keys.append(k)
+
+        def sleep(self, s: float) -> None:
+            clock.sleep(s)
+
+        def panel_cursor(self, panel: int, index: int, size: int) -> bool:
+            if self.keys:
+                self.a.rows[0]["active"] = True      # the first press shows only now
+            return True
+
+    b = Late([row(1, "Fast", "swift")])
+    real = b.a.json
+
+    def late(line: str) -> Any:
+        if b.keys and clock() - started >= beasts.PRESS_WATCH + 0.1:
+            b.a.rows[0]["active"] = True
+        return real(line)
+
+    started = clock()
+    b.a.json = late
+    assert beasts._press(as_bot(b), list(b.a.rows), b.a.rows[0].copy())
+    assert len(b.keys) <= 2 and b.a.rows[0]["active"] is True

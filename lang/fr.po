@@ -383,6 +383,9 @@ msgstr "Niveau de gemme le plus &haut à casser :"
 msgid "&Highland number:"
 msgstr "Numéro du &highland :"
 
+msgid "&Highlands first"
+msgstr "Les highlands d'&abord"
+
 msgid "&History"
 msgstr "&Historique"
 
@@ -1033,6 +1036,9 @@ msgstr ""
 msgid "1 chest opened"
 msgstr "1 coffre ouvert"
 
+msgid "1 entry"
+msgstr "1 entrée"
+
 msgid "1 game, bot running"
 msgstr "1 jeu, bot en cours"
 
@@ -1066,12 +1072,17 @@ msgid "; these keys hold a skill that is also on another key: {keys}"
 msgstr ""
 "; ces touches portent un sort qui est aussi sur une autre touche : {keys}"
 
-msgid "A bot is running. Stop every running bot, then use Install or Remove."
-msgstr ""
-"Un bot tourne. Arrêtez tous les bots en cours, puis utilisez Installer ou Retirer."
-
 msgid "A bot is running. Stop it and quit?"
 msgstr "Un bot est en cours. L'arrêter et quitter ?"
+
+msgid ""
+"A bot, a character chain or a transfer is going (or a run is waiting to carry on). The update has to stop it first.\n"
+"\n"
+"Stop everything and update?"
+msgstr ""
+"Un bot, une chaîne de personnages ou un transfert est en cours (ou une partie attend de reprendre). La mise à jour doit d'abord les arrêter.\n"
+"\n"
+"Tout arrêter et mettre à jour ?"
 
 msgid "A character chain is already going."
 msgstr "Une chaîne de personnages est déjà en cours."
@@ -1582,8 +1593,8 @@ msgstr "Casse {n} {item}."
 msgid "Bring the selected game to the &front"
 msgstr "Mettre le jeu sélectionné au premier pla&n"
 
-msgid "Broadcast (with a sound)"
-msgstr "Diffusion (avec un son)"
+msgid "Broa&dcast (with a sound)"
+msgstr "&Diffusion (avec un son)"
 
 msgid "Browse a category"
 msgstr "Parcourir une catégorie"
@@ -2208,6 +2219,11 @@ msgstr "Impossible d'éteindre l'ordinateur : {err}"
 msgid "Couldn't start the game: {err}"
 msgstr "Impossible de lancer le jeu : {err}"
 
+msgid ""
+"Couldn't stop the bots, so the update didn't start. Stop them, then update."
+msgstr ""
+"Impossible d'arrêter les bots, la mise à jour n'a pas démarré. Arrêtez-les, puis mettez à jour."
+
 msgid "Couldn't work out a route: {err}"
 msgstr "Impossible de calculer un itinéraire : {err}"
 
@@ -2285,6 +2301,15 @@ msgstr "Dégâts infligés : {dmg} ({hits} coups, {misses} ratés)"
 
 msgid "Damage received: {dmg} ({hits} hits, {misses} misses)"
 msgstr "Dégâts reçus : {dmg} ({hits} coups, {misses} ratés)"
+
+msgid "Danger zones and Polson Wetland"
+msgstr "Zones dangereuses et Polson Wetland"
+
+msgid "Danger zones: {entries}, {time} inside"
+msgstr "Zones dangereuses : {entries}, {time} à l'intérieur"
+
+msgid "Danger zones: {entries}, {time} inside, {left}"
+msgstr "Zones dangereuses : {entries}, {time} à l'intérieur, {left}"
 
 msgid "Date: write it as year-month-day, for example 2026-11-05"
 msgstr "Date : écrivez-la au format année-mois-jour, par exemple 2026-11-05"
@@ -2669,6 +2694,11 @@ msgstr "Exporter le plan"
 msgid "Falling"
 msgstr "Descendant"
 
+msgid ""
+"Farm inside poison, lava and fire &zones when protected (farming uses your fight fusion beast, never a Swift; for Poison Swamp the Poison Immunity talent is enough; Walk to may then go into them too)"
+msgstr ""
+"Farmer dans les &zones de poison, de lave et de feu quand on est protégé (le farm utilise votre fusion beast de combat, jamais une Swift ; au Poison Swamp le talent Poison Immunity suffit ; Aller à peut alors y entrer aussi)"
+
 msgid "Farming"
 msgstr "Farming"
 
@@ -2845,8 +2875,8 @@ msgstr "Son des jeux rétabli."
 msgid "Gang"
 msgstr "Gang"
 
-msgid "Gang announcement"
-msgstr "Annonce du gang"
+msgid "Gang &announcement"
+msgstr "A&nnonce du gang"
 
 msgid "Gang mode"
 msgstr "Mode gang"
@@ -2957,6 +2987,14 @@ msgstr "C&ontinuer"
 msgid "Go anyway"
 msgstr "Partir quand même"
 
+msgid "Go back into a zone when fusion power is back to:"
+msgstr "Retourner dans une zone quand la puissance de fusion est remontée à :"
+
+msgid ""
+"Go back value raised to {n}: it must be at least 10 above the leave value"
+msgstr ""
+"Valeur de retour relevée à {n} : elle doit dépasser d'au moins 10 la valeur de sortie"
+
 msgid "Go round them in turn until the plan stops"
 msgstr "Les parcourir tour à tour jusqu'à l'arrêt du plan"
 
@@ -2986,6 +3024,9 @@ msgstr ""
 
 msgid "Goes through the spots once."
 msgstr "Parcourt les lieux une fois."
+
+msgid "Going back to where farming started, to the edge of {zone}."
+msgstr "Retour au lieu où le farming a commencé, jusqu'au bord de {zone}."
 
 msgid "Going back to where farming started."
 msgstr "Retour au lieu où le farming a commencé."
@@ -3019,6 +3060,9 @@ msgstr "HP"
 
 msgid "HP and MP are read with the key again: {why}"
 msgstr "HP et MP de nouveau lus avec la touche : {why}"
+
+msgid "HP is low: leaving {zone}"
+msgstr "PV bas : on sort de {zone}"
 
 msgid "HP isn't coming back while resting ({pct}%) - fighting on"
 msgstr "les HP ne remontent pas au repos ({pct} %) - le combat continue"
@@ -3174,6 +3218,9 @@ msgstr "Pr&imes de chasse"
 
 msgid "Hunting bounties"
 msgstr "Primes de chasse"
+
+msgid "I can't come any closer: you are in {zone}."
+msgstr "Je ne peux pas venir plus près : vous êtes dans {zone}."
 
 msgid ""
 "I can't see you. Press E in the game, copy it with Shift+C and send: come <what you copied>"
@@ -3345,6 +3392,11 @@ msgstr ""
 
 msgid "Installed. Start Mist World: it loads the agent as it starts."
 msgstr "Installé. Lancez Mist World : il charge l'agent au démarrage."
+
+msgid ""
+"Installed. The open games load the agent only when they start again, and a bot is running, so no game is closed. Stop the bot, then close and start Mist World yourself."
+msgstr ""
+"Installé. Les jeux ouverts ne chargent l'agent qu'au prochain démarrage, et un bot tourne : aucun jeu n'est fermé. Arrêtez le bot, puis fermez et relancez Mist World vous-même."
 
 msgid ""
 "Installed. The open games load the agent only when they start again.\n"
@@ -3551,6 +3603,10 @@ msgstr "Mener une équipe"
 
 msgid "Leads to: {maps}"
 msgstr "Mène à : {maps}"
+
+msgid "Leave a zone when fusion power drops to (under 10, at your own risk):"
+msgstr ""
+"Sortir d'une zone quand la puissance de fusion descend à (sous 10, à vos risques et périls) :"
 
 msgid "Leave as it is"
 msgstr "Laisser tel quel"
@@ -4213,6 +4269,9 @@ msgid "No way found from {map} - travel part of the way yourself first."
 msgstr ""
 "Aucun chemin trouvé depuis {map} - faites d'abord vous-même une partie du trajet."
 
+msgid "No way of publishing is ticked, so this scan publishes nothing."
+msgstr "Aucune façon de publier n'est cochée : ce scan ne publiera rien."
+
 msgid ""
 "No {what} potion on your hotkeys. Put one on a hotkey and scan, or choose one from the bag."
 msgstr ""
@@ -4754,8 +4813,8 @@ msgid ""
 msgstr ""
 "Mettre la récolte au &Storehouse au lieu de la vendre (pour la vendre au marché plus tard)"
 
-msgid "Publish &as:"
-msgstr "Publier &comme :"
+msgid "Publish as"
+msgstr "Publier sous forme de"
 
 msgid "Publish when the scan &finishes, without asking"
 msgstr "Publier à la &fin du scan, sans demander"
@@ -5132,6 +5191,9 @@ msgstr "Ranger les objets main&tenant"
 msgid "S&tore:"
 msgstr "S&tocker :"
 
+msgid "S&ystem message"
+msgstr "Message &système"
+
 msgid "STOPPED: {why}"
 msgstr "ARRÊTÉ : {why}"
 
@@ -5325,9 +5387,6 @@ msgstr ""
 
 msgid "Send respawn crystal, respawn map or respawn city."
 msgstr "Envoyez respawn crystal, respawn map ou respawn city."
-
-msgid "Send the &whole report, up to 1000 characters"
-msgstr "Envoyer le rapport &entier, jusqu'à 1000 caractères"
 
 msgid ""
 "Send this to the whole gang as: {where}?\n"
@@ -5738,9 +5797,6 @@ msgstr "Arrêter d'acheter"
 msgid "Stop every day"
 msgstr "Arrêt quotidien"
 
-msgid "Stop every running bot first, then update."
-msgstr "Arrêtez d'abord tous les bots en cours, puis faites la mise à jour."
-
 msgid "Stop if broken gear can't be repaired"
 msgstr "Arrêter si l'équipement cassé ne peut pas être réparé"
 
@@ -5842,9 +5898,6 @@ msgstr "Provisions"
 
 msgid "Supplies: {added} put in, {same} already there"
 msgstr "Ravitaillement : {added} ajoutés, {same} déjà présents"
-
-msgid "System message"
-msgstr "Message système"
 
 msgid "T&hursday"
 msgstr "&jeudi"
@@ -6164,6 +6217,11 @@ msgstr ""
 msgid "The bot stops buying before it would spend more than {cap}."
 msgstr "Le bot arrête d'acheter avant de dépenser plus de {cap}."
 
+msgid ""
+"The bots didn't stop within {s} seconds, so the update didn't start. Stop them, then update."
+msgstr ""
+"Les bots ne se sont pas arrêtés en {s} secondes, la mise à jour n'a pas démarré. Arrêtez-les, puis mettez à jour."
+
 msgid "The cave (a character goes into one cave a game day)"
 msgstr "La grotte (un personnage entre dans une grotte par jour du jeu)"
 
@@ -6222,6 +6280,9 @@ msgid "The character chain stopped: logging out didn't work ({why})"
 msgstr ""
 "La chaîne de personnages s'est arrêtée : la déconnexion n'a pas marché ({why})"
 
+msgid "The character chain stopped: {why}"
+msgstr "La chaîne de personnages s'est arrêtée : {why}"
+
 msgid ""
 "The character in the game now is {name}, not {window}. This route is {name}'s, with {name}'s settings, bag and teleport skill; Go won't start anything until {window} is back in the game."
 msgstr ""
@@ -6273,6 +6334,12 @@ msgid ""
 msgstr ""
 "Le délai s'écoule avant la prochaine action activée. Zéro la lance immédiatement ; la dernière action n'a pas de délai."
 
+msgid "The description of the update has no signature file."
+msgstr "La description de la mise à jour n'a pas de fichier de signature."
+
+msgid "The downloaded update is not the file that was signed."
+msgstr "La mise à jour téléchargée n'est pas le fichier qui a été signé."
+
 msgid ""
 "The east edge must be greater than the west edge, and the south edge greater than the north edge."
 msgstr ""
@@ -6291,6 +6358,10 @@ msgstr ""
 msgid "The fighting settings are back to their defaults. Save to keep them."
 msgstr ""
 "Les réglages de combat sont revenus à leurs valeurs par défaut. Enregistrer pour les garder."
+
+msgid "The files of the update's signature couldn't be downloaded."
+msgstr ""
+"Les fichiers de signature de la mise à jour n'ont pas pu être téléchargés."
 
 msgid "The game didn't confirm {skill}."
 msgstr "Le jeu n'a pas confirmé {skill}."
@@ -6493,6 +6564,9 @@ msgstr ""
 msgid "The player's name, as the game writes it:"
 msgstr "Le nom du joueur, comme le jeu l'écrit :"
 
+msgid "The release holds more than one signature for this update."
+msgstr "La publication contient plus d'une signature pour cette mise à jour."
+
 msgid "The report couldn't be saved to {path}: {error}"
 msgstr "Impossible d'enregistrer le rapport dans {path} : {error}"
 
@@ -6572,6 +6646,26 @@ msgstr "Les réglages n'ont pas pu être enregistrés : {err}"
 msgid "The shards are worth about {total} arnebia at the last seen prices."
 msgstr "Les shards valent environ {total} arnebia aux derniers prix vus."
 
+msgid "The signed description is for another update."
+msgstr "La description signée concerne une autre mise à jour."
+
+msgid "The signed description of the update can't be read."
+msgstr "La description signée de la mise à jour est illisible."
+
+msgid ""
+"The signed description of the update has expired. It has to be published again."
+msgstr ""
+"La description signée de la mise à jour a expiré. Elle doit être publiée à nouveau."
+
+msgid ""
+"The signed description of the update is in a format this copy doesn't know."
+msgstr ""
+"La description signée de la mise à jour est dans un format que cette copie ne connaît pas."
+
+msgid "The signed update is older than one this copy has already seen."
+msgstr ""
+"La mise à jour signée est plus ancienne qu'une mise à jour déjà vue par cette copie."
+
 msgid "The sound list must be a list of sound entries."
 msgstr "La liste de sons doit être une liste d'entrées de sons."
 
@@ -6632,6 +6726,9 @@ msgid ""
 msgstr ""
 "Les deux persos doivent être sur le même compte : le Soul Storehouse n'est partagé qu'entre les persos d'un compte."
 
+msgid "The unpacked update doesn't match the files that were signed."
+msgstr "La mise à jour décompressée ne correspond pas aux fichiers signés."
+
 msgid ""
 "The update can't start now, a bot is still stopping or the update program stopped. Uncle Farmer stays open: close it again in a moment."
 msgstr ""
@@ -6647,6 +6744,16 @@ msgid ""
 "The update is being prepared: Uncle Farmer closes by itself in a moment."
 msgstr ""
 "La mise à jour est en préparation : Uncle Farmer va se fermer tout seul dans un instant."
+
+msgid "The update is signed with a key that isn't valid at this date."
+msgstr ""
+"La mise à jour est signée avec une clé qui n'est pas valable à cette date."
+
+msgid "The update is signed with a key that was withdrawn."
+msgstr "La mise à jour est signée avec une clé qui a été retirée."
+
+msgid "The update is signed with a key this copy doesn't know."
+msgstr "La mise à jour est signée avec une clé que cette copie ne connaît pas."
 
 msgid ""
 "The update reinstalls Uncle Farmer's agent, which the open games have loaded, so every Mist World window must close first.\n"
@@ -6666,6 +6773,12 @@ msgid ""
 msgstr ""
 "La mise à jour vers {v} n'a pas abouti : {why}\n"
 "Uncle Farmer {cur} fonctionne toujours. Les détails sont dans {log}."
+
+msgid "The update's signature could not be checked."
+msgstr "La signature de la mise à jour n'a pas pu être vérifiée."
+
+msgid "The update's signature is not valid."
+msgstr "La signature de la mise à jour n'est pas valide."
 
 msgid "The {kind} {old} is now called {new}."
 msgstr "Le {kind} {old} s'appelle maintenant {new}."
@@ -6696,6 +6809,13 @@ msgstr "Il n'y a pas encore de {kind} à choisir."
 
 msgid "There's no plan to run."
 msgstr "Il n'y a aucun plan à lancer."
+
+msgid ""
+"These keys were empty and are back to their defaults:\n"
+"{items}"
+msgstr ""
+"Ces touches étaient vides et sont revenues à leur valeur par défaut :\n"
+"{items}"
 
 msgid "These runs didn't finish:"
 msgstr "Ces parties ne sont pas allées jusqu'au bout :"
@@ -6762,6 +6882,11 @@ msgid "This copy runs from its source code: update it with git pull."
 msgstr ""
 "Cette copie tourne depuis son code source : mettez-la à jour avec git pull."
 
+msgid ""
+"This file doesn't contain every choice: all the others go back to their default values."
+msgstr ""
+"Ce fichier ne contient pas tous les choix : tous les autres reviennent à leurs valeurs par défaut."
+
 msgid "This game"
 msgstr "Ce jeu"
 
@@ -6805,6 +6930,9 @@ msgstr "Cette partie :"
 msgid "This run: {r}"
 msgstr "Cette partie : {r}"
 
+msgid "This update has no signature."
+msgstr "Cette mise à jour n'a pas de signature."
+
 msgid "Throw awa&y:"
 msgstr "&Jeter :"
 
@@ -6844,6 +6972,11 @@ msgstr "Cochez au moins un objet, ou tapez son nom."
 
 msgid "Tick at least one thing to copy."
 msgstr "Cocher au moins une chose à copier."
+
+msgid ""
+"Tick at least one way of publishing: gang announcement, broadcast or system message."
+msgstr ""
+"Cochez au moins une façon de publier : annonce du gang, diffusion ou message système."
 
 msgid "Tick the lots to buy in Results first (Space)."
 msgstr "Cochez d'abord les lots à acheter dans Résultats (Espace)."
@@ -7050,13 +7183,6 @@ msgstr ""
 "Réglages de personnage et profils Uncle Farmer (*.unclefarmer-profile.json;*.json)|*.unclefarmer-profile.json;*.json|"
 
 msgid ""
-"Uncle Farmer could not restart by itself after an update: {why}\n"
-"The details are in {log}."
-msgstr ""
-"Uncle Farmer n'a pas pu redémarrer tout seul après une mise à jour : {why}\n"
-"Les détails sont dans {log}."
-
-msgid ""
 "Uncle Farmer couldn't start: {error}\n"
 "\n"
 "The details are in {log}"
@@ -7137,6 +7263,13 @@ msgid ""
 "Uncle Farmer's keyboard shortcuts. One line an action: action = keys = where."
 msgstr ""
 "Raccourcis clavier d'Uncle Farmer. Une ligne par action : action = touches = où."
+
+msgid ""
+"Uncle Farmer's update helper reported a problem: {why}\n"
+"The details are in {log}."
+msgstr ""
+"L'assistant de mise à jour d'Uncle Farmer a signalé un problème : {why}\n"
+"Les détails sont dans {log}."
 
 msgid "Unit price"
 msgstr "Prix unitaire"
@@ -7330,6 +7463,9 @@ msgstr ""
 
 msgid "Wander at random"
 msgstr "Errer au hasard"
+
+msgid "Warning about the update: {why}"
+msgstr "Avertissement sur la mise à jour : {why}"
 
 msgid "Warnings and errors"
 msgstr "Avertissements et erreurs"
@@ -7621,6 +7757,9 @@ msgstr "Vos tourelles"
 msgid "Zip files"
 msgstr "Fichiers zip"
 
+msgid "a big hit no monster cast, close to {zone} - moving away from it"
+msgstr "gros dégâts sans attaque d'un monstre, près de {zone} : on s'en éloigne"
+
 msgid "a chat line"
 msgstr "une ligne de chat"
 
@@ -7845,8 +7984,10 @@ msgstr "au garde le plus proche"
 msgid "at the nearest village (you respawn next to its guards)"
 msgstr "au village le plus proche (réapparition à côté de ses gardes)"
 
-msgid "at what price at most? write max=<gold coins a unit>"
-msgstr "à quel prix au plus ? écrivez max=<pièces d'or l'unité>"
+msgid ""
+"at what price at most? write max=<gold coins a unit>, or max=0 for no limit"
+msgstr ""
+"à quel prix au maximum ? écrivez max=<pièces d'or l'unité>, ou max=0 pour aucune limite"
 
 msgid "at {time}"
 msgstr "à {time}"
@@ -7970,6 +8111,9 @@ msgstr "{n} {shard} achetés : l'arnebia disponible n'en paie pas plus"
 
 msgid "breaking gems"
 msgstr "casse des gemmes"
+
+msgid "broadcast"
+msgstr "diffusion"
 
 msgid "broke a piece down into {n} {crystal}"
 msgstr "un objet cassé en {n} {crystal}"
@@ -8194,6 +8338,9 @@ msgid "chests on {map} stay unopened longer now - looking for them again"
 msgstr ""
 "les coffres de {map} restent fermés plus longtemps maintenant - reprise des recherches"
 
+msgid "choose a Fierce fusion beast to fight in {zone}"
+msgstr "choisissez une fusion beast Fierce pour combattre dans {zone}"
+
 msgid "choose the officers first: Tools, Hunting bounties"
 msgstr "choisissez d'abord les officiers : Outils, Hunting bounties"
 
@@ -8261,6 +8408,14 @@ msgstr "rapport de construction publié"
 msgid "construction report published; {n} older reports of yours removed"
 msgstr "rapport de construction publié ; {n} de vos anciens rapports supprimés"
 
+msgid "construction report: {summary}"
+msgstr "rapport de construction : {summary}"
+
+msgid ""
+"construction scanner: every place that was read is at 100%, but {unread} couldn't be read, so nothing is published"
+msgstr ""
+"scanner de construction : tous les lieux lus sont à 100 %, mais {unread} n'ont pas pu être lus, donc rien n'est publié"
+
 msgid "construction scanner: everything is at 100%, nothing published"
 msgstr "Construction scanner : tout est à 100 %, rien de publié"
 
@@ -8275,6 +8430,11 @@ msgstr ""
 "Construction scanner : seule une annonce du gang garde les retours à la ligne, le texte part donc sur une seule ligne"
 
 msgid ""
+"construction scanner: scanned; the Action menu didn't open, so nothing was sent"
+msgstr ""
+"Construction scanner : lecture faite ; le menu d'action ne s'est pas ouvert, rien n'a donc été envoyé"
+
+msgid ""
 "construction scanner: scanned; this character can't publish (it takes a gang elder's rights), so nothing was sent"
 msgstr ""
 "scanner de constructions : scan fait ; ce personnage ne peut pas publier (il faut les droits d'un ancien du gang), rien n'a été envoyé"
@@ -8283,6 +8443,11 @@ msgid ""
 "construction scanner: the game's agent is too old for line breaks, so this goes out as one line; restart Mist World so it loads the new one"
 msgstr ""
 "Construction scanner : l'agent du jeu est trop ancien pour les retours à la ligne, le texte part donc sur une seule ligne ; redémarrez Mist World pour charger le nouveau"
+
+msgid ""
+"construction scanner: {n} places read, {open} under 100%, {unread} couldn't be read; open Tools, Construction scanner to read the report"
+msgstr ""
+"scanner de construction : {n} lieux lus, {open} sous les 100 %, {unread} illisibles ; ouvrez Tools, Construction scanner pour lire le rapport"
 
 msgid ""
 "construction scanner: {n} places read, {open} under 100%; open Tools, Construction scanner to read the report"
@@ -8373,6 +8538,20 @@ msgstr ""
 
 msgid "couldn't get into the secret room"
 msgstr "impossible d'entrer dans la salle secrète"
+
+msgid "couldn't get out of {zone}"
+msgstr "impossible de sortir de {zone}"
+
+msgid "couldn't get out of {zone} - please take over"
+msgstr "impossible de sortir de {zone} : prenez la main"
+
+msgid ""
+"couldn't get out of {zone} - please take over (the hearthstone was not used because \"{box}\" is unticked)"
+msgstr ""
+"impossible de sortir de {zone} : prenez la main (la hearthstone n'a pas été utilisée car « {box} » est décoché)"
+
+msgid "couldn't get out of {zone}: using the hearthstone"
+msgstr "impossible de sortir de {zone} : on utilise la hearthstone"
 
 msgid "couldn't get there - going to the nearest map without monsters"
 msgstr ""
@@ -8640,6 +8819,12 @@ msgstr "deposit equipment"
 msgid "died and came back outside {map}"
 msgstr "mort et réapparition hors de {map}"
 
+msgid "died in {map}: coming back in the city, the whole map is poisoned"
+msgstr "mort dans {map} : retour en ville, toute la carte est empoisonnée"
+
+msgid "died in {zone}: not coming back on the spot"
+msgstr "mort dans {zone} : pas de réapparition sur place"
+
 msgid ""
 "died on the way to the talent master - farming with the talents as they are"
 msgstr ""
@@ -8774,6 +8959,12 @@ msgstr "farm ne connaît pas '{opt}'. Options possibles : {opts}"
 msgid "farmed {time}"
 msgstr "farming {time}"
 
+msgid "farming inside zones is off in the character's settings"
+msgstr "le farm dans les zones est désactivé dans les réglages du personnage"
+
+msgid "farming inside zones is off: leaving {zone}"
+msgstr "le farm dans les zones est désactivé : on sort de {zone}"
+
 msgid "farming is over"
 msgstr "farming terminé"
 
@@ -8898,8 +9089,38 @@ msgstr "fusionner {n} {potion}"
 msgid "fused {k} {src} into {n} {potion}"
 msgstr "{k} {src} fusionnés en {n} {potion}"
 
+msgid "fusion beast cooling down: waiting before going into {zone}"
+msgstr "la bête de fusion recharge : on attend avant d'entrer dans {zone}"
+
+msgid "fusion power can't be read"
+msgstr "puissance de fusion illisible"
+
+msgid ""
+"fusion power can't be read (the game's agent is too old: update it) - staying out of the zones"
+msgstr ""
+"puissance de fusion illisible (l'agent du jeu est trop ancien : mettez-le à jour) - on reste hors des zones"
+
+msgid "fusion power can't be read - staying out of the zones"
+msgstr "puissance de fusion illisible - on reste hors des zones"
+
+msgid "fusion power can't be read - staying out of {zone}"
+msgstr "puissance de fusion illisible - on n'entre pas dans {zone}"
+
+msgid "fusion power can't be read: leaving {zone}"
+msgstr "puissance de fusion illisible : on sort de {zone}"
+
 msgid "fusion power {n} - on foot until it is back to {back}"
 msgstr "puissance de fusion {n} - à pied jusqu'à son retour à {back}"
+
+msgid "fusion power {n} isn't over the leave line {line}"
+msgstr ""
+"la puissance de fusion ({n}) n'est pas au-dessus du seuil de sortie ({line})"
+
+msgid "fusion power {n}: leaving {zone}"
+msgstr "puissance de fusion {n} : on sort de {zone}"
+
+msgid "fusion power {n}: waiting for {back} before going into {zone}"
+msgstr "puissance de fusion {n} : on attend {back} avant d'entrer dans {zone}"
 
 msgid "game"
 msgstr "jeu"
@@ -8914,6 +9135,9 @@ msgid ""
 "games works in Uncle Farmer's windows and in the games' windows, and nowhere else: in any other program the key does what it always did."
 msgstr ""
 "games fonctionne dans les fenêtres d'Uncle Farmer et dans celles des jeux, et nulle part ailleurs : dans tout autre programme, la touche fait ce qu'elle a toujours fait."
+
+msgid "gang announcement"
+msgstr "annonce du gang"
 
 msgid "gang construction"
 msgstr "construction du gang"
@@ -8981,6 +9205,9 @@ msgstr "retour avec la hearthstone"
 
 msgid "going into the dungeons without a pet (Tools, Dungeons)"
 msgstr "entrée dans les donjons sans familier (Outils, Donjons)"
+
+msgid "going into {zone} on foot: no fusion beast would go on"
+msgstr "on entre à pied dans {zone} : aucune bête de fusion n'a pu être mise"
 
 msgid "going on"
 msgstr "reprise"
@@ -9119,6 +9346,9 @@ msgstr "primes de chasse : {list}"
 msgid "in Uncle Farmer and in the games only"
 msgstr "dans Uncle Farmer et dans les jeux seulement"
 
+msgid "in a danger zone, out of reach from safe ground"
+msgstr "dans une zone dangereuse, hors de portée depuis le sol sûr"
+
 msgid "in a no-go circle of this farming spot"
 msgstr "dans un cercle interdit de ce spot de farming"
 
@@ -9168,6 +9398,9 @@ msgid ""
 msgstr ""
 "dans {map} : je ne sors pas du donjon moi-même (la visite du jour serait perdue) - je le farme jusqu'à ce que le jeu me fasse sortir, puis direction {dest}"
 
+msgid "in {map}: the fusion beast comes off in about {n} minutes"
+msgstr "dans {map} : la fusion beast tombera dans environ {n} minutes"
+
 msgid "in {room}; practice time left: {m} minutes"
 msgstr "dans {room} ; temps d'entraînement restant : {m} minutes"
 
@@ -9176,6 +9409,22 @@ msgstr "dans {where}"
 
 msgid "in {who}'s game"
 msgstr "dans le jeu de {who}"
+
+msgid "in {zone} - leaving it"
+msgstr "dans {zone} : on en sort"
+
+msgid ""
+"in {zone} at {x},{y} on {beast}: it comes off in about {n} minutes - leave before then, nothing watches once Walk to has ended"
+msgstr ""
+"dans {zone} en {x},{y} sur {beast} : elle tombera dans environ {n} minutes - sortez avant, plus rien ne surveille une fois « Aller à » terminé"
+
+msgid ""
+"in {zone} at {x},{y}, protected by {what}: leave it yourself, nothing watches once Walk to has ended"
+msgstr ""
+"dans {zone} en {x},{y}, protégé par {what} : à vous d'en sortir, plus rien ne surveille une fois « Aller à » terminé"
+
+msgid "in {zone}, protected by {what}"
+msgstr "dans {zone}, protégé par {what}"
 
 msgid "it didn't start"
 msgstr "la partie n'a pas démarré"
@@ -9210,6 +9459,9 @@ msgstr "sa journée Autopilot"
 
 msgid "its game is busy with {what}"
 msgstr "son jeu est occupé par {what}"
+
+msgid "its ground poisons everywhere - only with Poison Immunity"
+msgstr "son sol empoisonne partout - seulement avec Poison Immunity"
 
 msgid "its items aren't the verified ones (the game may have changed it)"
 msgstr "ses lignes ne sont pas celles vérifiées (le jeu l'a peut-être changé)"
@@ -9295,6 +9547,9 @@ msgstr "tous les {name} d'ici sont laissés - impossible de les attaquer"
 msgid "leaving out the {npc} on {map} and planning again"
 msgstr "{npc} de {map} écarté, nouveau calcul du trajet"
 
+msgid "leaving {map} before getting off the fusion beast"
+msgstr "on sort de {map} avant de descendre de la fusion beast"
+
 msgid "leaving {map} first, to find the nearest from outside"
 msgstr "sortie de {map} d'abord, pour trouver le plus proche depuis l'extérieur"
 
@@ -9311,6 +9566,9 @@ msgstr "{skill} écarté de ce trajet, nouveau calcul"
 msgid "left alone for now (took no damage, couldn't be reached or selected)"
 msgstr ""
 "laissés pour l'instant (aucun dégât, impossibles à atteindre ou à sélectionner)"
+
+msgid "left once for low fusion power"
+msgstr "une sortie faute de puissance de fusion"
 
 msgid "left out by the only-fight / never-fight names"
 msgstr "exclus par les noms à combattre seulement / à ne jamais combattre"
@@ -9338,6 +9596,9 @@ msgstr "sorti de {map} (mort ou déplacé ?) - retour"
 
 msgid "left {map} while looking for the {name} circle"
 msgstr "sorti de {map} en cherchant le cercle {name}"
+
+msgid "left {n} times for low fusion power"
+msgstr "sorties faute de puissance de fusion : {n}"
 
 msgid "left {team}, which another player leads"
 msgstr "{team} quittée, menée par un autre joueur"
@@ -9672,6 +9933,9 @@ msgstr "aucune carte de farming ne convient au niveau {level}"
 msgid "no free rebirth left today"
 msgstr "plus de renaissance gratuite aujourd'hui"
 
+msgid "no fusion beast is on"
+msgstr "aucune fusion beast n'est active"
+
 msgid "no gang named {gang} in the turret's list - {entry} skipped"
 msgstr "aucun gang nommé {gang} dans la liste de la tourelle - {entry} passé"
 
@@ -9724,6 +9988,9 @@ msgstr "aucune ligne de menu comme « {want} »"
 
 msgid "no menu is open, nothing to choose"
 msgstr "aucun menu n'est ouvert, rien à choisir"
+
+msgid "no monster left in {zone}: leaving it"
+msgstr "plus de monstre dans {zone} : on en sort"
 
 msgid "no more lots on the list"
 msgstr "plus aucun lot dans la liste"
@@ -9850,9 +10117,6 @@ msgstr "pas de {card} dans le sac - le farming continue sans carte d'expérience
 msgid "no {item} in the storehouse"
 msgstr "pas de {item} au Storehouse"
 
-msgid "no {item} left - drinking {other} instead"
-msgstr "plus de {item} - {other} est bu à la place"
-
 msgid "no {kind} Enhance Crystal Shards to make crystals from"
 msgstr "aucun {kind} Enhance Crystal Shard pour fabriquer des cristaux"
 
@@ -9927,6 +10191,12 @@ msgid ""
 msgstr ""
 "pas de choix direct dans le menu ({why}) - déplacement vers la ligne avec les touches"
 
+msgid "not confirmed, check before sending it again: {kinds}"
+msgstr "non confirmé, vérifiez avant de le renvoyer : {kinds}"
+
+msgid "not enough HP to go into {zone} yet"
+msgstr "pas encore assez de PV pour entrer dans {zone}"
+
 msgid "not enough MP for {skill} ({mp} of {top}) - going another way"
 msgstr "pas assez de MP pour {skill} ({mp} sur {top}) - autre chemin"
 
@@ -9948,6 +10218,10 @@ msgstr ""
 msgid "not enough contribution for a Contribution Chest: {have} of {cost}"
 msgstr ""
 "pas assez de contribution pour un Contribution Chest : {have} sur {cost}"
+
+msgid "not enough fusion power ({n}) to cross {map} - waiting at the entrance"
+msgstr ""
+"pas assez de puissance de fusion ({n}) pour traverser {map} - on attend à l'entrée"
 
 msgid "not enough gold coins for {cost}"
 msgstr "pas assez de pièces d'or pour {cost}"
@@ -9996,6 +10270,11 @@ msgid ""
 msgstr ""
 "pas de farming sur {map} en attendant : aucun combat encore sur la carte de farm pour juger ses monstres"
 
+msgid ""
+"not farming {map}: its ground poisons everywhere and nothing protects us there - activate Poison Immunity, or choose a Fierce beast under Fight as fusion beast"
+msgstr ""
+"pas de farm sur {map} : son sol empoisonne partout et rien ne nous y protège - activez Poison Immunity, ou choisissez une fusion beast Fierce dans « Combattre en fusion beast »"
+
 msgid "not farming {map}: the interrupted run had already done it"
 msgstr "pas de farming sur {map} : la partie interrompue l'avait déjà fait"
 
@@ -10004,6 +10283,9 @@ msgstr "pas de farming sur {map} : {cond} est déjà vrai"
 
 msgid "not fed: {why}"
 msgstr "pas nourri : {why}"
+
+msgid "not going into {zone}: nothing protects us there"
+msgstr "on n'entre pas dans {zone} : rien ne nous y protège"
 
 msgid "not in sight"
 msgstr "hors de vue"
@@ -10041,6 +10323,9 @@ msgstr "pas de réapprovisionnement en {item} : {why}"
 
 msgid "not selling {item}: the Shard Market doesn't buy it"
 msgstr "{item} pas vendu : le Shard Market ne l'achète pas"
+
+msgid "not sent: {kinds}"
+msgstr "non envoyé : {kinds}"
 
 msgid "not set"
 msgstr "non défini"
@@ -10164,6 +10449,9 @@ msgstr "à pied : notre fusion beast Swift a expiré"
 msgid "on foot: the fusion beast list couldn't be read"
 msgstr "à pied : impossible de lire la liste des fusion beasts"
 
+msgid "on foot: the fusion power is kept for the danger zone"
+msgstr "à pied : la puissance de fusion est gardée pour la zone dangereuse"
+
 msgid "on foot: the game won't let {beast} on for {secs} s more"
 msgstr "à pied : le jeu refuse {beast} encore {secs} s"
 
@@ -10182,6 +10470,9 @@ msgstr "à pied : {beast} ne fait pas partie de nos fusion beasts"
 
 msgid "on the Forger's screen: {screen}"
 msgstr "à l'écran du Forger : {screen}"
+
+msgid "on the way into {zone}: the fusion beast comes off in about {n} minutes"
+msgstr "en route vers {zone} : la fusion beast tombera dans environ {n} minutes"
 
 msgid "on this map"
 msgstr "sur cette carte"
@@ -10206,6 +10497,9 @@ msgstr "une seule grotte : un personnage entre dans une grotte par jour"
 
 msgid "only in Uncle Farmer"
 msgstr "seulement dans Uncle Farmer"
+
+msgid "only the Walk to window walks into zones"
+msgstr "seule la fenêtre Aller à entre dans les zones"
 
 msgid "only while farming; never while following a player or in a dungeon"
 msgstr "seulement en farmant ; jamais en suivant un joueur ni dans un donjon"
@@ -10266,6 +10560,9 @@ msgstr "plus de potions {kind} - arrêt"
 msgid "out of {map}"
 msgstr "sortie de {map}"
 
+msgid "out of {zone}"
+msgstr "hors de {zone}"
+
 msgid "outside the farming area"
 msgstr "hors de la zone de farming"
 
@@ -10306,6 +10603,12 @@ msgstr ""
 
 msgid "paused"
 msgstr "en pause"
+
+msgid "paused in {map} with nothing protecting us - get out now"
+msgstr "en pause dans {map} sans aucune protection - sortez tout de suite"
+
+msgid "paused in {map}: the fusion beast comes off in about {n} minutes"
+msgstr "en pause dans {map} : la fusion beast tombera dans environ {n} minutes"
 
 msgid "payer"
 msgstr "payeur"
@@ -10576,6 +10879,9 @@ msgstr "vente de la collection"
 msgid "selling to the nearest {role}"
 msgstr "vente au {role} le plus proche"
 
+msgid "sent: {kinds}"
+msgstr "envoyé : {kinds}"
+
 msgid "set after {k} deaths"
 msgstr "fixé après {k} morts"
 
@@ -10803,6 +11109,9 @@ msgstr "arrêté après {n} pages"
 msgid "stopped after {n} pages: there may be more lots on the list"
 msgstr "arrêt après {n} pages : il peut rester des lots dans la liste"
 
+msgid "stopped at the edge of {zone} on {map}: {why}"
+msgstr "arrêt au bord de {zone} sur {map} : {why}"
+
 msgid "stopped before the next level"
 msgstr "arrêté avant le niveau suivant"
 
@@ -10811,6 +11120,31 @@ msgstr "arrêté par vous"
 
 msgid "stopped by you during the wait: the character stays logged out"
 msgstr "arrêté par vous pendant l'attente : le personnage reste déconnecté"
+
+msgid "stopped in {map} with nothing protecting us - get out now"
+msgstr "arrêt dans {map} sans aucune protection - sortez tout de suite"
+
+msgid "stopped in {map}: leave the poison yourself"
+msgstr "arrêt dans {map} : sortez du poison vous-même"
+
+msgid ""
+"stopped in {map}: the fusion beast comes off in about {n} minutes - leave the poison yourself"
+msgstr ""
+"arrêt dans {map} : la fusion beast tombera dans environ {n} minutes - sortez du poison vous-même"
+
+msgid "stopped inside {zone}: leave it yourself"
+msgstr "arrêt dans {zone} : à vous d'en sortir"
+
+msgid ""
+"stopped inside {zone}: leave it yourself ({beast} comes off in about {n} minutes)"
+msgstr ""
+"arrêt dans {zone} : à vous d'en sortir ({beast} tombera dans environ {n} minutes)"
+
+msgid "stopped inside {zone}: leave it yourself ({beast} is still on)"
+msgstr "arrêt dans {zone} : à vous d'en sortir ({beast} est encore active)"
+
+msgid "stopped outside {zone}: Poison Immunity isn't activated"
+msgstr "arrêt hors de {zone} : Poison Immunity n'est pas activé"
 
 msgid "stopped with {n} Vitality left, as you set"
 msgstr "arrêt avec {n} de Vitality restante, comme réglé"
@@ -10878,6 +11212,9 @@ msgstr "relevé de {n} cartes"
 
 msgid "surveying {map}: {n} stops"
 msgstr "relevé de {map} : {n} arrêts"
+
+msgid "system message"
+msgstr "message système"
 
 msgid "take out"
 msgstr "take out"
@@ -10964,6 +11301,9 @@ msgstr "ça n'a pas marché : {err}"
 
 msgid "that would leave {n} {item}"
 msgstr "il resterait {n} {item}"
+
+msgid "the Action menu didn't open"
+msgstr "le menu d'action ne s'est pas ouvert"
 
 msgid "the Animal Shed has nothing to feed now"
 msgstr "l'Animal Shed n'a rien à nourrir pour l'instant"
@@ -11463,6 +11803,9 @@ msgid "the drop time is nearly used up ({m} min left) - not starting to farm"
 msgstr ""
 "le temps de drop est presque épuisé ({m} min restantes) - pas de farming"
 
+msgid "the end place is in {map}: staying out of it"
+msgstr "l'endroit de fin est dans {map} : on n'y va pas"
+
 msgid ""
 "the fee or the materials went but no new piece showed - stopping; look in the bag"
 msgstr ""
@@ -11785,6 +12128,11 @@ msgstr "la hearthstone ne m'a pas ramené à la maison"
 msgid "the hearthstone takes me to {square} - remembered"
 msgstr "la hearthstone mène à {square} - retenu"
 
+msgid ""
+"the hearthstone was not used to leave {zone} because \"{box}\" is unticked"
+msgstr ""
+"la hearthstone n'a pas été utilisée pour sortir de {zone} car « {box} » est décoché"
+
 msgid "the instructor offers no secret room now"
 msgstr "l'instructeur ne propose aucune salle secrète pour l'instant"
 
@@ -11823,6 +12171,12 @@ msgid ""
 "the list Uncle Farmer came with (from {made}) - press Refresh for today's"
 msgstr ""
 "la liste fournie avec Uncle Farmer (du {made}) - appuyez sur Actualiser pour celle du jour"
+
+msgid "the list of highlands didn't come"
+msgstr "la liste des highlands n'est pas apparue"
+
+msgid "the list of highlands didn't come - asking once more"
+msgstr "la liste des highlands n'est pas apparue - nouvelle demande"
 
 msgid "the list of players at the {area} didn't show"
 msgstr "la liste des joueurs de {area} n'est pas apparue"
@@ -11957,6 +12311,9 @@ msgstr ""
 msgid "the next page of {gang}'s highlands didn't show"
 msgstr "la page suivante des highlands de {gang} n'est pas apparue"
 
+msgid "the only monsters left are in {zone}"
+msgstr "les seuls monstres restants sont dans {zone}"
+
 msgid "the open menu is {what}"
 msgstr "le menu ouvert est {what}"
 
@@ -11988,6 +12345,10 @@ msgstr ""
 msgid "the piece is still in the bag after the Breakdown"
 msgstr "l'objet est encore dans le sac après le Breakdown"
 
+msgid "the place you chose isn't in the list - gathering at {place} instead"
+msgstr ""
+"le lieu choisi n'est plus dans la liste - cueillette à {place} à la place"
+
 msgid "the plan export has no plan"
 msgstr "l'export du plan ne contient aucun plan"
 
@@ -12016,6 +12377,9 @@ msgstr "l'heure d'arrêt du plan n'est pas une heure (HH:MM)"
 
 msgid "the potions asked for are already there"
 msgstr "les potions demandées sont déjà là"
+
+msgid "the protection was lost"
+msgstr "la protection a été perdue"
 
 msgid "the purchase of {item} didn't show in the bag ({said})"
 msgstr "l'achat de {item} n'est pas apparu dans le sac ({said})"
@@ -12222,6 +12586,9 @@ msgstr "le Storehouse, puis le Shard Market"
 msgid "the talent master's menu has no Reset Talents"
 msgstr "le menu du maître des talents n'a pas de Reset Talents"
 
+msgid "the talents can't be read - staying out of {zone}"
+msgstr "talents illisibles - on n'entre pas dans {zone}"
+
 msgid "the talents can't be read - they stay as they are"
 msgstr "les talents ne peuvent pas être lus - ils restent tels quels"
 
@@ -12381,6 +12748,10 @@ msgstr "le {who} n'a pas proposé de fabriquer de l'équipement"
 msgid "the {who} doesn't list {piece} ({quality}) for {cls} at level {level}"
 msgstr "le {who} ne liste pas {piece} ({quality}) pour {cls} au niveau {level}"
 
+msgid "the {zone} data doesn't match {map}: ignoring it"
+msgstr ""
+"les données de la zone {zone} ne correspondent plus à {map} : zone ignorée"
+
 msgid "there are no team applications waiting"
 msgstr "aucune demande d'équipe en attente"
 
@@ -12398,10 +12769,8 @@ msgstr ""
 msgid "this JSON file doesn't contain a plan"
 msgstr "ce fichier JSON ne contient pas de plan"
 
-msgid ""
-"this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
-msgstr ""
-"ce fichier JSON ne contient pas de réglages de personnage : il faut un export d'Uncle Farmer ou un profil enregistré complet (avec son identité, ses touches d'attaque ou son mode PK), pas quelques réglages seuls, qui remettraient tous les autres à zéro"
+msgid "this JSON file doesn't contain any character settings"
+msgstr "ce fichier JSON ne contient aucun réglage de personnage"
 
 msgid "this character can't publish that: it takes a gang elder's rights"
 msgstr ""
@@ -12611,6 +12980,9 @@ msgstr "indisponible"
 msgid "unbalanced quotes"
 msgstr "guillemets non fermés"
 
+msgid "unchanged, not sent again: {kinds}"
+msgstr "inchangé, pas renvoyé : {kinds}"
+
 msgid "unexpected error: {err}"
 msgstr "erreur inattendue : {err}"
 
@@ -12689,6 +13061,9 @@ msgstr ""
 msgid "wait_until: timeout= is from 1 to {most} seconds, not {value}"
 msgstr "wait_until : timeout= va de 1 à {most} secondes, pas {value}"
 
+msgid "waiting for a quiet moment"
+msgstr "en attente d'un moment calme"
+
 msgid "waiting for the game opened for {name} to start"
 msgstr "attente du démarrage du jeu ouvert pour {name}"
 
@@ -12702,6 +13077,9 @@ msgid ""
 "walking into {village} first: the game brings us back at the last town we walked into"
 msgstr ""
 "entrée dans {village} d'abord : le jeu nous ramène dans la dernière ville où l'on est entré"
+
+msgid "walking into {zone}, protected by {what}"
+msgstr "on entre dans {zone}, protégé par {what}"
 
 msgid "walking on to {cell}"
 msgstr "reprise de la marche vers {cell}"
@@ -12802,9 +13180,9 @@ msgid "write it as: chores [check] [only=bank,donation]"
 msgstr "écrivez : chores [check] [only=bank,donation]"
 
 msgid ""
-"write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line; add taken=yes or taken=no to a scan to choose whether the highlands taken from other gangs are read too"
+"write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system, or several with commas and no space: announcement,broadcast), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line; add taken=yes or taken=no to a scan to choose whether the highlands taken from other gangs are read too; add highlands_first=yes or highlands_first=no to choose the order of the report"
 msgstr ""
-"écrivez : construction_scan, construction_scan publish=broadcast ou construction_scan auto=broadcast (announcement, broadcast ou system) ; pour une annonce, ajoutez lines=yes ou lines=no pour choisir une ligne par highland ou une seule ligne ; ajoutez taken=yes ou taken=no à un scan pour choisir si les highlands pris à d'autres gangs sont lus aussi"
+"écrivez : construction_scan, construction_scan publish=broadcast ou construction_scan auto=broadcast (announcement, broadcast ou system, ou plusieurs avec des virgules et sans espace : announcement,broadcast) ; pour une annonce, ajoutez lines=yes ou lines=no pour choisir une ligne par highland ou une seule ligne ; ajoutez taken=yes ou taken=no à un scan pour choisir si les highlands pris à d'autres gangs sont lus aussi ; ajoutez highlands_first=yes ou highlands_first=no pour choisir l'ordre du rapport"
 
 msgid "write it as: hold key seconds"
 msgstr "écrivez : hold key seconds"
@@ -12813,9 +13191,9 @@ msgid "write it as: login  or  login <character>"
 msgstr "écrivez : login  ou  login <character>"
 
 msgid ""
-"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+"write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [partial] [cap=<gold>]]"
 msgstr ""
-"écrivez : market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+"écrivez-le ainsi : market scan [sellers] | market search [item=\"<nom>\"] [cheapest] [max=<prix>] [category=<nom>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<nom>\" count=<n> max=<prix> [partial] [cap=<or>]]"
 
 msgid ""
 "write it as: sell_collection  or  sell_collection fish (fish, ore or herb)"
@@ -12880,11 +13258,20 @@ msgstr ""
 msgid "your class's teleport skill"
 msgstr "le sort de téléportation de votre classe"
 
+msgid "zones: {entries}, {time} inside"
+msgstr "zones : {entries}, {time} à l'intérieur"
+
+msgid "zones: {entries}, {time} inside, {left}"
+msgstr "zones : {entries}, {time} à l'intérieur, {left}"
+
 msgid "{action} can't be used now."
 msgstr "{action} n'est pas disponible pour l'instant."
 
 msgid "{action} has no key now: {keys} is {other}'s."
 msgstr "{action} n'a plus de touche : {keys} est à {other}."
+
+msgid "{action}: '{value}'"
+msgstr "{action} : '{value}'"
 
 msgid "{action}: '{value}' isn't a key the bot can press."
 msgstr "{action} : « {value} » n'est pas une touche que le bot peut presser."
@@ -12903,8 +13290,32 @@ msgid ""
 msgstr ""
 "{a} : la sortie du campement de gang est dans son hall extérieur, fermé d'ici - sortir vous-même puis relancer"
 
+msgid "{beast} expires soon"
+msgstr "{beast} expire bientôt"
+
+msgid "{beast} expires soon - not used in {zone}"
+msgstr "{beast} expire bientôt - pas utilisée dans {zone}"
+
+msgid "{beast} expires soon: leaving {zone}"
+msgstr "{beast} expire bientôt : on sort de {zone}"
+
+msgid "{beast} is a Swift: its skills would be off - not used in {zone}"
+msgstr ""
+"{beast} est une Swift : ses compétences seraient coupées - pas utilisée dans {zone}"
+
+msgid "{beast} is off: leaving {zone}"
+msgstr "{beast} n'est plus active : on sort de {zone}"
+
+msgid ""
+"{beast} isn't in the bot's list of fusion beasts yet - not used in {zone}"
+msgstr ""
+"{beast} n'est pas encore dans la liste des fusion beasts du bot - pas utilisée dans {zone}"
+
 msgid "{beast} taken after {n} refusals"
 msgstr "{beast} acceptée après {n} refus"
+
+msgid "{beast} wouldn't go on - staying out of {zone}"
+msgstr "{beast} n'a pas pu être mise - on reste hors de {zone}"
 
 msgid "{better} is ready again - putting {pet} away for it"
 msgstr "{better} est de nouveau prêt - {pet} rappelé pour lui"
@@ -12958,6 +13369,10 @@ msgstr "{cave} : {n} kills en {m} minutes"
 
 msgid "{cell} can't be reached on {map}"
 msgstr "{cell} est inaccessible sur {map}"
+
+msgid "{cell} is inside {zone} on {map}, out of reach from outside: {why}"
+msgstr ""
+"{cell} est dans {zone} sur {map}, hors d'atteinte depuis l'extérieur : {why}"
 
 msgid "{channel}: {room}"
 msgstr "{channel} : {room}"
@@ -13112,6 +13527,9 @@ msgstr ""
 
 msgid "{item} is no longer on key {key} - the game put something else there"
 msgstr "{item} n'est plus sur la touche {key} - le jeu y a mis autre chose"
+
+msgid "{item} is used up - no other potion will be drunk in its place"
+msgstr "{item} est épuisée - aucune autre potion ne sera bue à sa place"
 
 msgid ""
 "{item} is worn and the Forger doesn't enhance worn pieces: take it off first - nothing was touched"
@@ -13433,6 +13851,9 @@ msgstr "{name} a disparu, et aucun de nos coups ne l'a touché"
 msgid "{name} is in the way - fighting it"
 msgstr "{name} bloque le passage - combat"
 
+msgid "{name} is in {zone}: waiting at its edge"
+msgstr "{name} est dans {zone} : on attend au bord"
+
 msgid ""
 "{name} is logged in, not {who}: the transfer's {side} is that character's"
 msgstr ""
@@ -13696,6 +14117,9 @@ msgstr "il y a {n} jours"
 msgid "{n} deaths"
 msgstr "{n} morts"
 
+msgid "{n} entries"
+msgstr "{n} entrées"
+
 msgid "{n} experience"
 msgstr "{n} d'expérience"
 
@@ -13910,6 +14334,11 @@ msgstr "{potion} (vous en avez {n}) :"
 msgid "{potion}:"
 msgstr "{potion} :"
 
+msgid ""
+"{potion}: its price page couldn't be read, so only what the bag holds is used and nothing is bought"
+msgstr ""
+"{potion} : sa page de prix n'a pas pu être lue, donc seul le contenu du sac est utilisé et rien n'est acheté"
+
 msgid "{price} a unit is over the most you set ({most})"
 msgstr "{price} l'unité dépasse le maximum fixé ({most})"
 
@@ -14120,8 +14549,14 @@ msgstr "{what} sont déjà portées"
 msgid "{what} are worn"
 msgstr "{what} sont portées"
 
+msgid "{what} can't be confirmed: leaving {zone}"
+msgstr "{what} ne peut pas être confirmé : on sort de {zone}"
+
 msgid "{what} can't be negative, not {value}"
 msgstr "{what} ne peut pas être négatif : {value}"
+
+msgid "{what} can't be read and no fusion beast is on"
+msgstr "impossible de lire {what} et aucune fusion beast n'est active"
 
 msgid ""
 "{what} changed since it was interrupted, so it starts from the beginning"
@@ -14150,6 +14585,12 @@ msgstr "{what} pour {who} en attente : {why}"
 
 msgid "{what} for {who}: {outcome} ({why})"
 msgstr "{what} pour {who} : {outcome} ({why})"
+
+msgid "{what} isn't activated and no fusion beast is on"
+msgstr "{what} n'est pas activé et aucune fusion beast n'est active"
+
+msgid "{what} isn't activated: staying out of {zone}"
+msgstr "{what} n'est pas activé : on reste hors de {zone}"
 
 msgid "{what} must be a number, not {value}"
 msgstr "{what} doit être un nombre, pas {value}"
@@ -14226,6 +14667,12 @@ msgstr ""
 msgid "{w} by {h} tiles, {n} exits."
 msgstr "{w} sur {h} cases, {n} sorties."
 
+msgid "{zone} on {map} couldn't be walled off: the bot can walk into it"
+msgstr "impossible de fermer {zone} ({map}) : le bot peut y entrer"
+
+msgid "{zone} on {map} is dangerous: the bot stays out of it"
+msgstr "{zone} ({map}) est une zone dangereuse : le bot n'y entre pas"
+
 #~ msgid " (estimated: it includes shards)"
 #~ msgstr " (estimation : comprend des shards)"
 
@@ -14284,6 +14731,10 @@ msgstr "{w} sur {h} cases, {n} sorties."
 
 #~ msgid "(and {n} more with no price then)"
 #~ msgstr "(et {n} de plus sans prix à ce moment)"
+
+#~ msgid "A bot is running. Stop every running bot, then use Install or Remove."
+#~ msgstr ""
+#~ "Un bot tourne. Arrêtez tous les bots en cours, puis utilisez Installer ou Retirer."
 
 #~ msgid ""
 #~ "A key that works from anywhere acts on the game in front when it is one of yours (the Games list selects it), and from any other program on the game selected in the list."
@@ -14345,6 +14796,9 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgid "At the shops' fixed prices:"
 #~ msgstr "Aux prix fixes des boutiques :"
 
+#~ msgid "Broadcast (with a sound)"
+#~ msgstr "Diffusion (avec un son)"
+
 #~ msgid "Check health, mana and pet vitals at start and during &combat only"
 #~ msgstr ""
 #~ "Vérifier santé, mana et état du familier au début et en &combat uniquement"
@@ -14361,6 +14815,9 @@ msgstr "{w} sur {h} cases, {n} sorties."
 
 #~ msgid "Damage data: null (no hit data for this run)"
 #~ msgstr "Données de dégâts : null (aucune donnée de coups pour cette partie)"
+
+#~ msgid "Danger zones"
+#~ msgstr "Zones dangereuses"
 
 #~ msgid "Deaths before stopping:"
 #~ msgstr "Morts avant l'arrêt :"
@@ -14387,6 +14844,11 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgstr ""
 #~ "Tout ce que l'acheteur propose est vendu, sauf ce que vous gardez dans Personnage, Sac et provisions (un objet réglé sur Garder, ou le nombre que vous en gardez). Avant la zone du gang, le bot vend ce qu'il porte, car cette demi-heure ne peut pas être quittée puis reprise."
 
+#~ msgid ""
+#~ "Farm inside poison, lava and fire &zones when protected (uses your fight fusion beast, a Swift is never used; for Poison Swamp the Poison Immunity talent is enough)"
+#~ msgstr ""
+#~ "Farmer dans les &zones de poison, de lave et de feu quand on est protégé (avec votre fusion beast de combat, jamais une Swift ; au Poison Swamp le talent Poison Immunity suffit)"
+
 #~ msgid "Feed the pet a Rice Roll"
 #~ msgstr "Donner un Rice Roll au familier"
 
@@ -14402,6 +14864,9 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgid "Fighting settings: set as theirs, but not each skill's use"
 #~ msgstr ""
 #~ "Réglages de combat : réglés comme les siens, sauf l'usage de chaque sort"
+
+#~ msgid "Gang announcement"
+#~ msgstr "Annonce du gang"
 
 #~ msgid "Gangs, in &order (the bot goes to each in turn):"
 #~ msgstr "Gangs, dans l'&ordre (le bot va dans chacun tour à tour) :"
@@ -14444,6 +14909,9 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgid "Kill game"
 #~ msgstr "Forcer la fermeture du jeu"
 
+#~ msgid "Leave a zone when fusion power drops to:"
+#~ msgstr "Sortir d'une zone quand la puissance de fusion descend à :"
+
 #~ msgid "Listen for sounds"
 #~ msgstr "Écouter les sons"
 
@@ -14478,6 +14946,9 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgid "Pet Rice Roll, or the pet food in Character, Settings"
 #~ msgstr "Pet Rice Roll, ou la nourriture du familier dans Personnage, Paramètres"
 
+#~ msgid "Publish &as:"
+#~ msgstr "Publier &comme :"
+
 #~ msgid "Put the &usual medals back on when the run ends, wherever it ends"
 #~ msgstr ""
 #~ "Remettre les médailles &habituelles à la fin de la partie, où qu'elle finisse"
@@ -14507,6 +14978,11 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ "\n"
 #~ "Cela remplace les choix de combat, de touches, de potions, de sac, de familier, de trajets et de réapprovisionnement. Le scan de {character} et l'emplacement appris de sa hearthstone sont gardés. Rien ne change tant que vous n'avez pas choisi Oui."
 
+#~ msgid ""
+#~ "Replace this character's lists with theirs (an item only here goes back to Keep)"
+#~ msgstr ""
+#~ "Remplacer les listes de ce personnage par les siennes (un objet qui n'est que chez celui-ci revient dans Keep)"
+
 #~ msgid "Restock &now"
 #~ msgstr "Se ré&approvisionner maintenant"
 
@@ -14518,6 +14994,9 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgid "Sell the collection to the town's buyers, then buy on"
 #~ msgstr ""
 #~ "Vendre la collection aux acheteurs de la ville, puis continuer d'acheter"
+
+#~ msgid "Send the &whole report, up to 1000 characters"
+#~ msgstr "Envoyer le rapport &entier, jusqu'à 1000 caractères"
 
 #~ msgid "Set the time between potions myself"
 #~ msgstr "Régler moi-même le délai entre les potions"
@@ -14552,12 +15031,18 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgid "Stop after too many &deaths"
 #~ msgstr "Arrêter après trop &de morts"
 
+#~ msgid "Stop every running bot first, then update."
+#~ msgstr "Arrêtez d'abord tous les bots en cours, puis faites la mise à jour."
+
 #~ msgid "Stop when the potions run &out (unless a restock rule brings more)"
 #~ msgstr ""
 #~ "&Arrêter quand les potions sont épuisées (sauf si une règle de réapprovisionnement en apporte)"
 
 #~ msgid "Subscribe to Team Hunting"
 #~ msgstr "Participer à la chasse en équipe"
+
+#~ msgid "System message"
+#~ msgstr "Message système"
 
 #~ msgid "Team settings"
 #~ msgstr "Réglages d'équipe"
@@ -14629,6 +15114,13 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ "Dépenses totales : {n} arnebia (objets utilisés, à leurs prix enregistrés)"
 
 #~ msgid ""
+#~ "Uncle Farmer could not restart by itself after an update: {why}\n"
+#~ "The details are in {log}."
+#~ msgstr ""
+#~ "Uncle Farmer n'a pas pu redémarrer tout seul après une mise à jour : {why}\n"
+#~ "Les détails sont dans {log}."
+
+#~ msgid ""
 #~ "Uncle Farmer's agent needs to be reinstalled: {why}.\n"
 #~ "\n"
 #~ "Press OK to close every Mist World window ({n} open) and reinstall it. A game loads the agent only as it starts, so start Mist World again afterwards."
@@ -14658,8 +15150,14 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgstr ""
 #~ "Quand rien n'est tué pendant un moment, essayer ailleurs, puis s'arrêter"
 
+#~ msgid "a chest in {zone}: left alone"
+#~ msgstr "un coffre dans {zone} : on le laisse"
+
 #~ msgid "about {price}"
 #~ msgstr "environ {price}"
+
+#~ msgid "at what price at most? write max=<gold coins a unit>"
+#~ msgstr "à quel prix au plus ? écrivez max=<pièces d'or l'unité>"
 
 #~ msgid "bag only, used between fights"
 #~ msgstr "sac seulement, utilisée entre les combats"
@@ -14667,8 +15165,14 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgid "going into a dungeon"
 #~ msgstr "entrée dans un donjon"
 
+#~ msgid "in {zone} with nothing to protect us - leaving it"
+#~ msgstr "dans {zone} sans aucune protection : on en sort"
+
 #~ msgid "lose this much experience"
 #~ msgstr "perdre cette quantité d'expérience"
+
+#~ msgid "no {item} left - drinking {other} instead"
+#~ msgstr "plus de {item} - {other} est bu à la place"
 
 #~ msgid "not bought: the game's quantity box didn't take the number"
 #~ msgstr "pas acheté : la zone de quantité du jeu n'a pas pris le nombre"
@@ -14699,6 +15203,11 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ msgid "the game said nothing about {item} - look in the bag"
 #~ msgstr "le jeu n'a rien dit pour {item} - regardez dans le sac"
 
+#~ msgid ""
+#~ "this JSON file doesn't contain character settings: it must be an export from Uncle Farmer or a whole saved profile (its identity, attack keys or PK mode in it), not a few settings alone, which would reset all the others"
+#~ msgstr ""
+#~ "ce fichier JSON ne contient pas de réglages de personnage : il faut un export d'Uncle Farmer ou un profil enregistré complet (avec son identité, ses touches d'attaque ou son mode PK), pas quelques réglages seuls, qui remettraient tous les autres à zéro"
+
 #~ msgid "until the next level needs at least"
 #~ msgstr "jusqu'à ce que le prochain niveau demande au moins"
 
@@ -14711,6 +15220,16 @@ msgstr "{w} sur {h} cases, {n} sorties."
 #~ "write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system)"
 #~ msgstr ""
 #~ "écrivez : construction_scan, construction_scan publish=broadcast ou construction_scan auto=broadcast (announcement, broadcast ou system)"
+
+#~ msgid ""
+#~ "write it as: construction_scan, construction_scan publish=broadcast or construction_scan auto=broadcast (announcement, broadcast or system), and for an announcement add lines=yes or lines=no to choose a line to each highland or one line; add taken=yes or taken=no to a scan to choose whether the highlands taken from other gangs are read too"
+#~ msgstr ""
+#~ "écrivez : construction_scan, construction_scan publish=broadcast ou construction_scan auto=broadcast (announcement, broadcast ou system) ; pour une annonce, ajoutez lines=yes ou lines=no pour choisir une ligne par highland ou une seule ligne ; ajoutez taken=yes ou taken=no à un scan pour choisir si les highlands pris à d'autres gangs sont lus aussi"
+
+#~ msgid ""
+#~ "write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
+#~ msgstr ""
+#~ "écrivez : market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market search mylist [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
 
 #~ msgid ""
 #~ "write it as: market scan [sellers] | market search [item=\"<name>\"] [cheapest] [max=<price>] [category=<name>] [pages=<n>] | market seller <id>[,<id>] | market buy [check] [item=\"<name>\" count=<n> max=<price> [cap=<gold>]]"
@@ -14738,3 +15257,6 @@ msgstr "{w} sur {h} cases, {n} sorties."
 
 #~ msgid "{skill}: {seconds} s of critical hits for Relentless Slash"
 #~ msgstr "{skill} : {seconds} s de coups critiques pour Relentless Slash"
+
+#~ msgid "{what} did not protect us in {zone} - staying out of it"
+#~ msgstr "{what} ne nous a pas protégés dans {zone} - on n'y retourne pas"

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import threading
+import time
 import traceback
+from collections.abc import Sequence
 from contextlib import AbstractContextManager
 
 import wx
@@ -12,8 +14,10 @@ from ... import __version__, applog, gameinstall, settings, updater
 from ...i18n import _
 from .. import agentfix
 from ..changelog import ChangelogDialog
-from ..common import ask_ok, error, info, save_file
+from ..common import ask_ok, ask_warning, error, info, save_file
 from .base import FrameParts
+
+BOTS_STOP_WAIT = 60          # seconds the update waits for the stopped bots to end
 
 
 class UpdatesMixin(FrameParts):
@@ -31,10 +35,11 @@ class UpdatesMixin(FrameParts):
                           "in {log}.", v=result.get("version"), why=result.get("error"), cur=mine,
                           log=updater.LOG))
         if updater.frozen():
-            # bootstrap.exe has no window: what stopped it from recovering or restarting the app is told here
+            # bootstrap.exe has no window: what it noted (a copier that crashed, a failed recovery or
+            # restart) is told here; the app may well have been started again since
             for why in updater.take_bootstrap_errors():
-                error(self, _("Uncle Farmer could not restart by itself after an update: {why}\nThe details are "
-                              "in {log}.", why=why, log=updater.LOG))
+                error(self, _("Uncle Farmer's update helper reported a problem: {why}\nThe details are in {log}.",
+                              why=why, log=updater.LOG))
         ch = updater.channel(self.s.get("update_channel"))
         if not updater.frozen():
             applog.bootup.note("no update check: this copy runs from source")
@@ -129,9 +134,6 @@ class UpdatesMixin(FrameParts):
             return
         if self.updating:
             return
-        if self.bots_going():
-            error(self, _("Stop every running bot first, then update."))
-            return
         # What can already be known to stop the update is said now, before any game is closed for it.
         # Reading the installation takes a while on a slow disk: not on the window's thread.
         self.updating = True
@@ -156,9 +158,50 @@ class UpdatesMixin(FrameParts):
             updater.log("the update to %s can't run: %s" % (rel["version"], failure), "WARNING")
             error(self, _("The update to {v} can't run: {why}", v=rel["version"], why=failure))
             return
-        if self.bots_going():           # a bot may have been started while the installation was read
-            error(self, _("Stop every running bot first, then update."))
+        if self.bots_going():           # a bot, a chain or a transfer: stopped, after a question, then it goes on
+            self._stop_bots_for_update(rel)
             return
+        self._close_games_then_download(rel)
+
+    def _stop_bots_for_update(self, rel: updater.Release) -> None:
+        """The update closes the games and replaces files under a bot: never silently. The player is asked;
+        on Yes every bot, chain, transfer and waiting run is stopped as Stop every bot does, and the update
+        goes on once they have ended (it gives up after a minute and says so)."""
+        if not ask_warning(self, _("A bot, a character chain or a transfer is going (or a run is waiting to carry "
+                                   "on). The update has to stop it first.\n\nStop everything and update?"),
+                           _("Update")):
+            updater.log("update to %s: the player kept the bots going" % rel["version"])
+            return
+        if not self.bots_going():       # everything ended while the question was open
+            self._close_games_then_download(rel)
+            return
+        self.updating = True            # no second update starts while this one waits
+        updater.log("update to %s: stopping every bot first" % rel["version"])
+        try:
+            self.stop_all()
+        except Exception:
+            updater.log(traceback.format_exc(), "ERROR")
+            self.updating = False
+            error(self, _("Couldn't stop the bots, so the update didn't start. Stop them, then update."))
+            return
+        self._wait_bots_stopped(rel, time.monotonic() + BOTS_STOP_WAIT)
+
+    def _wait_bots_stopped(self, rel: updater.Release, deadline: float) -> None:
+        if self.destroyed:
+            return
+        if not self.bots_going():
+            self.updating = False
+            self._close_games_then_download(rel)
+            return
+        if time.monotonic() >= deadline:
+            self.updating = False
+            updater.log("update to %s: the bots did not stop in %d seconds" % (rel["version"], BOTS_STOP_WAIT), "WARNING")
+            error(self, _("The bots didn't stop within {s} seconds, so the update didn't start. Stop them, then "
+                          "update.", s=BOTS_STOP_WAIT))
+            return
+        wx.CallLater(500, self._wait_bots_stopped, rel, deadline)
+
+    def _close_games_then_download(self, rel: updater.Release) -> None:
         games = agentfix.running_pids()
         if games:
             # An open game holds the agent file, which the update replaces: the games close first.
@@ -204,16 +247,22 @@ class UpdatesMixin(FrameParts):
                 return False
             return not state["cancel"]
 
+        signature = self.s.get("update_signature", "off")
+
         def work() -> None:
             folder: str | None = None
             err: Exception | None = None
+            warnings: list[str] = []
             claim = updater.claimed("update")
             held = False
             try:
                 # The completion callback owns the claim until the copier has taken it over.
                 claim.__enter__()
                 held = True
-                zip_path = updater.download(rel, progress)
+                if signature == "off":
+                    zip_path = updater.download(rel, progress)
+                else:
+                    zip_path = updater.download(rel, progress, signature=signature, warn=warnings.append)
                 wx.CallAfter(self._update_progress, dlg, state, 99, 99, _("Unpacking"))
                 folder = updater.unpack(zip_path)
             except Exception as e:
@@ -221,7 +270,10 @@ class UpdatesMixin(FrameParts):
                 updater.log("the update to %s stopped: %s\n%s" % (rel["version"], e, traceback.format_exc()),
                             "INFO" if str(e) == "cancelled" else "WARNING")
             try:
-                wx.CallAfter(self._update_done, dlg, rel, folder, err, claim if held else None)
+                if warnings:
+                    wx.CallAfter(self._update_done, dlg, rel, folder, err, claim if held else None, warnings)
+                else:
+                    wx.CallAfter(self._update_done, dlg, rel, folder, err, claim if held else None)
             except RuntimeError:
                 if held:
                     claim.__exit__(None, None, None)
@@ -243,7 +295,8 @@ class UpdatesMixin(FrameParts):
             state["cancel"] = True
 
     def _update_done(self, dlg: wx.ProgressDialog, rel: updater.Release, folder: str | None,
-                     err: Exception | None, claim: AbstractContextManager[None] | None = None) -> None:
+                     err: Exception | None, claim: AbstractContextManager[None] | None = None,
+                     warnings: Sequence[str] = ()) -> None:
         self.updating = False
         if self.destroyed:
             if claim is not None:
@@ -257,6 +310,8 @@ class UpdatesMixin(FrameParts):
                 error(self, _("The update didn't download: {why}", why=err))
             updater.clean()
             return
+        for why in warnings:        # signed updates set to "warn": said, and the update goes on
+            self.say(_("Warning about the update: {why}", why=why))
         self._apply_downloaded_update(rel, folder, claim)
 
     def _apply_downloaded_update(self, rel: updater.Release, folder: str,

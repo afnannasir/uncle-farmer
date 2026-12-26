@@ -16,7 +16,7 @@ import pytest
 import wx
 
 from conftest import Clock, as_bot, as_kind, stand_in
-from unclefarmer import settings, travel
+from unclefarmer import dangerzones, settings, travel
 from unclefarmer.engine import combat, teleskill, town, tripplan
 from unclefarmer.engine.botparts.base import Stopped
 from unclefarmer.engine.botparts.travel import TravelMixin, rides_too_high
@@ -126,6 +126,7 @@ def window(goal: int, profile: dict[str, Any], here: int = CENTRAL, sheet: dict[
            state: Callable[[], dict[str, Any] | None] | None = None, at: tuple[float, float] = SQUARE,
            name: str = "Hero", entity: int = 7, server: str = "S1", reading: Any = None,
            cell: tuple[int, int] | None = None, entry: dict[str, Any] | None = None,
+           talents: Callable[[], set[str] | None] | None = None,
            background: Callable[[Callable[[], Any], Callable[[Any, Exception | None], None]], None] | None = at_once
            ) -> tuple[walk.WalkDialog, Box]:
     """A walking window whose character (Hero, entity 7 on S1) stands at `at` on map `here` and chose map
@@ -142,7 +143,8 @@ def window(goal: int, profile: dict[str, Any], here: int = CENTRAL, sheet: dict[
     seen: Any = snap if reading is None else reading
     dlg = SimpleNamespace(
         goal=lambda: (goal, cell, entry.get("npc") if entry else None, "somewhere"), game=lambda: seen, profile=profile,
-        route=box, character=character, read_skills=skills, read_state=state, skill_names=None, skills_of=None,
+        route=box, character=character, read_skills=skills, read_state=state, read_talents=talents, skill_names=None,
+        skills_of=None,
         reading=None, queued=None, asked_from=None, IsBeingDeleted=lambda: False,
         on_dungeon_page=lambda: entry is not None, entrance=lambda: entry)
     for method in ("route_goal", "skills_now", "current_reading", "route_answer", "route_text", "start_route",
@@ -1315,7 +1317,7 @@ def test_walk_binds_the_window_to_its_game_and_its_character(monkeypatch: pytest
     frame.pid = 99                                                     # another game is selected meanwhile
     SeenWindow.made[0]["game"]()
     assert frame.read == [42, 42]                                      # the window keeps to its own game
-    assert frame.errands == [{"text": "go 1\n", "walk": True, "pid": 42, "expect": "Hero"}]
+    assert frame.errands == [{"text": "go 1\n", "walk": True, "pid": 42, "expect": "Hero", "into_zones": True}]
 
 
 def test_the_window_reads_its_game_s_skills_and_lean_state(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1329,13 +1331,65 @@ def test_the_window_reads_its_game_s_skills_and_lean_state(monkeypatch: pytest.M
     def state_of(pid: int, timeout: float = 1.5) -> dict[str, Any] | None:
         jobs.append(-pid)
         return None
+
+    def talents_of(pid: int, timeout: float = 1.5) -> set[str] | None:
+        jobs.append(pid * 100)
+        return set()
     SeenWindow.made = []
     monkeypatch.setattr(walk_module, "WalkDialog", SeenWindow)
     monkeypatch.setattr(tripplan, "game_skills", skills_of)
     monkeypatch.setattr(tripplan, "game_state", state_of)
+    monkeypatch.setattr(tripplan, "game_talents", talents_of)
     walk_of(FakeFrame())
     made = SeenWindow.made[0]
-    assert made["skills"]() == ["Teleportation"] and made["state"]() is None and jobs == [42, -42]
+    assert made["skills"]() == ["Teleportation"] and made["state"]() is None and made["talents"]() == set()
+    assert jobs == [42, -42, 4200]
+
+
+POLSON_GROUND = (200.0, 25.0)           # open ground of Polson Wetland
+TO_SQUARE = "Teleportation to giant rock square (central plains (1041))"
+
+
+@pytest.mark.parametrize("talents, immune", [({"Poison Immunity"}, True), (set[str](), False), (None, False)],
+                         ids=["immune", "not immune", "unread"])
+def test_on_polson_wetland_the_route_casts_the_teleport_skill_only_off_the_poison_unless_immune(
+        talents: set[str] | None, immune: bool) -> None:
+    """The trip casts no teleport skill from the poisoned ground without the talent (it would cast off the
+    fusion beast): it walks out, plans again and casts it from there. The route shown says the same."""
+    dlg, box = window(CENTRAL, {"use_transport": False, "use_airships": False}, here=dangerzones.POLSON.map,
+                      at=POLSON_GROUND, skills=lambda: ["Teleportation"], talents=lambda: talents)
+    press_route(dlg)
+    walk_out = [] if immune else ["Polson Wetland (5141): walk out to Fertile Wilds (1061)"]
+    assert lines_of(box.text) == walk_out + [TO_SQUARE], box.text
+    assert any(note.startswith("Counted from your game:") and "Teleportation" in note
+               for note in notes_of(box.text)), box.text
+
+
+def test_a_route_that_stays_on_polson_wetland_counts_no_teleport_skill_without_the_talent() -> None:
+    dlg, box = window(dangerzones.POLSON.map, {}, here=dangerzones.POLSON.map, at=POLSON_GROUND, cell=(260, 30),
+                      skills=lambda: ["Teleportation"], talents=lambda: set[str]())
+    press_route(dlg)
+    assert lines_of(box.text) == ["Polson Wetland (5141): walk to 260,30"], box.text
+    assert "Teleportation" not in box.text
+
+
+def test_the_way_off_polson_wetland_is_the_one_the_walk_takes() -> None:
+    """Each leg of the trip is planned where the walk then stands: the preview's first leg is the walk's
+    first one, and what follows is the walk's plan from where that leg puts it."""
+    p: dict[str, Any] = {}
+    bag = [{"name": "Arnebia", "count": 50000}]
+    goal = (260.0, 130.0)
+    dlg, box = window(MARIO, p, here=dangerzones.POLSON.map, at=POLSON_GROUND, cell=(260, 130), bag=bag,
+                      skills=lambda: ["Teleportation"], talents=lambda: set[str]())
+    press_route(dlg)
+    spells = tuple(teleskill.options_for(p, "Hero", ["Teleportation"]))
+    first = travel.plan_for_profile(p, dangerzones.POLSON.map, POLSON_GROUND, MARIO, goal, bag=bag, arnebia=50000)
+    assert first
+    land = travel.arrival_of(first[0])
+    assert land is not None and land[0] != dangerzones.POLSON.map
+    rest = travel.plan_for_profile(p, land[0], land[1], MARIO, goal, bag=bag, arnebia=50000, spells=spells)
+    assert rest and rest[0]["do"] == "skill"
+    assert lines_of(box.text) == travel.describe([first[0], *rest]), box.text
 
 
 @pytest.mark.parametrize("frame_args", [dict(pid=None), dict(runs={42: object()}), dict(profile=None, named=None)],

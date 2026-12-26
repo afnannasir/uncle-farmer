@@ -160,6 +160,8 @@ It follows the same route as `travel` - the very same calculation, over the same
 
 That includes towns and areas filled with monsters. Your character won't stop to fight along the way. Potions still keep your HP up, so the journey can continue without getting distracted by battles.
 
+One difference from the **Walk to** window: `go` never walks into a [danger zone](USER_GUIDE.md#danger-zones) (a poison swamp or a lava lake), even when you are protected, since the script carries on and nothing would watch your character there. It stops at the zone's edge and says why. A cell too far inside the zone to be reached from open ground (the middle of the swamp) stops the script with the reason, as any cell that can't be reached does.
+
 Here are the available forms:
 
     go <map> [at <x>,<y>]              go to a map (and a cell on it)
@@ -1020,7 +1022,9 @@ search stops as soon as all 10 of each seller are found.
 Buys 20 Lesser Blood from the cheapest lots at 10 gold coins a unit or less. Nothing asks before
 buying, so `item=` must be the item's whole name ("Small Red Potion" never buys a "Pet Small Red
 Potion"; for equipment, `item="Name (quality)"` takes that quality only), and `count=` and `max=`
-must both be written, `check` included. `cap=` stops before
+must both be written, `check` included. To buy at any price, write `max=0` yourself; leaving `max=`
+out is refused. To accept lots whose name only holds your words, add the word `partial`
+(`market buy item="Potion" count=5 max=20 partial`). `cap=` stops before
 more than that many gold coins are spent in all. `check` finds the lots and says what it would
 buy, without buying. A lot still in its first hour on display is never bought.
 
@@ -1114,7 +1118,7 @@ Here are the available commands:
 
 The `key` command normally presses a key once. You can also give it a duration in milliseconds to hold the key for that long.
 
-The `hold` command uses seconds instead, from 0 to 3600, and holds one key (not a combination such as `lctrl+a`). `key`, `hold` and `wait` don't take negative numbers.
+The `hold` command uses seconds instead, from 0 to 86400, and holds one key (not a combination such as `lctrl+a`). `key`, `hold` and `wait` don't take negative numbers.
 
 The `wait` command pauses the script for the number of seconds you specify. It doesn't perform any action during that time.
 
@@ -1348,12 +1352,14 @@ Use this section when you need a quick reminder of a command or its syntax.
     enhance [check]
     chores [check] [only=...]
     bounties [check]
-    construction_scan [publish=<kind>|auto=<kind>|then=<kind>] [lines=yes|no] [taken=yes|no]
-                                    kind: announcement, broadcast or system;
+    construction_scan [publish=<kind>|auto=<kind>|then=<kind>] [lines=yes|no] [taken=yes|no] [highlands_first=yes|no]
+                                    kind: announcement, broadcast or system, or several with commas and no
+                                          space (publish=announcement,system), sent one after the other;
                                     auto: scan, then publish (a character without a gang elder's rights stops at once);
                                     then: the same, but such a character still scans and only publishing is left out;
                                     lines: an announcement with a line to each highland (default: Tools, Construction scanner)
                                     taken: also scan highlands taken from other gangs (default: Tools, Construction scanner)
+                                    highlands_first: the report lists the highlands before the camps (same default)
     gather [check]
     lose_xp [check]                 each time the line runs: until the goal set in Tools, XP loser is met,
                                     or the amount set there is lost again (mode "lose")

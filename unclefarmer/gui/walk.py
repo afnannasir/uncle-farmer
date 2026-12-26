@@ -11,7 +11,7 @@ from typing import Any
 import wx
 
 from .. import atlas, dungeons, settings, speech, travel
-from ..engine import tripplan
+from ..engine import tripplan, zonewalk
 from ..errors import carry_on
 from ..i18n import _, label_name
 from .common import Dialog, Form, enable_label, error, labeled, ok_cancel, page, tabs
@@ -149,19 +149,22 @@ class WalkDialog(Dialog):
     The route is the trip's own calculation (tripplan.trip) over what the game says now: game reads the
     game's state (the bag is in it); state, when that fails, the lean reading without the bag; skills
     the character's teleport skills; character is the profile key the window was opened for (the route
-    is that character's, and says so when the game shows another one). The three readers are called on
-    a worker thread (a slow game must not freeze the window): they must not touch any window."""
+    is that character's, and says so when the game shows another one); talents the activated talents,
+    asked only on a map poisoned all over. The readers are called on a worker thread (a slow game must
+    not freeze the window): they must not touch any window."""
 
     def __init__(self, parent: wx.Window, game: Callable[[], dict[str, Any] | None],
                  profile: Mapping[str, Any] | None = None, *, character: str | None = None,
                  skills: Callable[[], list[str] | None] | None = None,
-                 state: Callable[[], dict[str, Any] | None] | None = None) -> None:
+                 state: Callable[[], dict[str, Any] | None] | None = None,
+                 talents: Callable[[], set[str] | None] | None = None) -> None:
         super().__init__(parent, title=_("Walk to"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.game = game
         self.profile: Mapping[str, Any] = dict(profile or {})
         self.character = character
         self.read_skills = skills
         self.read_state = state
+        self.read_talents = talents
         self.skill_names: list[str] | None = None       # the skills read, kept for the window (not a failed read)
         self.skills_of: str | None = None               # whose they are: the character the game showed then
         self.reading: RouteGoal | None = None           # the route being worked out on a worker thread (one at a time)
@@ -441,10 +444,16 @@ class WalkDialog(Dialog):
             profile, who = dict(settings.load_profile(observed or "")), observed or ""
         if observed != self.skills_of:       # another character came into the game: its skills are another list
             self.skill_names, self.skills_of = None, observed
-        reading, gaps = tripplan.from_game(profile, snap, who=who, skills=self.skills_now)
-        found = tripplan.trip(profile, here, me, goal.map, goal.cell, tripplan.start_avoid(profile), lambda: reading)
+        reading, gaps = tripplan.from_game(profile, snap, who=who, skills=self.skills_now, talents=self.read_talents)
+        # a cell in a danger zone that Walk to may go into (the box): planned beside it, as the trip
+        # does (engine/zonewalk)
+        beside = zonewalk.beside(goal.map, goal.cell) if goal.cell and profile.get("hazard_farm") else None
+        plan_cell = beside or goal.cell
+        found = tripplan.trip(profile, here, me, goal.map, plan_cell, tripplan.start_avoid(profile), lambda: reading)
+        zonewalk.aim_back(found.legs or [], plan_cell, goal.cell)
         other = None if mine else (settings.profile_display(observed or ""), settings.profile_display(self.character or ""))
-        return route_lines(found, here, goal, tripplan.account(profile, reading, found.how), gaps, other)
+        acct = tripplan.account(profile, reading, found.how, found.skills_weighed)
+        return route_lines(found, here, goal, acct, gaps, other)
 
     def on_ok(self, _evt: wx.Event) -> None:
         g = self.goal()

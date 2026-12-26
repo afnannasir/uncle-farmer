@@ -103,6 +103,9 @@ def scan(link: JsonLink, game_folder: str="") -> dict[str, Any]:
     # fusion beasts and pets
     info = beasts.known()
     owned_beasts: list[Row] = _json(link, "mem beasts") or []
+    if not owned_beasts:                # a busy game can answer with an empty list
+        time.sleep(0.3)
+        owned_beasts = _json(link, "mem beasts") or []
     out["beasts"] = [{"name": r["name"], "kind": info.get(r["name"], {}).get("kind", "unknown"),
                       "speed": info.get(r["name"], {}).get("speed", 0),
                       "level": info.get(r["name"], {}).get("level", 0)}
@@ -140,8 +143,7 @@ def first_page_keys(s: dict[str, Any]) -> list[str]:
 
 def apply(profile: dict[str, Any], s: dict[str, Any]) -> dict[str, Any]:
     """Fold a scan into a profile. Keys from the game's keymap, except those the player typed
-    (hand_keys); beast and pet choices kept when still owned, cleared when not; new pets added at
-    the end of the list, not ticked."""
+    (hand_keys); beast and pet choices kept when still owned, cleared when not; new pets added at the end of the list, not ticked."""
     profile["scan"] = s
     typed = hand_keys(profile)
     marked = set(typed)

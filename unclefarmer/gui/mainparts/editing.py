@@ -19,22 +19,25 @@ from ..setup import CHECK_UPDATES, SetupDialog
 from .base import FrameParts, character_of
 
 
-def import_confirmation(character: str, source: str, exists: bool) -> str:
+def import_confirmation(character: str, source: str, exists: bool, left_out: bool = False) -> str:
     """The last clear warning before an import creates or replaces a profile file. Both names are
-    shown as the windows show a profile (the file's own key, with its server and id, is not a text)."""
+    shown as the windows show a profile (the file's own key, with its server and id, is not a text).
+    *left_out*: the file doesn't hold every choice, so the others take their default values."""
     character = settings.profile_display(character)
     source = settings.profile_display(source)       # (a character's key holds a separator a screen reader would read out)
+    note = "\n\n" + _("This file doesn't contain every choice: all the others go back to their default values.") \
+        if left_out else ""
     if exists:
         return _("Replace the saved Uncle Farmer settings for {character} with those exported from {source}?\n\n"
                  "This replaces every choice of {character}: combat, key, potion, bag, pet, travel and "
                  "restock choices, the team, the talents and the medals, the Before farming and After farming "
                  "lists, and the Autopilot's choices. It keeps {character}'s own scan, learned hearthstone "
                  "location, gathering places, saved account and the Autopilot's daily schedule. Nothing "
-                 "changes until you choose Yes.", character=character, source=source)
+                 "changes until you choose Yes.", character=character, source=source) + note
     return _("Create Uncle Farmer settings for {character} from {source}?\n\n"
              "This creates settings for that name only. It doesn't create or log in to a Mist World "
              "character. The choices take effect when that character is scanned or run. Nothing changes "
-             "until you choose Yes.", character=character, source=source)
+             "until you choose Yes.", character=character, source=source) + note
 
 
 def active_profile(owner: FrameParts) -> str | None:
@@ -250,11 +253,12 @@ class EditingMixin(FrameParts):
         # readers on a worker thread: with a pid given, snapshot() only reads the game, never a window.
         with WalkDialog(self, lambda: self.snapshot(pid), settings.load_profile(name), character=name,
                         skills=lambda: tripplan.game_skills(pid) if pid is not None else None,
-                        state=lambda: tripplan.game_state(pid) if pid is not None else None) as d:
+                        state=lambda: tripplan.game_state(pid) if pid is not None else None,
+                        talents=lambda: tripplan.game_talents(pid) if pid is not None else None) as d:
             if d.ShowModal() != wx.ID_OK:
                 return
             text, title = d.script, d.title
-        self.run_errand(text, title, walk=True, pid=pid, expect=name)
+        self.run_errand(text, title, walk=True, pid=pid, expect=name, into_zones=True)
 
     def open_tool(self, which: str) -> None:
         """Tools, Gem Maker / Equipment Enhancer / Daily chores / Gathering / Dungeons: set up for the
@@ -324,12 +328,12 @@ class EditingMixin(FrameParts):
         can_act = pid is not None and pid not in self.runs and bool(name)
         with ConstructionScanDialog(self, can_act, name) as d:
             code = d.ShowModal()
-            kind = d.kind
+            kinds = d.kinds
             scan_line = d.scan_command()
         if code == SCAN_CONSTRUCTIONS:
             self.run_errand(scan_line + "\n", _("Construction scanner"), pid=pid, expect=name)
         elif code == PUBLISH_REPORT:
-            self.run_errand("construction_scan publish=%s\n" % kind, _("Construction scanner"), pid=pid, expect=name)
+            self.run_errand("construction_scan publish=%s\n" % kinds, _("Construction scanner"), pid=pid, expect=name)
 
     def edit_bag(self) -> None:
         name = active_profile(self)
@@ -455,7 +459,7 @@ class EditingMixin(FrameParts):
                 return
             path = d.GetPath()
         try:
-            source, imported = settings.read_profile_export(path)
+            source, imported, left_out = settings.read_profile_import(path)
         except ValueError as e:
             error(self, _("Couldn't import the settings: {err}", err=e))
             return
@@ -468,7 +472,7 @@ class EditingMixin(FrameParts):
                 return
             character = profiles[d.GetSelection()]
         exists = settings.has_profile(character)
-        if not ask(self, import_confirmation(character, source, exists),
+        if not ask(self, import_confirmation(character, source, exists, left_out),
                    _("Import character settings")):
             return
         try:

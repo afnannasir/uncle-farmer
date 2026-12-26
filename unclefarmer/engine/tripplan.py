@@ -20,10 +20,10 @@ from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from .. import jsonio, travel
+from .. import dangerzones, jsonio, travel
 from ..errors import carry_on
 from ..link import AgentError, AgentLink, server_name
-from . import teleskill
+from . import combos, teleskill
 
 Cell = tuple[float, float]
 How = Literal["planned", "walked", "gang_exit"]
@@ -37,12 +37,15 @@ class Reading:
     """What a plan reads besides the settings and where we stand. rows: the bag rows ({name, count}),
     None when the bag couldn't be read; spells: the (teleport skill, place) pairs the character may
     cast to; vip: plan the rides as free (a VIP whose free entry was refused plans as one who pays);
-    too_high: the rides that turned the character away for its level."""
+    too_high: the rides that turned the character away for its level; cast_barred: no skill can be
+    cast from the map we stand on (a poisoned map without its talent), so the spells are for the way
+    once off it."""
 
     rows: Sequence[travel.Row] | None = None
     spells: tuple[travel.Spell, ...] = ()
     vip: bool = False
     too_high: frozenset[Hashable] = frozenset()
+    cast_barred: bool = False
 
     @property
     def purse(self) -> int | None:
@@ -60,10 +63,13 @@ class Gaps:
 
 @dataclass(frozen=True)
 class Trip:
-    """The way found (None: no way) and which part of the calculation found it (How)."""
+    """The way found (None: no way) and which part of the calculation found it (How). skills_weighed:
+    False when no part of the way could cast a skill (cast_barred, and the way found doesn't go on
+    from another map)."""
 
     legs: travel.Plan
     how: How = "planned"
+    skills_weighed: bool = True
 
 
 def start_avoid(p: Mapping[str, Any]) -> set[Hashable]:
@@ -88,6 +94,8 @@ def trip(p: Mapping[str, Any], here_map: int, me: Mapping[str, Any], goal_map: i
     could only teleport away, however near the goal is; the next leg is planned from outside. Else the
     profile's settings (travel.plan_for_profile) over what read() gives, the rides above our level left
     out and the plan made again. read() is called after the gang-base step, as the trip always did.
+    With no skill to be cast from here (Reading.cast_barred), the first leg is planned without one and
+    what follows it on another map with them, as the trip does: it plans again after each leg.
     above: the caller's own check of the rides above the level (the bot says each once a run); it
     returns their ids. Default: silent."""
     here = (me["x"], me["y"])
@@ -101,16 +109,26 @@ def trip(p: Mapping[str, Any], here_map: int, me: Mapping[str, Any], goal_map: i
     def silent(legs: list[travel.Leg], lvl: int) -> set[Hashable]:
         return {leg["id"] for leg in above_level(legs, lvl)}
     check = above or silent
-    while True:
-        legs = travel.plan_for_profile(p, here_map, here, goal_map, goal_cell, avoid=avoid, too_high=too_high,
-                                       bag=reading.rows, arnebia=reading.purse, spells=reading.spells,
-                                       vip=reading.vip)
-        over = check(legs or [], level)
-        if over <= too_high:     # none, or a plan that takes them all the same
-            break
-        too_high |= over         # each time round leaves out one more ride at least
+
+    def plan_from(mid: int, cell: Sequence[float], spells: tuple[travel.Spell, ...]) -> travel.Plan:
+        while True:
+            legs = travel.plan_for_profile(p, mid, cell, goal_map, goal_cell, avoid=avoid, too_high=too_high,
+                                           bag=reading.rows, arnebia=reading.purse, spells=spells, vip=reading.vip)
+            over = check(legs or [], level)
+            if over <= too_high:     # none, or a plan that takes them all the same
+                return legs
+            too_high.update(over)    # each time round leaves out one more ride at least
+
+    legs = plan_from(here_map, here, () if reading.cast_barred else reading.spells)
+    weighed = not reading.cast_barred
+    if reading.cast_barred and reading.spells and legs:
+        land = travel.arrival_of(legs[0])
+        if land is not None and land[0] != here_map:
+            rest = plan_from(land[0], land[1], reading.spells)
+            if rest is not None:
+                legs, weighed = [legs[0], *rest], True
     walked = legs is not None and travel.walking_first(p, here_map, here, goal_map, goal_cell, avoid=avoid) is not None
-    return Trip(legs, "walked" if walked else "planned")
+    return Trip(legs, "walked" if walked else "planned", weighed)
 
 
 def go_goal(cell: Cell | None, npc: str | None) -> Cell | None:
@@ -156,6 +174,19 @@ def game_skills(pid: int, timeout: float = 1.5) -> list[str] | None:
         return None
 
 
+def game_talents(pid: int, timeout: float = 1.5) -> set[str] | None:
+    """The activated talents of game pid (`mem skills`), on a short connection of its own as game_skills;
+    None when they can't be read. Never raises."""
+    try:
+        with AgentLink(pid=pid, timeout=timeout) as link:
+            reply: Any = link.json("mem skills")
+    except (AgentError, OSError, ValueError):
+        return None
+    if not jsonio.is_object(reply) or "error" in reply:
+        return None
+    return combos.active_talents(reply)
+
+
 def game_state(pid: int, timeout: float = 1.5) -> dict[str, Any] | None:
     """The lean reading of a game (`mem state`: map, self, entities; no bag) on a short connection of
     its own, with its server. For when the full reading fails: it fails whole when only the bag can't be
@@ -173,18 +204,21 @@ def game_state(pid: int, timeout: float = 1.5) -> dict[str, Any] | None:
 
 
 def from_game(p: Mapping[str, Any], snap: Mapping[str, Any], *, who: str,
-              skills: Callable[[], list[str] | None] | None) -> tuple[Reading, Gaps]:
+              skills: Callable[[], list[str] | None] | None,
+              talents: Callable[[], set[str] | None] | None = None) -> tuple[Reading, Gaps]:
     """The Reading for a game's snapshot (`mem`: the bag is in it) and the profile p of the character
     in it, with what couldn't be got. who: that character's profile key (the places its teleport skill
     learned are kept under it). skills: reads the teleport skills of the game (None: no way to), asked
     only when the settings let a trip use them and the class could have one; when it fails the skills
-    of the profile's last scan stand in, and only without those are they said to be unread."""
+    of the profile's last scan stand in, and only without those are they said to be unread. talents:
+    reads the game's activated talents, asked only on a map poisoned all over (_casting_barred)."""
     bag: object = snap.get("bag")
     rows: list[travel.Row] | None = [r for r in bag if jsonio.is_object(r)] if jsonio.is_array(bag) else None
     vip = bool(p.get("vip", False))
     spells: tuple[travel.Spell, ...] = ()
-    unread = False
+    unread = barred = False
     if teleskill.skills_allowed(p) and teleskill.could_teleport(p):
+        barred = _casting_barred(snap, talents)
         have = skills() if skills is not None else None
         if have is None:
             have = _scanned_skills(p)
@@ -196,7 +230,20 @@ def from_game(p: Mapping[str, Any], snap: Mapping[str, Any], *, who: str,
             except Exception as e:      # a learned-places file that can't be read: plan without them
                 carry_on(e, "reading the teleport places")
                 unread = True
-    return Reading(rows, spells, vip), Gaps(bag=rows is None, skills=unread)
+    return Reading(rows, spells, vip, cast_barred=barred), Gaps(bag=rows is None, skills=unread)
+
+
+def _casting_barred(snap: Mapping[str, Any], talents: Callable[[], set[str] | None] | None) -> bool:
+    """On a map poisoned all over without its talent the trip casts no teleport skill (it casts off the
+    fusion beast that protects, standing: engine/poisonmap.no_spells). Unread talents count as off, as
+    the trip counts them."""
+    where: object = snap.get("map")
+    mid: object = where.get("id") if jsonio.is_object(where) else None
+    info = dangerzones.poisoned(mid) if isinstance(mid, int) else None
+    if info is None:
+        return False
+    active = talents() if talents is not None else None
+    return active is None or info.talent not in active
 
 
 def _scanned_skills(p: Mapping[str, Any]) -> list[str] | None:
@@ -232,10 +279,10 @@ class Account:
     airships_off: bool = False
 
 
-def account(p: Mapping[str, Any], reading: Reading, how: How) -> Account:
+def account(p: Mapping[str, Any], reading: Reading, how: How, skills_weighed: bool = True) -> Account:
     """What the trip found with `how` counted from `reading` under the settings p: the same boxes and
     the same item list the plan itself reads (travel.stones_allowed, travel.items_usable,
-    teleskill.skills_allowed, travel.ride_rules)."""
+    teleskill.skills_allowed, travel.ride_rules). skills_weighed: the Trip's own."""
     if how != "planned":
         return Account(how)
     rides_on, _off = travel.ride_rules(p)
@@ -252,7 +299,7 @@ def account(p: Mapping[str, Any], reading: Reading, how: How) -> Account:
         how,
         stones=stones if allowed else (),
         hearthstone=stone if allowed else None,
-        skills=tuple(dict.fromkeys(skill for skill, _place in reading.spells)),
+        skills=tuple(dict.fromkeys(skill for skill, _place in reading.spells)) if skills_weighed else (),
         purse=reading.purse if rides_on else None,
         left_stones=() if allowed else stones,
         left_hearthstone=None if allowed else stone,

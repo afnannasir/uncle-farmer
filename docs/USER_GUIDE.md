@@ -491,6 +491,7 @@ The other tabs under **Advanced** contain more detailed options, including:
 - Which potions and Rice Rolls the pet uses.
 - How the character travels, including walking, cable cars, airships, teleport skills, travel items, and VIP travel.
 - Which keys are used for dialogs, discarding items, and the Action menu.
+- Whether to farm inside the danger zones (off by default), and the fusion power to leave one at and to go back at, which Polson Wetland uses too (**Fighting** tab, **Danger zones and Polson Wetland**; see [Danger zones](#danger-zones) and [Polson Wetland and its poison](#polson-wetland-and-its-poison)).
 - What the bot may touch of an item you never set a rule for: with **Items with no rule: touch only what this run picked up** ticked (it is off until you tick it), Gathering sells and stores only what the run picked up - what was in the bag before it began, or came in by a purchase or from the storehouse, is left alone (see "Selling gathered items" in the Gathering section). A sale you ask for yourself is never limited.
 
 Two of these numbers matter only when the game agent can't do the work itself, and do nothing otherwise:
@@ -504,15 +505,15 @@ A third number is a fallback too, but it is used also with a working agent: **Pa
 
 The bot fills the keys from the game's own key settings each time it scans the character (when it logs in, every 30 minutes, and when a run starts). A key you change yourself on Advanced's **Keys** tab, and the **Attack keys when skills can't be read**, are kept: a scan leaves them as you typed them, until the game has the same key (a scan that finds it, or **Read keys from the game**), when the key follows the game again. **Read keys from the game** gives the keys it reads back to the game, which they follow again from then on; the attack keys follow the game again when you type back the keys of your first-page skills, as the **Skills** tab lists them.
 
-**Reset the fighting settings to their defaults** (on Advanced's **Fighting** tab) puts the fighting settings back as a new character has them: the pause between attack keys, the times and casts to give up a fight, the skill pressing, the attack range, the chase, the **Target keys pick** choice (not the keys that target), each skill's use, the fight readings, and the fighting boxes of the character window. Your keys, bag, supplies and everything else stay as they are. A profile keeps the values older versions saved in it, so this helps when fights have become slow: there is no need to delete the whole profile. Nothing is kept until you save.
+**Reset the fighting settings to their defaults** (on Advanced's **Fighting** tab) puts the fighting settings back as a new character has them: the pause between attack keys, the times and casts to give up a fight, the skill pressing, the attack range, the chase, the **Target keys pick** choice (not the keys that target), each skill's use, the fight readings, and the fighting boxes of the character window. Your keys, bag, supplies, the **Danger zones and Polson Wetland** choices and everything else stay as they are. A profile keeps the values older versions saved in it, so this helps when fights have become slow: there is no need to delete the whole profile. Nothing is kept until you save.
 
 ### Exporting and importing a character's settings
 
-**Character → Export character settings** writes a character's choices to a file, and **Import character settings** reads one into a character once you confirm. The file must be a character-settings file of Uncle Farmer: an export, or a saved profile from the `profiles` folder (a profile written by hand is taken only if it holds one of the three things every saved profile has: its identity, its attack keys or its PK mode). Any other file is refused, and nothing changes. When the file is the application's `settings.json`, a plan or a plan's export, the message says so, and says where a file that can be imported comes from: **Character → Export character settings** for a character, and **Import** in the menu of the Plans tab for a plan. A file saved with Notepad is read whichever way it was saved (UTF-8, with or without its byte order mark, or Unicode); a file that is not text is refused with a message that says how to save it as UTF-8, a file that is empty or is not valid JSON with a message that says so (and the line and column where the text stops making sense), and a file with objects and lists nested more than 64 levels deep, which no character's settings are, is refused as not being a character-settings file. An import replaces every choice of the character (combat, keys, potions, bag, pets, travel, restock, the team, the talents, the medals, the Before farming and After farming lists and the Autopilot's choices) but keeps what belongs to that character alone: its scan, the hearthstone place it learned, the gathering places it learned, its saved account, and the daily schedule its Autopilot made. The question before the import says both. A bot that is already running for that character keeps the choices it started with: stop it and start it again to use the imported ones.
+**Character → Export character settings** writes a character's choices to a file, and **Import character settings** reads one into a character once you confirm. The file must be a character-settings file of Uncle Farmer: an export, a saved profile from the `profiles` folder, or a file that holds only some of a character's choices - what it names is taken as written, every choice it leaves out goes back to its default value, and the question before the import says so. (A file that names `attack_keys`, `hp_key` and `sheet_every` together, as every saved profile does, is read as a saved profile: an old default in it is brought up to date, as when a profile is loaded.) Any other file is refused, and nothing changes. When the file is the application's `settings.json`, a plan or a plan's export, the message says so, and says where a file that can be imported comes from: **Character → Export character settings** for a character, and **Import** in the menu of the Plans tab for a plan. A file saved with Notepad is read whichever way it was saved (UTF-8, with or without its byte order mark, or Unicode); a file that is not text is refused with a message that says how to save it as UTF-8, a file that is empty or is not valid JSON with a message that says so (and the line and column where the text stops making sense), and a file with objects and lists nested more than 64 levels deep, which no character's settings are, is refused as not being a character-settings file. An import replaces every choice of the character (combat, keys, potions, bag, pets, travel, restock, the team, the talents, the medals, the Before farming and After farming lists and the Autopilot's choices) but keeps what belongs to that character alone: its scan, the hearthstone place it learned, the gathering places it learned, its saved account, and the daily schedule its Autopilot made. The question before the import says both. A bot that is already running for that character keeps the choices it started with: stop it and start it again to use the imported ones.
 
 ### Copying settings from another character
 
-**Copy from another character** (at the bottom of the character window) takes a part of another character's settings: its **Before farming** or **After farming** list, its **attack settings and skill use**, or its **team settings**. For the lists, choose how (**How, for lists and supplies**): the other character's steps are added to this character's list (each one ticked here too, the ones only here staying) or replace it; the attack settings and the team settings are always set as theirs. The attack settings are the fighting boxes of the character window and Advanced settings' fine tuning of the fight (the same ones **Reset the fighting settings** puts back), plus each skill's use; never the keys, **PK mode**, the fusion beast, walking (diagonally, stuck walks), the death, low HP, corpse, boss, chest and experience card settings, or the stops (drop time, level, no kills). The team settings are those of the **Team** tab except **Team Monster Hunting**. Each skill's use is copied only between two characters of the same class: for another class the bot asks first and copies the rest of the attack settings. Nothing is kept until you save. The bag's lists are copied in **Bag and supplies** (see "Copying from another character" there).
+**Copy from another character** (at the bottom of the character window) takes a part of another character's settings: its **Before farming** or **After farming** list, its **attack settings and skill use**, or its **team settings**. For the lists, choose how (**How, for lists and supplies**): the other character's steps are added to this character's list (each one ticked here too, the ones only here staying) or replace it; the attack settings and the team settings are always set as theirs. The attack settings are the fighting boxes of the character window and Advanced settings' fine tuning of the fight (the same ones **Reset the fighting settings** puts back), plus each skill's use; never the keys, **PK mode**, the fusion beast, the **Danger zones and Polson Wetland** choices, walking (diagonally, stuck walks), the death, low HP, corpse, boss, chest and experience card settings, or the stops (drop time, level, no kills). The team settings are those of the **Team** tab except **Team Monster Hunting**. Each skill's use is copied only between two characters of the same class: for another class the bot asks first and copies the rest of the attack settings. Nothing is kept until you save. The bag's lists are copied in **Bag and supplies** (see "Copying from another character" there).
 
 ### How the bot chooses a route
 
@@ -589,6 +590,8 @@ On a night nobody watches, a run can go on for hours without a kill: every monst
 - The third time, it says "no kill for 30 minutes - stopping the run" and ends the run the way a used-up drop time does: it goes where your plan says a run ends.
 
 A farm that fights only some names (a rare monster) never stops for this: it only tries elsewhere.
+
+On a map with a [danger zone](#danger-zones) that the bot is keeping out of (farming inside is not ticked, or nothing protects you yet, for example while the fusion power refills), each of these warnings, the one that stops the run too, is followed by "the only monsters left are in Poison Swamp" (with the zone's name) when every monster in sight that the farm could otherwise fight stands in it.
 
 A kill starts the count again. So does a trip away from the map (town, a death, a boss left behind) or a long pause, which start the minutes again. It never applies in a dungeon, whose timer ends the visit.
 
@@ -1086,7 +1089,7 @@ If the red or blue potion assigned to a hotkey runs out, or the game replaces it
 
 If it finds more, it announces the change and assigns them to an empty hotkey between fights.
 
-A potion you chose by name that has run out is replaced by the best other potion of its kind, and the bot says so once. The same holds for a key typed in an old profile that has nothing left on it. While one of your red or blue potion stacks is down to 20 or fewer, the bot reads the hotkeys and the backpack every few seconds instead of once a minute, so it notices the last one being used. **Stop when the potions run out** stops the run only when no potion of that colour is left, and not when a supply row can still bring some on this run (never inside a dungeon, and never when following a player). A class that heals with its own skill (Sorceress, Priest) with **Heal with the class's own heal skill** ticked never stops for red potions: it says "no red potions left - healing with skills only" and goes on; blue potions still stop it. A potion that is only in the bag, on no hotkey, is listed as "in the bag, not on a hotkey": with agent 40 or later the bot drinks it in a fight too, and with an older one between fights.
+A potion you chose by name that has run out is not replaced by another one: the bot says so once, and with none of that potion left the run stops, or a restock trip brings it. A key typed in an old profile that has nothing left on it is different: with the potion left on automatic, the best other potion of its kind is drunk instead, and the bot says so once. While one of your red or blue potion stacks is down to 20 or fewer, the bot reads the hotkeys and the backpack every few seconds instead of once a minute, so it notices the last one being used. **Stop when the potions run out** stops the run only when no potion of that colour is left (with a potion chosen by name: none of that potion), and not when a supply row can still bring some on this run (never inside a dungeon, and never when following a player). A class that heals with its own skill (Sorceress, Priest) with **Heal with the class's own heal skill** ticked never stops for red potions: it says "no red potions left - healing with skills only" and goes on; blue potions still stop it. A potion that is only in the bag, on no hotkey, is listed as "in the bag, not on a hotkey": with agent 40 or later the bot drinks it in a fight too, and with an older one between fights.
 
 If no empty hotkey is available, the bot uses items directly from the backpack between fights.
 
@@ -1162,12 +1165,14 @@ Sometimes the game refuses a transformation. When that happens, the bot continue
 
 The retry intervals increase over time:
 
-- After one minute.
-- Then after two minutes.
-- Then four minutes.
-- This continues up to a maximum interval of ten minutes.
+- After 10 seconds.
+- Then after 20 seconds.
+- Then 40 seconds.
+- This continues to double, up to a maximum interval of ten minutes.
 
-The walking assistant uses shorter retry intervals, starting at 15 seconds and increasing to one minute.
+The walking assistant also starts at 10 seconds, but never waits more than one minute.
+
+The same intervals apply when the game refuses the beast at the entrance of a danger zone or of Polson Wetland. When the bot gives up going in for low HP or fusion power, it waits one minute, then two, and so on, up to ten minutes.
 
 The Log tab reports the failed attempt and reports again when the beast is finally activated.
 
@@ -1382,19 +1387,23 @@ This is not a daily chore, so you can run it whenever you have something to coll
 
 **Include highlands taken from other gangs**: tick this to also scan the highlands your gang took from other gangs. It is off by default. Daily chores still repairs only your gang's own highlands.
 
-**Publish when the scan finishes, without asking**: tick this to publish the report as soon as the scan is done. It uses the **Publish as** choice. It sends nothing if everything is at 100%, or if nothing changed since the last report.
+**Publish as**: three checkboxes, **Gang announcement**, **Broadcast (with a sound)** and **System message**. Tick one or several; the announcement is ticked at first, and your ticks are kept for all your characters. They are sent one after the other. If one of them fails or the game doesn't confirm it, the log says which went out, which weren't confirmed and which weren't sent, so that you don't send one twice. **Publish** with none ticked asks you to tick one and sends nothing.
+
+**Publish when the scan finishes, without asking**: tick this to publish the report as soon as the scan is done, in every way ticked under **Publish as**. It sends nothing if everything is at 100%, and leaves out each way whose report hasn't changed since you last sent it that way.
+
+**Highlands first**: tick this to list every highland entry first, the least complete first, and then the Magic Cannon and Supply Camp, the least complete first. Unticked, everything is listed by how complete it is. It changes the report in the window, what Copy gives, what is published and schedules, not the order the bot walks in. It is off by default. When that order differs from the order by percentage, the published report starts with "Gang constructions, highlands first" instead of "Gang constructions, least complete first".
 
 The report is kept once for the whole PC, and your characters may be in different gangs, so a character publishes only the report it read itself. The window says who read the last one; to publish it with another character, scan with that character first (a script's `publish=` stops the same way). Copy works with any report.
 
-**Copy** puts the short report on the clipboard. A gang elder can also **Publish** it as a gang announcement, a broadcast (which plays a sound) or a system message. The bot always asks first. A new announcement replaces only the older reports published by the same character, never another elder's.
+**Copy** puts the report on the clipboard. A gang elder can also **Publish** it. The bot always asks first, naming every way it will go out and showing the text of each. A new announcement replaces only the older reports published by the same character, never another elder's.
+
+A report goes whole, up to the game's own limit of 1000 characters, which fits every camp and highland a gang can have. Beyond that it would end with "and 2 more" (or how many places were left out).
 
 Tick **Put each highland on its own line** to publish a gang announcement as a list: the title first, then a line for each camp and each highland, with a highland's turret and wall together ("highland 80: turret 95.0%, wall 98.0%"). The setting is kept for all your characters and also applies to a scheduled announcement. A script can choose for one line with `lines=yes` or `lines=no` after `publish=announcement` or `auto=announcement`. A broadcast and a system message turn a line break into a space, so they are always one line. The game's agent must be up to date; if it is too old, the announcement goes out as one line and the log says so.
 
-**Send the whole report, up to 1000 characters**: a published report stops at 180 characters. What doesn't fit is left out, and the report ends with "and 2 more" (or how many places were left out). Tick this to send up to 1000 characters, the game's own limit. That fits every camp and highland a gang can have. It is off by default, it is kept for all your characters, and it also applies to Copy and to schedules.
+To do this automatically, open **Run, Schedules**, go to the **Tools** tab and add one of the three "scanning the constructions" tasks for your elder. At the set time the bot scans and publishes without asking. It publishes nothing when everything is at 100%, or when the report is the same as the last one this character sent that way. A place the bot couldn't read is never counted as finished: the report says how many, and when everything that was read is at 100% but some places are missing, nothing is published.
 
-To do this automatically, open **Run, Schedules**, go to the **Tools** tab and add one of the three "scanning the constructions" tasks for your elder. At the set time the bot scans and publishes without asking. It publishes nothing when everything is at 100%, or when the report is the same as the last one this character sent that way.
-
-In a script, use `construction_scan`, `construction_scan publish=broadcast` to send the last report, or `construction_scan auto=broadcast` to scan and send it if there is something new. The kinds are `announcement`, `broadcast` and `system`. Add `taken=yes` to also scan highlands taken from other gangs, or `taken=no` to skip them. Without it, the checkbox in the window decides. Schedules follow the checkbox too.
+In a script, use `construction_scan`, `construction_scan publish=broadcast` to send the last report, or `construction_scan auto=broadcast` to scan and send it if there is something new. The kinds are `announcement`, `broadcast` and `system`; give several with commas and no space, such as `publish=announcement,system`. Add `taken=yes` to also scan highlands taken from other gangs, or `taken=no` to skip them, and `highlands_first=yes` or `highlands_first=no` for the order of the report. Without them, the checkboxes in the window decide. Schedules follow the checkboxes **Highlands first**, **Put each highland on its own line** and **Include highlands taken from other gangs** too; each scheduled task keeps its own way of publishing.
 
 ### Daily chores
 
@@ -2135,6 +2144,21 @@ Closed maps and maps inside dungeons are not included.
 
 You can also specify a particular cell on the selected map if you want to reach a more exact location.
 
+**A cell inside a danger zone.** With **Farm inside poison, lava and fire zones when protected** ticked
+(Advanced, **Fighting** tab, **Danger zones and Polson Wetland**), **Walk to** can go to a cell inside a
+[danger zone](#danger-zones). Only the **Walk to** window goes in: a script's `go` and a private message's
+`home` stop at the zone's edge, since nothing would watch the character once they go on. It does so when you
+are protected as it starts the last stretch: Poison
+Immunity in the Poison Swamp, or any fusion beast that is on (the Swift beast it rides counts) and isn't
+about to expire, with more fusion power than the leave line. A beast that costs no fusion power needs no
+power. No beast is put on because of the zone. The zone is open for that walk only. If the protection goes
+on the way, the bot walks out and stops at the zone's edge. Ending inside, it says where you are and, on a
+beast that costs fusion power, about how many minutes it still lasts. Nothing watches once **Walk to** has
+ended, so leave the zone yourself before then. Without protection, or with the box off, it stops on the open
+ground beside the cell and says why. A cell too far inside to be reached from open ground (the middle of the
+swamp) stops the walk with the reason. With the box off, a cell deep inside a zone on another map still
+gives "no way".
+
 ### Showing the route
 
 Choose **Show the route** to read, in the box below the lists, the route from where you stand to what
@@ -2149,7 +2173,10 @@ ticked, the class's teleport skill only when **Use the class's teleport skill (M
 a cable car, a teleport circle or an airship only when its box (**Use cable cars and teleport
 circles**, **Use airships**) is ticked and your Arnebia pays its fare (**I'm a VIP** makes them free),
 and the walk goes on foot whenever it can if **Walk whenever the maps connect on foot** is ticked. A
-ride that needs a higher level than your last character sheet shows is left out too.
+ride that needs a higher level than your last character sheet shows is left out too. For a cell in a
+[danger zone](#danger-zones), the route also follows the **Farm inside poison, lava and fire zones when
+protected** box. From Polson Wetland without Poison Immunity it casts no teleport skill on that ground, as
+the walk casts none there: it walks out first and may cast it from the next map.
 
 Under the route it says what it counted and what your settings left out:
 
@@ -2193,25 +2220,190 @@ You can press **Pause** to stop the journey.
 
 ### Polson Wetland and its poison
 
-Polson Wetland's poisoned ground hurts anyone on it, unless they have activated the General talent
-Poison Immunity or are on a fusion beast (any kind). Without the talent:
+Polson Wetland's poisoned ground hurts anyone on it, all over the map, with pulses of 45 % of the
+maximum HP that can come in bursts, unless they have activated the General talent Poison Immunity or
+are on a fusion beast (any kind). Without the talent:
 
 - A trip through it (the only way to the Underground Water Cave and the sailing port beyond) gets on
   a fusion beast before stepping in and stays on it all the way across, without stopping to fight.
   Your fastest Swift beast goes on first, else your strongest Fierce one, whatever your travel beast
   setting says. If no beast will go on, it waits out a fight that just ended; if there's still none,
-  the run stops before the step in, and the log says why.
-- A trip that ends there (farming, gathering) goes, and says once that Poison Immunity isn't
-  activated: every fight there is on foot, in the poison.
-- Leaving Polson Wetland is never refused.
+  the run stops before the step in, and the log says why. With too little fusion power for the way
+  across (also for a **Walk to** there), it waits at the door, off the beast, until there is enough.
+- A travel line or a **Walk to** that ends there goes, and says once that Poison Immunity isn't
+  activated: every fight there is on foot, in the poison. A **Walk to** gets on a fusion beast (any
+  kind) at the door before stepping in, waiting there up to 30 seconds for one that will go on; with
+  none it goes in on foot and says so, then gets on one as soon as one will, without using the
+  hearthstone for that.
+- A beast lost on the way across counts as nothing protecting you (see below).
+- Getting unstuck never walks nor pushes into it.
+- If the talents can't be read, Poison Immunity counts as off (a refused farm says the talents can't be
+  read, instead of asking for a beast).
+- Leaving Polson Wetland is never refused. While on it, the bot never swaps the fusion beast that is on
+  nor takes it off, and casts no teleport spell from there.
+
+#### Farming Polson Wetland
+
+A farm of it goes in only when something protects you:
+
+- the Poison Immunity talent: everything then works as on any other map; or
+- the beast chosen in **Fight as fusion beast**, when it is a usable Fierce beast ("auto" takes your
+  strongest one; the game's agent must be recent enough to read the fusion power). A Swift beast
+  protects too, but your skills are off on it, so it is never used to farm.
+
+Without either, the farm is refused and said once, and the script or plan goes on with its other
+spots. If nothing else could be farmed, the run stops where it is, and a character chain leaves that
+character out of this chain (it isn't marked done). A beast on cooldown (just after a dungeon, say) is
+not a refusal: the bot waits for it. A beast that expires must last the walk in and back with 3 minutes
+to spare; inside, it walks out in time to reach a door with 2 minutes left, with the hearthstone if the
+walk is longer than what is left (only with the stones box ticked: see [Danger zones](#danger-zones)).
+
+With a beast, the trip stops at the door (Fertile Wilds, the sailing port or the water cave, on the side you
+come from). There, near the door (in a safe zone when there is one), the beast stays off until the fusion power
+is back to the go back line (**Go back into a zone when fusion power is back to:**, 100 by default) or more
+when the farm is far from a door; then, once it has been quiet for 20 seconds, the beast goes on, red potions
+bring HP up to 95 % (without one, being at full HP before the beast is enough) and you go in. Inside, the
+fusion power, the beast and the talent are read every few seconds. It walks out to the nearest door to Fertile
+Wilds or the sailing port (never into the water cave), beast on, without stopping to fight (only a monster that
+blocks the way is fought). With **Close windows the game opens by itself** unticked, a window that comes up on
+the way out sends it home with the hearthstone at once, and the window stays for you (with no hearthstone to
+use past it, or the stones box unticked, the bot closes that window all the same, and says so). It walks out:
+
+- when the power reaches the leave line (**Leave a zone when fusion power drops to (under 10, at your own
+  risk):**, 10 by default), or a higher one far from a door (about 2 per 100 steps, plus 3);
+- at the end of each farm line, before a `wait` by message, and at the end of the run (with the
+  hearthstone first when the end uses it). An end place inside Polson Wetland is not walked to: the run
+  ends where it is if that is in a safe zone, else on a map without monsters. (A keyboard profile applied
+  while you stand there never moves you.)
+
+Those two lines are under **Danger zones and Polson Wetland** on Advanced's **Fighting** tab. Polson Wetland
+uses them too, and needs no box: farming it only takes the talent or the beast.
+
+A protection never fails: a big hit no monster cast, while the beast or the talent is there, changes nothing.
+With nothing protecting you (the beast gone or the talent turned off), it uses the hearthstone at once
+(with the stones box ticked), or else gets on a beast and walks out - as soon as one will go on, if not at first. A beast lost on the way out, on a crossing or on a farm's trip to town counts
+too. If it cannot get out, the run stops and leaves the character to you. A death there always comes back in
+the city, then through the door.
+
+The same applies when a run starts on Polson Wetland with no beast on. Stop moves nothing and tells you
+how many minutes the beast will still last; Pause says it too, and a player's `pause`, `stop` or `come`
+by message gets it in the answer. While following or coming to a player, the bot never goes to them in
+Polson Wetland without the talent: it waits at a door it reaches without going in (from Marion Sea,
+the sailing port's). With nothing running, a player's `home` does the same when the farm it goes back to
+began on Polson Wetland and you have no talent: it stops at that door and tells them why. (Sent during a
+run without the talent, `home` ends it where that is safe, as said above for a run's end place.) A way that
+only crosses it (to the water cave, or between the sailing port and
+Fertile Wilds) is crossed on a beast, as any trip is. If a teleport or a summons lands it there, it walks
+out on the beast to a door and waits there; the hearthstone is used first only with no beast on (and the
+stones box ticked). Walk-offs
+from a boss go only to Fertile Wilds from there, and never into it. The map survey leaves it out.
 
 ### Lava
 
 The volcanic caves' lava lake and magma can be walked on, but a character standing in them loses
-HP. The bot treats them as walls: it walks, stands and fights only on the islands and bridges. A
-monster out in the lava is fought from the shore when it is within your attack's reach, and left
-alone when it isn't. On the two maps where lava is the only way between parts of the map (Deep
-underground and Demon Castle), it stays walkable.
+HP. The bot treats them as walls (see the lava lake below): it walks, stands and fights only on the
+islands and bridges. A monster out in the lava is fought from the shore when it is within your attack's
+reach, and left alone when it isn't. On the two maps where lava is the only way between parts of the map
+(Deep underground and Demon Castle), it stays walkable. The lava lake of the volcanic cave is also one of
+the [danger zones](#danger-zones): with a fusion beast it can be farmed inside, or walked into with
+**Walk to**.
+
+### Danger zones
+
+Three places cost a character 45 % of its maximum HP at every pulse, and the pulses can come in
+bursts, so leaving fast does not save one that is not protected: the Poison Swamp of Margit
+Rainforest, the lava lake of the volcanic cave and the bonfire in the courtyard of Black Forest. The
+bot treats them (and one cell round the swamp and the bonfire) as walls: it plans no step in them,
+whether it patrols, travels between ports or walks to a spot (unless you are protected and it farms
+inside one, or **Walk to** goes to a cell in one). The ready patrol loops of these
+maps are moved onto the open ground. If a zone could not be closed without cutting the map apart,
+it is left walkable. If a game update moves one of these zones, the bot says that the
+danger zone data doesn't match the map and ignores that zone.
+
+The game can still put a character in one of them: a run started there, a teleport, a monster that
+pulls it in, a step by hand while the run is paused. The bot then says so and walks it out by the
+shortest way, and with the hearthstone when walking doesn't get it out. If neither does, it says so
+at once, ends the run and leaves the character to you, never walking it again; a character chain
+stops and says why. It doesn't fight with it any more either (at most it drinks potions and heals
+while the run ends), and its fusion beast stays on. A big hit that no monster cast, right next to the
+swamp or the bonfire, makes it move further off.
+
+The hearthstone is the bot's own way out here, so it follows **Use teleport stones and the hearthstone
+from the bag in routes and when stuck** (Advanced, Travel; unticked until you tick it): unticked, the bot
+never uses a stone to get out of a zone or off Polson Wetland, not even with nothing protecting you - it
+only walks, says that the hearthstone was not used, and if it cannot get out leaves the character to you.
+Tick the box if you would rather spend the stone than risk the character.
+
+A window the game opens (a team invite, a notice) takes the walking keys. With **Close windows the
+game opens by itself** unticked, one that comes up while the character walks out of a zone doesn't
+keep it there: the hearthstone takes it home past the window, which stays for you. With no
+hearthstone to use past it (or the stones box unticked), the bot closes that window all the same, and
+says so.
+
+Nothing walks into a zone either: on those maps a melee character presses its attacks from where it
+stands once in reach (it walks up on safe ground first), no leap or charge lands next to one and no
+Escape jumps back into one, a monster standing deep in one is left alone even while it attacks,
+following a player who stands in one waits at its edge without teleporting there, and `come`
+answers from the edge. Shots still pass over the swamp and the bonfire.
+
+Walking out only limits the damage: a burst can still kill. After a death in one of them the
+character never comes back on the spot: with Resurrection Crystals ticked it comes back at the start
+of the map with a crystal, otherwise where it would have before (a follower: on the map, unless the
+player it follows says otherwise). If you press Stop while the character is inside, the bot moves
+nothing and only tells you where it is, and how many minutes its fusion beast still lasts: leave the
+zone yourself. Pause, and a player's `pause`, `stop` or `come` by message, say the minutes too.
+
+#### Farming inside a zone
+
+A character can farm inside these zones while it is farming their map, but only when this is turned on
+(**Farm inside poison, lava and fire zones when protected**, under **Danger zones and Polson Wetland** on
+Advanced's **Fighting** tab; off by default) and only when something protects it:
+
+- in the Poison Swamp, the Poison Immunity talent; or
+- in all three, the beast chosen in **Fight as fusion beast** (on the character window's **Fighting** tab),
+  when it is a usable Fierce beast ("auto" takes your strongest one; the game's agent must be recent enough
+  to read the fusion power). A Swift beast protects too, but your skills are off on it, so it is never used
+  to farm.
+
+The two fusion power lines under the box also serve [Polson Wetland](#polson-wetland-and-its-poison), box
+ticked or not. **Leave a zone when fusion power drops to (under 10, at your own risk):** goes from 6 to 90
+(10 by default), and **Go back into a zone when fusion power is back to:** from 20 to 100 (100 by default).
+The go back line must be at least 10 above the leave line: when it isn't, OK raises it and a message says so.
+Under 10 is at your own risk: the beast comes off by itself at 0 and can't be put on again under 10, and a
+long way out, or finishing a fight first, may use up what is left.
+
+With the talent, the bot goes in once HP is at 95 % and nothing has taken any for 20 seconds, and farms
+the swamp like any other ground (it says so once you stand in it); if the talent is turned off meanwhile,
+it walks out. Turn the talent on while it farms the swamp on a beast and it goes on with the talent: the
+fusion power no longer matters.
+
+With a beast it goes by visits. When a monster is in the zone, the bot waits until the fusion power is back to
+the go back line, the beast off meanwhile (taken off after 15 seconds even while monsters strike). Then it
+waits for a quiet moment, a little away from the zone,
+taking on no new monster for up to 90 seconds. It puts the beast on outside, drinks red potions up to 95 % HP
+(the beast raises your maximum HP, not your HP; without a red potion, being at full HP before the beast went on
+is enough) and goes in. The beast is kept off only while its power refills and, for 90 seconds at most, while
+waiting for that quiet moment: if none comes by then, no monster is left there, or your HP can't be brought up,
+the bot farms on with the beast and tries again later. A beast on cooldown is waited for, "auto" passes over a
+beast the game refused lately while another Fierce one would do, and a beast that expires within 3 minutes is
+not taken in.
+
+Inside, the bot reads the fusion power and the beast every few seconds and walks out, beast still on:
+
+- when the power reaches the leave line (a fight under way ends first while the power allows);
+- when the beast is gone or about to expire;
+- when HP is under 60 % (at once, even while a fight is being finished), or no monster has been in the zone
+  for 45 seconds;
+- before a trip to town, a `wait` by message, or the end of the farm.
+
+A protection never fails: a big hit no monster cast, while the beast or the talent is there, changes nothing.
+
+On the way out, only a monster that blocks the way is fought, and only while the beast or the talent
+still protects you. The beast comes off outside. After low power it stays off until the power is back, and meanwhile no beast
+that costs fusion power is used (a free Swift still may); the farm goes on outside. A treasure chest in
+the zone is opened like any other while you farm there. A reason to leave comes first: no chest is started
+then, and a walk to one stops; it is tried again later. The protection is what keeps the character alive: a
+burst of pulses on an unprotected one can kill before it gets out.
 
 ## Several games at once
 
@@ -2355,6 +2547,8 @@ Results are saved separately for each character. You can review:
 - **Skills used:** Every skill your character cast, how many times, how much damage it did and its share of all your skills' damage, its critical hits and misses, and how much it healed. The skills that did the most damage come first.
 - **Healing:** At the end, for classes that heal (such as Priests and Sorcerers): how much your own healing skills healed your character, your pet, and anyone else. Potions are not counted here.
 
+- **Danger zones:** when the character farmed inside a danger zone or Polson Wetland: how many visits, the time inside and, when some did, how many ended for low fusion power.
+
 Skills and healing are counted from this version on. Older runs show that they weren't counted.
 
 You can choose which period to review:
@@ -2464,6 +2658,10 @@ If the game does not provide a particular statistic, Uncle Farmer displays `null
 
 When a run farmed two maps or more, its results add a **Map by map** part: for each map, the time spent farming on it (not the trips away from it, nor a pause), its kills and kills an hour, the arnebia and the shards gained on it, the chests opened there and the deaths. A day's or a week's results add the maps up the same way. What was made on a map before the character leaves it (a trip to town, the end of a wait on another map) is counted for that map, and so is a death that sent the character to town. A run that farmed one map shows the results it always did. The Results window's "Last run" shows a run carried on after an interruption whole, its parts added up, as the end of the run does.
 
+### Danger zones in the results
+
+When a run farmed inside a [danger zone](#danger-zones) or Polson Wetland, its results add a line such as "Danger zones: 3 entries, 00:12 inside, left once for low fusion power", and the spoken summary says "zones: 3 entries, 12 min inside, left once for low fusion power". An entry is each time the bot starts farming inside: once the beast is on and it has gone in or, with Poison Immunity, once the character first stands in the swamp. The number of visits that ended for low fusion power is said only when some did. The time inside runs until the visit ends, without pauses, jobs or trips; the walk out of Polson Wetland counts, in the farming time too. Each visit ends once: for low fusion power (the leave line, or a trip the power would not cover), or for anything else (low HP, no monster left, the beast or the talent gone, a trip to town, the end of the farm, a death). If you press Stop while the character is inside, no leaving is counted, since it stays there. A day's or a week's results add these up; results saved by earlier versions have none.
+
 ### Quick results and spoken summaries
 
 You don't always need to open the Results window to check how things are going.
@@ -2472,7 +2670,7 @@ You don't always need to open the Results window to check how things are going.
 - Press **Ctrl+Shift+R** in Uncle Farmer to hear the same summary for the selected game.
 - When a run ends, Uncle Farmer speaks a short summary automatically.
 
-The summary starts with how long the character has farmed and how much of today's public area drop time is left, then the kills, contribution, experience and any level ups. For example: "farmed 2 h 15 min, drop time left 3 h 20 min, 340 kills, 4,183 contribution, 12,000 experience". The drop time comes from the character sheet; it is left out until the game has shown it. Damage and loot are in the Results window.
+The summary starts with how long the character has farmed and how much of today's public area drop time is left, then the kills, the chests opened and the danger zone visits (when there were any), contribution, experience and any level ups. For example: "farmed 2 h 15 min, drop time left 3 h 20 min, 340 kills, 4,183 contribution, 12,000 experience". The drop time comes from the character sheet; it is left out until the game has shown it. Damage and loot are in the Results window.
 
 You can also change the spoken results settings to hear an update every few minutes or turn these announcements off.
 
