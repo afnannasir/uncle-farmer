@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from conftest import Clock, as_bot, stand_in
 
-from unclefarmer import settings
+from unclefarmer import phrases, settings
 from unclefarmer.engine import keyboard, script, triggers
 from unclefarmer.engine.bot import Stopped
 from unclefarmer.engine.combat import SkillBook
@@ -93,8 +93,10 @@ class Game:
             return "tapped"
         if line.startswith("phrase "):
             _, slot, text = line.split(maxsplit=2)
-            with self.phrase_path.open("a", encoding="utf-8") as out:
-                out.write(f"{slot},{text}\n")
+            bindings = phrases.read(str(self.folder), 42, strict=True)
+            bindings[int(slot)] = text
+            self.phrase_path.write_text("".join(f"{key},{value}\n" for key, value in bindings.items()),
+                                        encoding="utf-8")
             return "set"
         raise AssertionError(line)
 
@@ -189,6 +191,27 @@ def test_capture_and_persist_both_pages_items_and_phrases(game: Game) -> None:
     assert keyboard.names(new) == ["First layout"]
     assert keyboard.Profile.model_validate(new["keyboard_profiles"]["First layout"]) == captured.profile
     assert new["trigger_sequences"] == p["trigger_sequences"]
+
+
+def test_capture_keeps_bom_prefixed_multilingual_bindings(game: Game) -> None:
+    text = "你好 دنیا café"
+    game.phrase_path.write_text(f"1,{text}\n2,équipe", encoding="utf-8-sig")
+    captured = keyboard.capture(game, str(game.folder), "Test character")
+    assert captured.profile.phrases == {1: text, 2: "équipe"}
+
+
+def test_corrupt_utf8_stops_capture_and_profile_application(game: Game) -> None:
+    original = b"1,\xff"
+    game.phrase_path.write_bytes(original)
+    with pytest.raises(UnicodeDecodeError):
+        keyboard.capture(game, str(game.folder), "Test character")
+
+    game.save("Layout", skills={1: {"id": 12, "name": "Bull's Eye"}}, phrases={1: "/6"})
+    with pytest.raises(Stopped) as stopped:
+        keyboard.apply(as_bot(game), "Layout")
+    assert isinstance(stopped.value.__cause__, UnicodeDecodeError)
+    assert game.keys == game.sends == []
+    assert game.phrase_path.read_bytes() == original
 
 
 def test_apply_replaces_only_saved_slots_and_checks_exact_item_type(game: Game) -> None:

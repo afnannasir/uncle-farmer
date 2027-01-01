@@ -118,6 +118,29 @@ def test_arrange_does_not_write_when_slots_cannot_be_verified(tmp_path: Path, ba
     assert bot.a.sent == []
 
 
+def test_arrange_keeps_the_bom_prefixed_first_slot(tmp_path: Path) -> None:
+    folder = game(tmp_path)
+    Path(phrases.path(folder, 5)).write_text("1,你好 دنیا", encoding="utf-8-sig")
+    bot = Bot()
+    result = phrases.arrange(as_bot(bot), folder, 5, "Hunter", True)
+    assert result[1] == "你好 دنیا"
+    assert bot.a.sent == ["phrase 2 /6", "phrase 3 /5", "phrase 4 /4"]
+
+
+def test_malformed_utf8_is_displayable_but_never_used_to_fill_slots(tmp_path: Path) -> None:
+    folder = game(tmp_path)
+    path = Path(phrases.path(folder, 5))
+    original = b"1,good\n2,bad\xff"
+    path.write_bytes(original)
+    assert phrases.read(folder, 5) == {1: "good", 2: "bad\ufffd"}
+    with pytest.raises(UnicodeDecodeError):
+        phrases.read(folder, 5, strict=True)
+    bot = Bot()
+    assert phrases.arrange(as_bot(bot), folder, 5, "Hunter", True) == {}
+    assert bot.a.sent == []
+    assert path.read_bytes() == original
+
+
 # ---------------------------------------------------------------- slot_of
 def test_slot_of_a_plain_code() -> None:
     assert phrases.slot_of({1: "x", 2: "/0"}, "/0") == 2

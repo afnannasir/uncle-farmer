@@ -73,10 +73,14 @@ def known(game_folder: str, char_id: int | None) -> bool:
 
 
 def read(game_folder: str, char_id: int | None, *, strict: bool = False) -> dict[int, str]:
-    """Read the slots. A missing file is empty. Strict callers require verifiable slot records."""
+    """Read UTF-8 slots with an optional BOM. A missing file is empty.
+
+    Strict callers require valid text and verifiable slots. Readers that only display phrases
+    can recover readable rows from a damaged file.
+    """
     try:
-        with open(path(game_folder, char_id), encoding="utf-8", errors="replace") as f:
-            lines = f.read().splitlines()
+        with open(path(game_folder, char_id), encoding="utf-8-sig", errors="strict" if strict else "replace") as f:
+            lines = f.read().split("\n")
     except FileNotFoundError:
         return {}
     except OSError:
