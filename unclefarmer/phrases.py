@@ -73,7 +73,7 @@ def known(game_folder: str, char_id: int | None) -> bool:
 
 
 def read(game_folder: str, char_id: int | None, *, strict: bool = False) -> dict[int, str]:
-    """{slot: text} of this character's phrases ({} when it has none or the file can't be read)."""
+    """Read the slots. A missing file is empty. Strict callers require verifiable slot records."""
     try:
         with open(path(game_folder, char_id), encoding="utf-8", errors="replace") as f:
             lines = f.read().splitlines()
@@ -84,10 +84,20 @@ def read(game_folder: str, char_id: int | None, *, strict: bool = False) -> dict
             raise
         return {}
     out: dict[int, str] = {}
-    for line in lines:
+    seen: set[int] = set()
+    for row, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
         slot, sep, text = line.partition(",")
         number = numerals.to_int(slot.strip())
-        if sep and number is not None and 1 <= number <= 12 and text.strip():
+        if not sep or number is None or not 1 <= number <= 12:
+            if strict:
+                raise ValueError("Invalid quick phrase slot on line %d" % row)
+            continue
+        if strict and (number in seen or "\0" in text):
+            raise ValueError("Invalid quick phrase slot on line %d" % row)
+        seen.add(number)
+        if text.strip():
             out[number] = text.strip()
     return out
 
@@ -133,13 +143,19 @@ def arrange(bot: Bot, game_folder: str, char_id: int | None, class_name: str | N
     """Log this character's phrases, then put each WANTED code no slot has yet on an empty slot
     (lowest first) - only empty ones, never the player's own. can_set: the agent can set phrases
     (v27). Returns the phrases as they are afterwards."""
-    phrases = read(game_folder, char_id)
+    fill = bot.p.get("fill_empty_phrases", True)
+    try:
+        phrases = read(game_folder, char_id, strict=bool(fill))
+    except (OSError, ValueError) as e:
+        bot.phrases = {}
+        bot.log(_("couldn't set a phrase: {why}", why=e))
+        return bot.phrases
     bot.phrases = phrases
     if char_id not in _told:
         _told.add(char_id)
         for line in describe(phrases):
             bot.log(_("phrase {line}", line=line))
-    if not bot.p.get("fill_empty_phrases", True):
+    if not fill:
         return phrases
     if not known(game_folder, char_id):
         bot.log(_("can't see this character's quick phrases in the game folder ({folder}) - leaving them "

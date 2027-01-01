@@ -95,6 +95,29 @@ def test_read_later_line_wins(tmp_path: Path) -> None:
     assert phrases.read(folder, 5) == {1: "second"}
 
 
+def test_arrange_does_not_write_when_a_phrase_file_cannot_be_opened(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = write_phrase(tmp_path, 5, ["1,my binding"])
+
+    def denied(*args: Any, **kwargs: Any) -> None:
+        raise PermissionError("phrase file is locked")
+
+    monkeypatch.setattr(phrases, "open", denied, raising=False)
+    bot = Bot()
+    assert phrases.arrange(as_bot(bot), folder, 5, "Hunter", True) == {}
+    assert bot.a.sent == []
+    assert any("phrase file is locked" in line for line in bot.lines)
+    assert Path(phrases.path(folder, 5)).read_bytes() == b"1,my binding"
+
+
+@pytest.mark.parametrize("bad_row", ["broken", "13,text", "1,duplicate", "2,\x00"])
+def test_arrange_does_not_write_when_slots_cannot_be_verified(tmp_path: Path, bad_row: str) -> None:
+    folder = write_phrase(tmp_path, 5, ["1,my binding", bad_row])
+    bot = Bot()
+    assert phrases.arrange(as_bot(bot), folder, 5, "Hunter", True) == {}
+    assert bot.a.sent == []
+
+
 # ---------------------------------------------------------------- slot_of
 def test_slot_of_a_plain_code() -> None:
     assert phrases.slot_of({1: "x", 2: "/0"}, "/0") == 2

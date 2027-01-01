@@ -149,7 +149,7 @@ def test_follow_locate_logs_a_shape_error_and_says_not_found(allow_ignored_failu
 
 def test_a_lost_agent_while_setting_phrases_is_not_swallowed(monkeypatch: pytest.MonkeyPatch) -> None:
     from unclefarmer import gamekeys, phrases
-    monkeypatch.setattr(phrases, "read", stand_in(phrases.read, lambda game_folder, char_id: {}))
+    monkeypatch.setattr(phrases, "read", stand_in(phrases.read, lambda game_folder, char_id, *, strict=False: {}))
     monkeypatch.setattr(phrases, "known", stand_in(phrases.known, lambda game_folder, char_id: True))
     monkeypatch.setattr(phrases, "wanted", stand_in(phrases.wanted, lambda class_name: ["/6"]))
     monkeypatch.setattr(phrases, "what", stand_in(phrases.what, lambda code: "x"))
