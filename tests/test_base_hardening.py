@@ -84,7 +84,9 @@ def test_a_field_record_with_nan_is_valid_json_and_one_with_a_set_is_still_writt
     monkeypatch.setattr(applog.paths, "LOGS", str(tmp_path))
     applog.field({"a": float("nan"), "ids": {1}})
     (path,) = tmp_path.glob("field-*.jsonl")
-    row = json.loads(path.read_text(encoding="utf-8"), parse_constant=lambda c: pytest.fail("not JSON: " + c))
+    metadata, row = [json.loads(line, parse_constant=lambda c: pytest.fail("not JSON: " + c))
+                     for line in path.read_text(encoding="utf-8").splitlines()]
+    assert "versions" in metadata
     assert row["a"] is None and row["ids"] == "{1}"
 
 
