@@ -115,7 +115,9 @@ def learn_weight(name: str, load_before: float | None, load_after: float | None,
         try:
             data = _read_weights()
         except ValueError:
-            json.copy_aside(WEIGHTS)       # broken: kept as .corrupt, then started again
+            if json.copy_aside(WEIGHTS) is None:
+                applog.write("couldn't back up %s, so the weight of %s wasn't kept" % (WEIGHTS, name), "WARNING")
+                return None
             data = {}
         except OSError as e:
             applog.write("couldn't read %s, so the weight of %s wasn't kept: %s" % (WEIGHTS, name, e), "WARNING")

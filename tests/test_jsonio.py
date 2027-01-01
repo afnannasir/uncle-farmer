@@ -278,3 +278,24 @@ def test_a_failed_update_keeps_the_old_file(tmp_path: Path, monkeypatch: pytest.
         jsonio.update_object(str(p), lambda got: not got.update(b=1))
     monkeypatch.undo()
     assert jsonio.read_object(str(p)) == {"a": 1}
+
+
+def test_failed_recovery_backup_prevents_mutation_and_preserves_original_bytes(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    p = tmp_path / "notes.json"
+    original = b'\xef\xbb\xbf{"saved": "unfinished'
+    p.write_bytes(original)
+
+    def denied(*_args: object, **_kwargs: object) -> NoReturn:
+        raise PermissionError("cannot make recovery copy")
+
+    def change(_data: dict[str, Any]) -> bool:
+        pytest.fail("update should stop before applying the change")
+
+    with monkeypatch.context() as m:
+        m.setattr(jsonio.shutil, "copyfile", denied)
+        with pytest.raises(PermissionError, match="cannot make recovery copy"):
+            jsonio.update_object(str(p), change)
+        assert p.read_bytes() == original
+    assert jsonio.update_object(str(p), lambda got: not got.update(recovered=True))
+    assert (tmp_path / "notes.json.corrupt").read_bytes() == original

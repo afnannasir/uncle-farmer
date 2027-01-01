@@ -84,7 +84,7 @@ def format_of(old: object, ours: int = 1) -> int:
     return ours
 
 
-def aside(path: str) -> None:
+def aside(path: str, *, required: bool = False) -> None:
     """A copy of a file this version can't carry over, next to it as .corrupt, before it is written again.
     Not made again when the newest copy already is that file (the one a start made, say)."""
     newest = _newest_copy(path)
@@ -94,7 +94,7 @@ def aside(path: str) -> None:
                 return
         except OSError:
             pass
-    target = json.copy_aside(path)
+    target = json.copy_aside(path, required=required)
     applog.write("%s can't be carried over as it is: a copy is kept as %s" % (path, target or "(no copy could be made)"),
                  "WARNING")
 
@@ -122,7 +122,7 @@ def on_file(path: str, lists: Collection[str] = ()) -> dict[str, Any] | None:
     try:
         got: object = patiently(lambda: json.read(path, _ABSENT))
     except ValueError:
-        aside(path)
+        aside(path, required=True)
         return None
     except OSError as e:
         applog.write("%s can't be read to keep what is in it (%s): it is written from what is held" % (path, e),
@@ -131,11 +131,11 @@ def on_file(path: str, lists: Collection[str] = ()) -> dict[str, Any] | None:
     if got is _ABSENT:
         return None
     if not json.is_object(got):
-        aside(path)
+        aside(path, required=True)
         return None
     for key in lists:
         if got.get(key) is not None and not json.is_array(got[key]):
-            aside(path)
+            aside(path, required=True)
             return None
     return got
 

@@ -329,6 +329,7 @@ def _unknown(kind: str, ref: int) -> Binding:
 
 
 def _phrases(folder: str, char_id: int) -> dict[int, str]:
+    """Require intact bindings for both capture and preflight before applying a profile."""
     if not phrases.known(folder, char_id):
         raise ValueError(_("Couldn't find this character's quick phrases in the game folder."))
     return phrases.read(folder, char_id, strict=True)

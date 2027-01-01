@@ -242,9 +242,9 @@ class Record:
                 data = None
             if json.is_object(data) and json.is_object(data.get("npcs")):
                 return data
-            if json.copy_aside(self.path):
-                with contextlib.suppress(OSError):  # moved, so the next Record() of the map doesn't copy it again
-                    os.remove(self.path)
+            json.copy_aside(self.path, required=True)
+            with contextlib.suppress(OSError):  # moved, so the next Record() of the map doesn't copy it again
+                os.remove(self.path)
         return None
 
     def key(self, e: Entity) -> str:

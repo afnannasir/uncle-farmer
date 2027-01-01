@@ -184,7 +184,9 @@ def learn(r: Recipe) -> None:
         try:
             raw: object = json.read(LEARNED, {})
         except ValueError:
-            json.copy_aside(LEARNED)       # broken: kept as .corrupt, started again
+            if json.copy_aside(LEARNED) is None:
+                applog.write("couldn't back up %s, not learning" % LEARNED, "WARNING")
+                return
             raw = {}
         except OSError as e:
             applog.write("couldn't read %s, not learning: %s" % (LEARNED, e), "WARNING")

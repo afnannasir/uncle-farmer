@@ -417,11 +417,14 @@ def learn_landing(mid: int, exit_i: int, landed_map: int, cell: Sequence[float])
         known[key] = at           # learned for this session, whatever the file says next
         # the file as it is now, not the copy read at the session's start: another game of ours
         # may have learned a landing since, and saving the old copy wrote it away
+        on_file: dict[tuple[int, int], Point] | None
         try:
             on_file = _read_landings(where)
         except ValueError:
-            json.copy_aside(where)            # broken: kept as .corrupt, then started again
-            on_file = {}
+            on_file = {} if json.copy_aside(where) is not None else None
+            if on_file is None:
+                applog.write("couldn't back up %s, so the new landing is kept for this session only" % where,
+                             "WARNING")
         except OSError as e:
             on_file = None
             applog.write("couldn't read %s, so the new landing is kept for this session only: %s" % (where, e),

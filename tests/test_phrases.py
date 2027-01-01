@@ -95,6 +95,52 @@ def test_read_later_line_wins(tmp_path: Path) -> None:
     assert phrases.read(folder, 5) == {1: "second"}
 
 
+def test_arrange_does_not_write_when_a_phrase_file_cannot_be_opened(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = write_phrase(tmp_path, 5, ["1,my binding"])
+
+    def denied(*args: Any, **kwargs: Any) -> None:
+        raise PermissionError("phrase file is locked")
+
+    monkeypatch.setattr(phrases, "open", denied, raising=False)
+    bot = Bot()
+    assert phrases.arrange(as_bot(bot), folder, 5, "Hunter", True) == {}
+    assert bot.a.sent == []
+    assert any("phrase file is locked" in line for line in bot.lines)
+    assert Path(phrases.path(folder, 5)).read_bytes() == b"1,my binding"
+
+
+@pytest.mark.parametrize("bad_row", ["broken", "13,text", "1,duplicate", "2,\x00"])
+def test_arrange_does_not_write_when_slots_cannot_be_verified(tmp_path: Path, bad_row: str) -> None:
+    folder = write_phrase(tmp_path, 5, ["1,my binding", bad_row])
+    bot = Bot()
+    assert phrases.arrange(as_bot(bot), folder, 5, "Hunter", True) == {}
+    assert bot.a.sent == []
+
+
+def test_arrange_keeps_the_bom_prefixed_first_slot(tmp_path: Path) -> None:
+    folder = game(tmp_path)
+    Path(phrases.path(folder, 5)).write_text("1,你好 دنیا", encoding="utf-8-sig")
+    bot = Bot()
+    result = phrases.arrange(as_bot(bot), folder, 5, "Hunter", True)
+    assert result[1] == "你好 دنیا"
+    assert bot.a.sent == ["phrase 2 /6", "phrase 3 /5", "phrase 4 /4"]
+
+
+def test_malformed_utf8_is_displayable_but_never_used_to_fill_slots(tmp_path: Path) -> None:
+    folder = game(tmp_path)
+    path = Path(phrases.path(folder, 5))
+    original = b"1,good\n2,bad\xff"
+    path.write_bytes(original)
+    assert phrases.read(folder, 5) == {1: "good", 2: "bad\ufffd"}
+    with pytest.raises(UnicodeDecodeError):
+        phrases.read(folder, 5, strict=True)
+    bot = Bot()
+    assert phrases.arrange(as_bot(bot), folder, 5, "Hunter", True) == {}
+    assert bot.a.sent == []
+    assert path.read_bytes() == original
+
+
 # ---------------------------------------------------------------- slot_of
 def test_slot_of_a_plain_code() -> None:
     assert phrases.slot_of({1: "x", 2: "/0"}, "/0") == 2

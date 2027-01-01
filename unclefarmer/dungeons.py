@@ -125,7 +125,9 @@ def learn(e: dict[str, Any], npc_name: str, x: float, y: float) -> bool:
         try:
             got = _read_learned()
         except ValueError:
-            json.copy_aside(LEARNED)       # broken: kept as .corrupt, then started again
+            if json.copy_aside(LEARNED) is None:
+                applog.write("couldn't back up %s, so the entrance wasn't remembered" % LEARNED, "WARNING")
+                return False
             got = {}
         except OSError as err:
             applog.write("couldn't read %s, so %s wasn't remembered: %s" % (LEARNED, e.get("name"), err), "WARNING")
