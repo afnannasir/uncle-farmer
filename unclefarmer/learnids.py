@@ -284,15 +284,13 @@ def _base(p: str) -> dict[str, Any] | None:
     except OSError:
         return None
     except ValueError:
-        jsonio.copy_aside(p)                # not JSON: kept aside, a fresh file begun
-        return _empty()
+        return _empty() if jsonio.copy_aside(p) is not None else None
     if got is None:
         return _empty()
     if jsonio.is_object(got) and isinstance(got.get("format"), int) and got["format"] > FORMAT:
         return None
     if not jsonio.is_object(got) or got.get("format") != FORMAT:
-        jsonio.copy_aside(p)
-        return _empty()
+        return _empty() if jsonio.copy_aside(p) is not None else None
     out = _empty()
     for s in SECTIONS:
         if jsonio.is_object(got.get(s)):
@@ -309,7 +307,8 @@ def _write(pending: dict[str, dict[str, Any]]) -> bool:
         for s in SECTIONS:
             merge_into(table, s, pending[s])
     except (AttributeError, KeyError, TypeError, ValueError):
-        jsonio.copy_aside(p)        # the file broken inside (edited by hand?): kept aside, begun again
+        if jsonio.copy_aside(p) is None:
+            return False
         table = _empty()
         for s in SECTIONS:
             merge_into(table, s, pending[s])

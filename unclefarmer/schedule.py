@@ -304,8 +304,11 @@ class Scheduler:
         try:
             self.items = read(path)
         except ValueError:
-            json.copy_aside(path)                # broken: kept as .corrupt; the next save starts it again
             self.items = []
+            try:
+                json.copy_aside(path, required=True)
+            except OSError as e:
+                self.unread = e                 # retry the backup before allowing any save
         except OSError as e:
             self.items = []
             self.unread = e
@@ -326,7 +329,7 @@ class Scheduler:
         try:
             on_file = read(self.path)
         except ValueError:
-            json.copy_aside(self.path)
+            json.copy_aside(self.path, required=True)
             on_file = []
         ours = {s["id"] for s in on_file}
         self.items = on_file + [s for s in self.items if s["id"] not in ours]

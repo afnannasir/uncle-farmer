@@ -279,15 +279,13 @@ class Store:
         except OSError:
             return None
         except ValueError:
-            jsonio.copy_aside(path)
-            return {}
+            return {} if jsonio.copy_aside(path) is not None else None
         if got is None:
             return {}
         if not jsonio.is_object(got) or got.get("format") != FORMAT or not jsonio.is_object(got.get("npcs")):
             if jsonio.is_object(got) and isinstance(got.get("format"), int) and got["format"] > FORMAT:
                 return None
-            jsonio.copy_aside(path)
-            return {}
+            return {} if jsonio.copy_aside(path) is not None else None
         return got["npcs"]
 
     def save(self) -> None:

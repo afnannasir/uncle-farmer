@@ -102,11 +102,15 @@ class Store:
                 self.retry_at = time.monotonic() + RETRY_EVERY
                 return False
             except ValueError:
-                jsonio.copy_aside(path)          # not JSON: kept aside, a fresh file begun
+                if jsonio.copy_aside(path) is None:
+                    self.retry_at = time.monotonic() + RETRY_EVERY
+                    return False
                 got = None
             if got and not (jsonio.is_object(got) and (jsonio.is_object(got.get("servers"))
                                                        or isinstance(got.get("format"), int) and got["format"] > FORMAT)):
-                jsonio.copy_aside(path)          # JSON, but not our table (a list, an object with no servers): kept
+                if jsonio.copy_aside(path) is None:
+                    self.retry_at = time.monotonic() + RETRY_EVERY
+                    return False
                 got = None                       # aside before the first save writes over it
             with self.lock:
                 if jsonio.is_object(got):

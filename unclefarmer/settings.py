@@ -6,7 +6,6 @@ import copy
 import glob
 import os
 import re
-import shutil
 import threading
 from collections.abc import Callable, Collection, Mapping
 from typing import Any, Literal, cast
@@ -694,14 +693,6 @@ def _keep_aside(path: str) -> bool:
         return False
 
 
-def _copy_aside(path: str) -> None:
-    """A copy of a file with values we could not use, as <name>.corrupt; the file itself stays."""
-    try:
-        shutil.copyfile(path, _aside_name(path))
-    except OSError:
-        pass
-
-
 def _load(path: str, defaults: dict[str, Any], model: type[BaseModel]) -> tuple[dict[str, Any], str]:
     """(the file's values, OK) - or the defaults and why (MISSING, CORRUPT, UNREADABLE).
 
@@ -720,8 +711,10 @@ def _load(path: str, defaults: dict[str, Any], model: type[BaseModel]) -> tuple[
     except ValueError:
         # Broken: the defaults are used, and the next save writes over the player's file. Keep
         # the broken one aside so nothing is lost for good (a copy, if it can't be moved).
-        if not _keep_aside(path):
-            _copy_aside(path)
+        if not _keep_aside(path) and json.copy_aside(path) is None:
+            _unreadable.add(path)
+            applog.write("couldn't back up %s, so it is left as it is" % path, "WARNING")
+            return copy.deepcopy(defaults), UNREADABLE
         _unreadable.discard(path)
         return copy.deepcopy(defaults), CORRUPT
     except OSError as e:
@@ -732,18 +725,23 @@ def _load(path: str, defaults: dict[str, Any], model: type[BaseModel]) -> tuple[
         return copy.deepcopy(defaults), UNREADABLE
     # Pydantic checks the shape; the defaults fill whatever the file doesn't carry.
     merged = {**copy.deepcopy(defaults), **raw}
+    backed_up = True
     try:
         data = model.model_validate(merged).model_dump()
     except ValidationError as e:
         # One value of the wrong type cost the player the whole profile (live 2026-10-22: two
         # pet settings typed as numbers held "auto", so every profile fell back to the
         # defaults). Only those values go back to their defaults; a copy keeps the originals.
-        _copy_aside(path)
+        backed_up = json.copy_aside(path) is not None
         for err in e.errors():
             if err["loc"]:
                 key = str(err["loc"][0])          # a top-level field name
                 merged[key] = copy.deepcopy(defaults[key]) if key in defaults else None
         data = model.model_validate(merged).model_dump()
+    if not backed_up:
+        _unreadable.add(path)
+        applog.write("couldn't back up %s, so it is left as it is" % path, "WARNING")
+        return data, UNREADABLE
     _unreadable.discard(path)
     return data, OK
 

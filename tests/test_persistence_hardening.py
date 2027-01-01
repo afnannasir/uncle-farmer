@@ -20,12 +20,12 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, NoReturn, cast
 
 import pytest
 
 from conftest import Clock, as_kind, as_parts
-from unclefarmer import dungeons, gameinstall, jsonio, paths, schedule, settings, silencer, stats, travel
+from unclefarmer import dungeons, filelock, gameinstall, jsonio, paths, schedule, settings, silencer, stats, travel
 from unclefarmer.engine import bagrules, chores, runner, survey, town
 from unclefarmer.engine.botparts.travel import TravelMixin
 
@@ -496,6 +496,23 @@ def test_missing_settings_give_the_defaults_and_write_nothing(clean_unreadable: 
     assert not os.path.exists(paths.SETTINGS)
 
 
+def test_broken_settings_are_preserved_if_move_and_copy_fail(
+        clean_unreadable: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = Path(paths.SETTINGS)
+    original = b'{"language":'
+    path.write_bytes(original)
+
+    def refused(*_args: object, **_kwargs: object) -> NoReturn:
+        raise PermissionError("backup refused")
+
+    monkeypatch.setattr(filelock, "move", refused)
+    monkeypatch.setattr(jsonio.shutil, "copyfile", refused)
+    data = settings.load_app()
+    with pytest.raises(OSError):
+        settings.save_app(data)
+    assert path.read_bytes() == original
+
+
 def test_settings_read_through_a_passing_sharing_violation(clean_unreadable: None, monkeypatch: pytest.MonkeyPatch) -> None:
     jsonio.save(paths.SETTINGS, {"language": "ur", "daily_stop_at": "05:00"})
     failures = deny_reads(monkeypatch, paths.SETTINGS, times=2)
@@ -871,6 +888,26 @@ def test_an_unreadable_schedules_file_is_never_saved_over(tmp_path: Path, monkey
     assert path.read_bytes() == before
     sch.tick(T0 + dt.timedelta(minutes=1), Starts())   # readable again: the file's schedules count
     assert sorted(s["time"] for s in sch.items) == ["06:00", "07:00", "08:00"]
+
+
+def test_broken_schedules_cannot_be_saved_until_backup_succeeds(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "schedules.json"
+    original = b'{"schedules":'
+    path.write_bytes(original)
+
+    def refused(*_args: object, **_kwargs: object) -> NoReturn:
+        raise PermissionError("backup refused")
+
+    with monkeypatch.context() as m:
+        m.setattr(jsonio.shutil, "copyfile", refused)
+        sch = schedule.Scheduler(str(path))
+        with pytest.raises(PermissionError, match="backup refused"):
+            sch.save()
+        assert path.read_bytes() == original
+    sch.save()
+    assert (tmp_path / "schedules.json.corrupt").read_bytes() == original
+    assert schedule.read(str(path)) == []
 
 
 # ===================================================================== 9. a run's profile and the player's edits

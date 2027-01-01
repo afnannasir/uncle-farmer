@@ -125,14 +125,16 @@ def aside_name(path: str) -> str:
     return name
 
 
-def copy_aside(path: str) -> str | None:
+def copy_aside(path: str, *, required: bool = False) -> str | None:
     """A copy of a broken file as <name>.corrupt, before anything is written over it: the copy's
-    name, or None when the copy failed."""
+    name, or None when the copy failed. With required=True, propagate the backup error."""
     try:
         target = aside_name(path)
         shutil.copyfile(path, target)
         return target
     except OSError:
+        if required:
+            raise
         return None
 
 
@@ -170,13 +172,13 @@ def update_object(path: str, change: Callable[[dict[str, Any]], bool], indent: i
     save all under lock_for(path), the save atomic. change edits the object in place and says
     whether there is anything to save (False: the file is left alone). A broken file is kept as
     .corrupt and started again from {}. OSError when the file can't be read just now (nothing is
-    written: its contents are unknown) or can't be saved (the old file stays whole). True when
+    written: its contents are unknown), backed up or saved (the old file stays whole). True when
     saved."""
     with lock_for(path):
         try:
             got = read_object(path)
         except ValueError:
-            copy_aside(path)
+            copy_aside(path, required=True)
             got = {}
         if not change(got):
             return False

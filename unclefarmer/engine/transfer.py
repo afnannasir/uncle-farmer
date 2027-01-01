@@ -451,7 +451,7 @@ def save_state(pair: str, st: State) -> None:
         data: object = json.read(state_path(), None)
         every: dict[str, Any] = dict(data) if json.is_object(data) else {}
         if (data is not None and not json.is_object(data)) or (pair in every and not json.is_object(every[pair])):
-            keepkeys.aside(state_path())
+            keepkeys.aside(state_path(), required=True)
         every[pair] = _row_over(asdict(st), every.get(pair))
         keepkeys.write(state_path(), every, indent=1)
 
