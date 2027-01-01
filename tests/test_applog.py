@@ -120,7 +120,7 @@ def test_a_rotation_waits_its_pause_before_it_is_tried_again(tmp_path: Path, mon
     monkeypatch.setattr(applog.os, "replace", real)
     applog.write("fourth line")
     assert "third line" in (tmp_path / (base.name + ".1")).read_text(encoding="utf-8")
-    assert base.read_text(encoding="utf-8") == "fourth line\n"
+    assert base.read_text(encoding="utf-8") == logversion.header(logversion.versions()) + "fourth line\n"
 
 
 def test_no_rotation_when_the_size_is_zero(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -147,7 +147,9 @@ def test_dialog_respects_the_level_and_returns_the_error(tmp_path: Path, monkeyp
     assert not (tmp_path / "dialogs.log").exists()
     applog.configure({"log_level": "INFO"})
     assert applog.dialog("kept\n") is None
-    assert (tmp_path / "dialogs.log").read_text(encoding="utf-8") == "kept\n"
+    assert (tmp_path / "dialogs.log").read_text(encoding="utf-8") == (
+        logversion.header(logversion.versions()) + "kept\n"
+    )
     broken = tmp_path / "broken"
     broken.write_text("not a folder", encoding="utf-8")
     monkeypatch.setattr(applog.paths, "LOGS", str(broken))

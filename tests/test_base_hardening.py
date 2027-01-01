@@ -369,7 +369,8 @@ def test_a_failure_carried_on_from_leaves_one_line_per_kind(tmp_path: Path, monk
     errors.carry_on(ValueError("again"), "scanning the character")
     (path,) = tmp_path.glob("*.log")
     lines = path.read_text(encoding="utf-8").splitlines()
-    assert lines == ["carried on after reading a map failed: ValueError: no map",
+    assert lines[0].startswith("Versions: ")
+    assert lines[1:] == ["carried on after reading a map failed: ValueError: no map",
                      "carried on after reading a map failed: KeyError: 'x'",
                      "carried on after scanning the character failed: ValueError: again"]
 
