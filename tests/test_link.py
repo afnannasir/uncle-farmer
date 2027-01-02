@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import socket
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -131,6 +132,56 @@ def test_auth_then_one_line_per_request(monkeypatch: pytest.MonkeyPatch, tmp_pat
     assert (a.port, a.pid) == (17311, 1)
     assert a.json("mem") == {"ok": True, "n": 5}
     assert sock.sent == [b"auth sec\n", b"mem\n"]        # the secret stays on the port file, not self
+
+
+def test_concurrent_requests_keep_their_own_replies(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    first_reading = threading.Event()
+    release_first = threading.Event()
+    second_progress = threading.Event()
+
+    class HeldReply(Sock):
+        def recv(self, n: int) -> bytes:
+            if len(self.sent) == 2 and not first_reading.is_set():
+                first_reading.set()
+                assert release_first.wait(5), "first reply was never released"
+            return super().recv(n)
+
+    sock = HeldReply([b"ok\n", b"reply to first\n", b"reply to second\n"])
+    patch(monkeypatch, tmp_path, sock)
+    port_file(tmp_path, 1, 17311, "sec", 1000)
+    with link.AgentLink() as agent:
+        lock = agent.lock
+
+        # Each request must get its own context manager around the same real lock.
+        class ObservedLock:
+            def __enter__(self) -> None:
+                if not lock.acquire(blocking=False):
+                    second_progress.set()
+                    assert lock.acquire(timeout=5), "request lock was never released"
+
+            def __exit__(self, *exc: object) -> None:
+                lock.release()
+
+        monkeypatch.setattr(agent, "lock", ObservedLock())
+
+        def second_request() -> str:
+            try:
+                return agent.send("second")
+            finally:
+                second_progress.set()  # without the lock, the second request can finish here
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(agent.send, "first")
+            try:
+                assert first_reading.wait(5), "first request never reached recv"
+                second = pool.submit(second_request)
+                assert second_progress.wait(5), "second request never reached the lock or completed"
+                sent_before_release = sock.sent.copy()
+            finally:
+                release_first.set()
+            assert (first.result(timeout=5), second.result(timeout=5)) == ("reply to first", "reply to second")
+        assert sent_before_release == [b"auth sec\n", b"first\n"]
+        assert sock.sent == [b"auth sec\n", b"first\n", b"second\n"]
 
 
 def test_what_the_game_says_is_never_put_through_the_language_table(monkeypatch: pytest.MonkeyPatch,

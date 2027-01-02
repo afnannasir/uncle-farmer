@@ -57,6 +57,21 @@ def write_phrase(tmp_path: Path, char_id: int, lines: list[str]) -> str:
     return folder
 
 
+def test_strict_read_accepts_missing_and_empty_phrase_files(tmp_path: Path) -> None:
+    folder = game(tmp_path)
+    assert phrases.read(folder, 5, strict=True) == {}
+    Path(phrases.path(folder, 5)).write_bytes(b"")
+    assert phrases.read(folder, 5, strict=True) == {}
+
+
+@pytest.mark.xfail(strict=True, reason="Strict phrase reads currently replace malformed UTF-8")
+def test_strict_read_rejects_malformed_phrase_encoding(tmp_path: Path) -> None:
+    folder = game(tmp_path)
+    Path(phrases.path(folder, 5)).write_bytes(b"1,Old phrase\n2,\xff\n")
+    with pytest.raises(UnicodeDecodeError):
+        phrases.read(folder, 5, strict=True)
+
+
 # ---------------------------------------------------------------- what
 @pytest.mark.parametrize("code", ["/0", "/1", "/2", "/3", "/4", "/5", "/6", "/7", "/8", "/9"])
 def test_what_is_known_for_every_code(code: str) -> None:

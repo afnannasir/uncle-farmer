@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from conftest import Clock, as_bot, stand_in
 
-from unclefarmer import settings
+from unclefarmer import phrases, settings
 from unclefarmer.engine import keyboard, script, triggers
 from unclefarmer.engine.bot import Stopped
 from unclefarmer.engine.combat import SkillBook
@@ -189,6 +189,49 @@ def test_capture_and_persist_both_pages_items_and_phrases(game: Game) -> None:
     assert keyboard.names(new) == ["First layout"]
     assert keyboard.Profile.model_validate(new["keyboard_profiles"]["First layout"]) == captured.profile
     assert new["trigger_sequences"] == p["trigger_sequences"]
+
+
+def test_unreadable_phrases_stop_capture_and_apply_without_writing(
+        game: Game, monkeypatch: pytest.MonkeyPatch) -> None:
+    before = game.phrase_path.read_bytes()
+    game.save("Layout", phrases={1: "New phrase"})
+
+    def denied(*args: Any, **kwargs: Any) -> Any:
+        raise PermissionError("phrase file is unreadable")
+
+    monkeypatch.setattr(phrases, "open", denied, raising=False)
+    with pytest.raises(PermissionError, match="phrase file is unreadable"):
+        keyboard.capture(game, str(game.folder), "Test character")
+    with pytest.raises(Stopped, match="phrase file is unreadable"):
+        keyboard.apply(as_bot(game), "Layout")
+    assert game.phrase_path.read_bytes() == before
+    assert not any(line.startswith("phrase ") for line in game.sends)
+
+
+@pytest.mark.parametrize("response", ["set", "refused"])
+@pytest.mark.parametrize("readback_matches", [True, False])
+def test_phrase_assignment_requires_successful_reply_and_matching_readback(
+        game: Game, monkeypatch: pytest.MonkeyPatch, response: str, readback_matches: bool) -> None:
+    game.save("Layout", phrases={1: "New phrase"})
+    original_send = game.send
+
+    def send(line: str) -> str:
+        if not line.startswith("phrase "):
+            return original_send(line)
+        assert line == "phrase 1 New phrase"
+        game.sends.append(line)
+        if readback_matches:
+            game.phrase_path.write_text("1,New phrase\n", encoding="utf-8")
+        return response
+
+    monkeypatch.setattr(game, "send", send)
+    keyboard.apply(as_bot(game), "Layout")
+    assert [line for line in game.sends if line.startswith("phrase ")] == ["phrase 1 New phrase"]
+    assert game.phrases == {1: "New phrase" if readback_matches else "Old phrase"}
+    if response == "set" and readback_matches:
+        assert game.lines[-1] == "Applied keyboard profile Layout."
+    else:
+        assert "except what couldn't be put on: the quick phrase" in game.lines[-1]
 
 
 def test_apply_replaces_only_saved_slots_and_checks_exact_item_type(game: Game) -> None:
