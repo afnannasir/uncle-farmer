@@ -319,7 +319,7 @@ class Run(threading.Thread):
         app = settings.load_app()
         try:
             bot = self._start(app)
-            applog.agent_version.set(bot.agent_version or None)
+            applog.agent_version.set(getattr(bot, "agent_version", 0) or None)
             reason = self._play(bot) or reason
         except GameBroken as e:
             # The game is frozen: guarding or walking on would only look stuck, and closing the game
